@@ -18,5 +18,5 @@ export async function generateMetadata():Promise<Metadata>{
 }
 export default async function RootLayout({children}:{children:React.ReactNode}){
  const {values}=await loadSiteCopy();
- return <html lang="fa" dir="rtl" suppressHydrationWarning><head><link rel="preload" href="/fonts/vazirmatn.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/></head><body><SiteCopyProvider values={values}>{children}<AutomaticTranslation/></SiteCopyProvider></body></html>;
+ return <html lang="fa" dir="rtl" suppressHydrationWarning><head><link rel="preload" href="/fonts/Yekan_Bakh_Fanum_Regular.TTF" as="font" type="font/ttf" crossOrigin="anonymous"/></head><body><SiteCopyProvider values={values}>{children}<AutomaticTranslation/></SiteCopyProvider></body></html>;
 }
