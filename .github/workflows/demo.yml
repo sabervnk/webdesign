@@ -29,3 +29,26 @@ jobs:
         with:
           name: classer-original-ui-demo
           path: demo/dist/
+  performance:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: mv baseline "$RUNNER_TEMP/classer-baseline"
+      - run: npm ci --prefix "$RUNNER_TEMP/classer-baseline/demo"
+      - run: node "$RUNNER_TEMP/classer-baseline/demo/build.mjs"
+      - run: npm ci --prefix demo
+      - run: node demo/build.mjs
+      - run: npm install --prefix "$RUNNER_TEMP/classer-perf" --no-save playwright-core
+      - name: Compare browser performance
+        run: |
+          cp demo/performance.mjs "$RUNNER_TEMP/classer-perf/performance.mjs"
+          node "$RUNNER_TEMP/classer-perf/performance.mjs" "$RUNNER_TEMP/classer-baseline/demo/dist" "$PWD/demo/dist" | tee "$GITHUB_STEP_SUMMARY"
