@@ -3,7 +3,8 @@ import {createRoot} from 'react-dom/client';
 import {SiteCopyProvider} from '../../components/site-copy-provider';
 import {AutomaticTranslation} from '../../components/automatic-translation';
 import {useLocation,navigate} from './navigation';
-import {AdminPanel, ContentWorkbench, LocalLogin, PublicSite, StudentPanel, TeacherWorkspace} from './routes';
+import PublicSite from '../../app/public-site';
+import {AdminPanel, ContentWorkbench, LocalLogin, StudentPanel, TeacherWorkspace} from './routes';
 import type {Catalogue} from '../../lib/catalogue';
 function DemoNotice({children}:{children:React.ReactNode}){
  const ref=useRef<HTMLElement>(null);

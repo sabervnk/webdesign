@@ -1,4 +1,6 @@
 import './ui.css';
+import {mount} from './application';
+import {prefetchRoute} from './routes';
 
 async function readyWorker() {
  if (!('serviceWorker' in navigator)) throw Error('این مرورگر از اجرای نسخهٔ نمایشی پشتیبانی نمی‌کند.');
@@ -19,12 +21,9 @@ async function readyWorker() {
 }
 
 async function start() {
- const [application] = await Promise.all([
-  import('./application'),
-  readyWorker(),
-  import('./routes').then(({prefetchRoute}) => prefetchRoute(location.pathname)),
- ]);
- application.mount();
+ void prefetchRoute(location.pathname).catch(() => {});
+ await readyWorker();
+ mount();
 }
 
 start().catch(error => {

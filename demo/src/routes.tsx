@@ -1,7 +1,6 @@
 import {lazy} from 'react';
 
 const routes = {
-  public: () => import('../../app/public-site'),
   teacher: () => import('../../app/workspace'),
   admin: () => import('../../app/admin/panel'),
   student: () => import('../../app/student/student-panel'),
@@ -18,10 +17,8 @@ function routeKey(path: string): keyof typeof routes | undefined {
   if (section === 'student') return 'student';
   if (path === '/signin' || path.startsWith('/signin-with-chatgpt')) return 'signin';
   if (teacherSections.has(section)) return 'teacher';
-  if (path === '/' || ['teachers', 'blog', 'contact'].includes(section)) return 'public';
 }
 
-export const PublicSite = lazy(routes.public);
 export const TeacherWorkspace = lazy(routes.teacher);
 export const AdminPanel = lazy(routes.admin);
 export const StudentPanel = lazy(routes.student);

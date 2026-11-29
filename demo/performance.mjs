@@ -113,6 +113,8 @@ const before = await serve(beforePath);
 const after = await serve(afterPath);
 const browser = await chromium.launch({executablePath: process.env.CHROME_BIN || '/usr/bin/google-chrome', args: ['--no-sandbox']});
 try {
+  const overBudget = [];
+  const limits = {js: 200 * 1024, css: 65 * 1024};
   console.log('| Route | Device | Cache | Metric | Before | After | Difference |');
   console.log('|---|---|---|---|---:|---:|---:|');
   for (const route of ['/', '/teachers', '/blog']) {
@@ -128,12 +130,16 @@ try {
           }
         }
         const [base, next] = samples.map(median);
+        if (!warm) for (const [metric, limit] of Object.entries(limits)) {
+          if (next[metric] > limit) overBudget.push(route + ' ' + device + ' ' + metric + ': ' + next[metric] + ' bytes (limit ' + limit + ')');
+        }
         for (const key of Object.keys(base)) {
           console.log('| ' + [route, device, warm ? 'warm' : 'cold', key, base[key], next[key], Number((next[key] - base[key]).toFixed(3))].join(' | ') + ' |');
         }
       }
     }
   }
+  if (overBudget.length) throw Error('Public route bundle budget exceeded:\n' + overBudget.join('\n'));
 } finally {
   await browser.close();
   before.close();
