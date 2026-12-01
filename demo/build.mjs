@@ -5,6 +5,7 @@ import {cp,readFile,writeFile,lstat,symlink} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {pageSourceNote} from '../lib/page-source-note.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
 const repository=path.resolve(root,'..');
 // Original components and CSS resolve dependencies from the repository root.
@@ -15,6 +16,13 @@ const aliases=[{find:/^next\/link$/,replacement:path.join(root,'src/next-link.ts
 const guard={name:'demo-browser-only',resolveId(id){if(id.startsWith('cloudflare:')||id.startsWith('@platform')||/[/\\](lib[/\\]server|db)[/\\]/.test(id))throw Error('Server module reached the static demo: '+id)}};
 const common={configFile:false,root,publicDir:false,resolve:{alias:aliases,dedupe:Object.keys(pkg.dependencies)},plugins:[guard],define:{'process.env.NEXT_PUBLIC_HOSTING_TARGET':JSON.stringify('demo')},css:{postcss:{plugins:[tailwind({base:repository})]}},build:{outDir:path.join(root,'dist'),emptyOutDir:true}};
 await build({...common,plugins:[guard,react()],build:{...common.build,rollupOptions:{input:path.join(root,'index.html')}}});
+const demoHtmlPath=path.join(root,'dist','index.html');
+const demoHtml=await readFile(demoHtmlPath,'utf8');
+const doctype=/^<!doctype html>/i.exec(demoHtml)?.[0];
+if(!doctype)throw Error('Classer demo HTML is missing its doctype');
+const addSourceNote=internal=>doctype+'\n'+pageSourceNote(internal)+'\n'+demoHtml.slice(doctype.length);
+await writeFile(demoHtmlPath,addSourceNote(false));
+await writeFile(path.join(root,'dist','classer-internal.html'),addSourceNote(true));
 await build({...common,build:{...common.build,emptyOutDir:false,lib:{entry:path.join(root,'src/worker.ts'),formats:['es'],fileName:()=> 'demo-worker.js'},rollupOptions:{output:{inlineDynamicImports:true}}}});
 await cp(path.join(repository,'public'),path.join(root,'dist'),{recursive:true,filter:p=>!p.endsWith('.base64')});
 for(const name of ['_headers','_redirects'])await cp(path.join(root,name),path.join(root,'dist',name));
