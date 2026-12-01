@@ -1,6 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { pageSourceNote } from "../lib/page-source-note.mjs";
 
 interface Env {
   ASSETS: Fetcher;
@@ -40,7 +41,17 @@ const worker = {
       }, allowedWidths);
     }
 
-    return handler.fetch(request, env, ctx);
+    const response = await handler.fetch(request, env, ctx);
+    const contentType = response.headers.get("Content-Type") ?? "";
+    if (request.method !== "GET" || !response.body || !/^text\/html(?:;|$)/i.test(contentType)) {
+      return response;
+    }
+
+    return new HTMLRewriter().on("html", {
+      element(element) {
+        element.before("\n" + pageSourceNote(url.pathname !== "/") + "\n", { html: true });
+      },
+    }).transform(response);
   },
 };
 
