@@ -21,7 +21,10 @@ const demoHtml=await readFile(demoHtmlPath,'utf8');
 const doctype=/^<!doctype html>/i.exec(demoHtml)?.[0];
 if(!doctype)throw Error('Classer demo HTML is missing its doctype');
 const addSourceNote=internal=>doctype+'\n'+pageSourceNote(internal)+'\n'+demoHtml.slice(doctype.length);
-await writeFile(demoHtmlPath,addSourceNote(false));
+const homeHtml = addSourceNote(false);
+await writeFile(demoHtmlPath, homeHtml);
+// Recover visitors following the old permanent redirect using a normal static response.
+await writeFile(path.join(root, 'dist', 'classer-internal.html'), homeHtml);
 // Serve fixed routes as Pages static assets. Dynamic routes use the native SPA fallback.
 for (const route of ['teachers', 'blog', 'contact', 'signin', 'dashboard', 'students', 'schedule', 'finance', 'messages', 'studio', 'journal', 'admin', 'student']) {
   await writeFile(path.join(root, 'dist', route + '.html'), addSourceNote(true));

@@ -1,5 +1,8 @@
 import './ui.css';
 async function start(){
+ if (/^\/classer-internal\/?$/.test(location.pathname)) {
+  history.replaceState(history.state, '', '/' + location.search + location.hash);
+ }
  if(!('serviceWorker' in navigator))throw Error('این مرورگر از اجرای نسخهٔ نمایشی پشتیبانی نمی‌کند.');
  await navigator.serviceWorker.register('/demo-worker.js',{type:'module',updateViaCache:'none'});
  await navigator.serviceWorker.ready;

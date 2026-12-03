@@ -16,10 +16,11 @@ test('output is static and API simulation is in a browser service worker',async(
 test('Pages uses static internal routes and the native SPA fallback without redirect rules', async () => {
   const dist = new URL('./dist/', import.meta.url);
   const files = await readdir(dist);
-  for (const name of ['_redirects', '404.html', 'classer-internal.html']) {
+  for (const name of ['_redirects', '404.html']) {
     assert.ok(!files.includes(name), name);
   }
   const home = await readFile(new URL('index.html', dist), 'utf8');
+  assert.equal(await readFile(new URL('classer-internal.html', dist), 'utf8'), home);
   const signin = await readFile(new URL('signin.html', dist), 'utf8');
   assert.match(home, /^<!doctype html>\s*<!--/i);
   assert.match(signin, /^<!doctype html>\s*<!--/i);
