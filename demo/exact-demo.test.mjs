@@ -12,3 +12,17 @@ test('public forms and admin inbox use the original request shape without a netw
 test('original media URLs return locally stored uploads and preserve photo contracts',async()=>{const s=createState();s.currentAccount='sample-sara';const bytes=new Blob(['sample-webp'],{type:'image/webp'});const response=await handle(new Request('https://demo.example/api/photo',{method:'POST',body:bytes,headers:{'Content-Type':'image/webp'}}),s,blobs);assert.equal(response.status,200);const photo=await call(s,'/api/public-photo/sample-sara');assert.equal(photo.headers.get('Content-Type'),'image/webp');assert.equal(await photo.text(),'sample-webp');});
 test('admin, student, messaging and content editing contracts return usable local data',async()=>{const s=createState();s.currentAccount='demo-admin';for(const p of ['/api/admin/accounts','/api/admin/teachers','/api/admin/teachers?id=sample-sara','/api/admin/finance','/api/admin/overview','/api/admin/content'])assert.equal((await call(s,p)).status,200,p);s.currentAccount='demo-student';const learner=await(await call(s,'/api/student')).json();assert.ok(learner.sessions.length);assert.ok(learner.skills.speaking);const thread=await(await call(s,'/api/messages')).json();assert.equal(thread.role,'student');assert.equal(thread.studentId,'elena');});
 test('output is static and API simulation is in a browser service worker',async()=>{const names=await readdir(new URL('./dist',import.meta.url));assert.ok(names.includes('index.html'));assert.ok(names.includes('demo-worker.js'));assert.ok(!names.includes('_worker.js'));assert.ok(!names.includes('wrangler.json'));assert.ok(!names.includes('server'));});
+
+test('Pages uses static internal routes and the native SPA fallback without redirect rules', async () => {
+  const dist = new URL('./dist/', import.meta.url);
+  const files = await readdir(dist);
+  for (const name of ['_redirects', '404.html', 'classer-internal.html']) {
+    assert.ok(!files.includes(name), name);
+  }
+  const home = await readFile(new URL('index.html', dist), 'utf8');
+  const signin = await readFile(new URL('signin.html', dist), 'utf8');
+  assert.match(home, /^<!doctype html>\s*<!--/i);
+  assert.match(signin, /^<!doctype html>\s*<!--/i);
+  assert.notEqual(home, signin);
+  assert.equal(home.slice(home.indexOf('-->')), signin.slice(signin.indexOf('-->')));
+});
