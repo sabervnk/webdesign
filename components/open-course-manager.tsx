@@ -5,8 +5,8 @@ import {changeCourseAvailability} from '@/lib/open-courses';
 import {displayDate} from '@/lib/date-display';
 import type {Workspace} from '@/lib/model';
 
-export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,onSave}:{
- workspace:Workspace;today:string;lang?:'fa'|'en';busy?:boolean;admin?:boolean;
+export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,allowChanges=true,studentId,onSave}:{
+ workspace:Workspace;today:string;lang?:'fa'|'en';busy?:boolean;admin?:boolean;allowChanges?:boolean;studentId?:string;
  onSave:(workspace:Workspace)=>Promise<boolean>;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
@@ -21,7 +21,7 @@ export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,on
   id,template:{...template,id},weekdays:[...new Set(workspace.sessions.filter(session=>session.seriesId===id).map(session=>new Date(session.date+'T12:00:00Z').getUTCDay()))],
   generatedThrough:workspace.sessions.filter(session=>session.seriesId===id).map(session=>session.date).sort().at(-1)!,
   closedAt:undefined,archived:undefined,
- }))].filter(plan=>admin||!plan.archived);
+ }))].filter(plan=>(admin||!plan.archived)&&(!studentId||plan.template.studentId===studentId));
  function availability(plan:(typeof plans)[number],action:'close'|'reopen'|'archive'){
   const source=known.has(plan.id)?workspace:{...workspace,openCourses:[...saved,plan]};
   return changeCourseAvailability(source,plan.id,today,action);
@@ -37,9 +37,9 @@ export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,on
     </div>
     <span className="badge">{plan.archived?t('بایگانی','Archived'):plan.closedAt?t('پایان‌یافته','Ended'):t('فعال','Active')}</span>
     <div className="actions">
-     {!plan.closedAt&&ending!==plan.id&&<button className="btn compact" type="button" onClick={()=>setEnding(plan.id)} disabled={busy}><CalendarCheck size={16}/>{t('پایان دوره','End course')}</button>}
-     {ending===plan.id&&<><span className="small">{t('جلسه‌های آینده لغو و سوابق حفظ شوند؟','Cancel future classes and keep the history?')}</span>
-      <button className="btn compact primary" type="button" disabled={busy} onClick={async()=>{if(await onSave(availability(plan,'close')))setEnding('')}}>{t('تأیید پایان دوره','Confirm end')}</button>
+     {allowChanges&&!plan.closedAt&&ending!==plan.id&&<button className="btn compact" type="button" onClick={()=>setEnding(plan.id)} disabled={busy}><CalendarCheck size={16}/>{t('پایان کلاس','End course')}</button>}
+     {allowChanges&&ending===plan.id&&<><span className="small">{t('جلسه‌های آینده لغو و سوابق حفظ شوند؟','Cancel future classes and keep the history?')}</span>
+      <button className="btn compact primary" type="button" disabled={busy} onClick={async()=>{if(await onSave(availability(plan,'close')))setEnding('')}}>{t('تأیید پایان کلاس','Confirm end')}</button>
       <button className="btn compact" type="button" onClick={()=>setEnding('')}>{t('انصراف','Cancel')}</button></>}
      {admin&&plan.closedAt&&<>
       <button className="btn compact" type="button" disabled={busy||!student} onClick={()=>void onSave(availability(plan,'reopen'))}><Play size={16}/>{t('بازگشایی دوره','Reopen')}</button>

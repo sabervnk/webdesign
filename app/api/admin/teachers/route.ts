@@ -67,7 +67,9 @@ export async function PUT(r:Request){
    const previous=workspaceSchema.parse(JSON.parse(prev.data)),policy=await commissionPolicy(b.id);
  p.data.classRequests=previous.classRequests;p.data.classFiles=previous.classFiles;
  const contactChanged=p.data.profile.email!==previous.profile.email||p.data.profile.phone!==previous.profile.phone;if(false||contactChanged){const contact=profileContact(p.data.profile.email,p.data.profile.phone);if(!contact.valid)return json({error:'ایمیل و شماره موبایل معتبر الزامی است. / A valid email and mobile number are required.'},400);Object.assign(p.data.profile,contact.value);}
-   try{validateWorkspace(p.data,previous)}catch(e){return json({error:(e as Error).message},400)}
+   const requestOrigins=new Map(previous.sessions.map(s=>[s.id,s.sourceRequestId]));
+ if(p.data.sessions.some(s=>s.sourceRequestId!==requestOrigins.get(s.id)))return json({error:'Request origin is server managed.'},400);
+ try{validateWorkspace(p.data,previous)}catch(e){return json({error:(e as Error).message},400)}
    const canonical=normalizeFinance({...p.data,sessions:p.data.sessions.map(s=>previous.sessions.find(o=>o.id===s.id)?.paid?s:{...s,paid:false,paidAt:''})},policy);canonical.sessions=canonical.sessions.map(s=>{const submitted=p.data.sessions.find(x=>x.id===s.id)!;return {...s,paid:submitted.paid,paidAt:submitted.paidAt}});
    if(canonical.students.some(s=>s.sourceInquiryId!==previous.students.find(o=>o.id===s.id)?.sourceInquiryId))return json({error:'Referral links are server managed.'},400);
    try{validateWorkspace(canonical,previous)}catch(e){return json({error:(e as Error).message},400)}

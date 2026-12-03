@@ -8,7 +8,7 @@ export const classRequestSchema=classroomScheduleSchema.extend({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),
  status:z.enum(['pending','approved','rejected','cancelled']),
  hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
- events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000)})).max(100),
+ events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
 });
 export const classFileSchema=z.object({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),name:z.string().max(180),

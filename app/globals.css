@@ -278,3 +278,23 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .classroom-upload input{max-inline-size:100%}
 .session-requested{border-inline-start:3px solid #7356bd}
 .request-session-badge{display:inline-flex;margin-inline-start:7px;padding:2px 6px;border-radius:6px;color:var(--foreground);background:color-mix(in srgb,#886dc8 20%,var(--card));font-size:.72rem}
+
+
+.btn.classroom-quick-action[data-action="save"]{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:38px;padding:.45rem .8rem;border:1px solid color-mix(in srgb,var(--primary) 36%,var(--border));border-radius:10px;background:color-mix(in srgb,var(--primary) 10%,var(--card));color:var(--foreground);font-weight:650;line-height:1.4;white-space:nowrap;box-shadow:none}
+.btn.classroom-quick-action[data-action="save"]:hover:not(:disabled){background:color-mix(in srgb,var(--primary) 19%,var(--card));border-color:var(--primary)}
+.btn.classroom-quick-action svg{width:16px;height:16px;flex:none}
+.classroom-danger-zone{margin-block:1.5rem .75rem;padding:1rem;border:1px solid color-mix(in srgb,#be3c31 40%,var(--border));border-radius:14px;background:color-mix(in srgb,#be3c31 7%,var(--card))}
+.classroom-danger-zone .btn.pause-action:not(.resume){background:color-mix(in srgb,#be3c31 13%,var(--card));border-color:color-mix(in srgb,#be3c31 50%,var(--border));color:var(--action-danger)}
+.classroom-settings{margin-block-end:1rem}
+.classroom-settings .panel-body{display:grid;gap:.8rem}
+.session-requested{background:color-mix(in srgb,#886dc8 10%,var(--card))}
+.session-requested .session-line{background:#886dc8}
+.classroom-request-group{display:grid;gap:.65rem}
+.classroom-request-group+.classroom-request-group{margin-block-start:1.2rem}
+.classroom-file .file-kind-icon{display:inline-grid;flex:none;place-items:center;width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--file-accent) 15%,var(--card));color:var(--foreground)}
+.classroom-file{--file-accent:#7c8798}
+.classroom-file[data-kind="image"]{--file-accent:#428e70}
+.classroom-file[data-kind="video"]{--file-accent:#9064cf}
+.classroom-file[data-kind="audio"]{--file-accent:#ba7527}
+.classroom-file[data-format="pdf"]{--file-accent:#ca5751}
+.classroom-file .file-preview-btn{background:color-mix(in srgb,var(--file-accent) 13%,var(--card));border-color:color-mix(in srgb,var(--file-accent) 36%,var(--border))}

@@ -48,6 +48,16 @@ export function validateWorkspace(next:Workspace,previous?:Workspace){
  for(const list of [next.students,next.sessions,next.assessments,next.messages,next.memos??[]]){if(new Set(list.map(x=>x.id)).size!==list.length)throw new Error('شناسه تکراری است. / Duplicate identifier.');}
  const students=new Map(next.students.map(student=>[student.id,student]));
  const oldSessions=new Map(previous?.sessions.map(session=>[session.id,session]));
+ if(previous&&!previous.demo){
+  const nextSessions=new Map(next.sessions.map(s=>[s.id,s]));
+  const closed=new Set([...(previous.openCourses??[]),...(next.openCourses??[])].filter(c=>c.closedAt).map(c=>c.id));
+  for(const old of previous.sessions){
+   const current=nextSessions.get(old.id);
+   if((old.sourceRequestId||old.courseEnded||(old.seriesId&&closed.has(old.seriesId)))&&
+      (!current||current.studentId!==old.studentId||current.seriesId!==old.seriesId||current.sourceRequestId!==old.sourceRequestId))
+    throw Error('سابقهٔ کلاس درخواستی یا دورهٔ پایان‌یافته باید حفظ شود. / Keep requested classes and closed course history.');
+  }
+ }
  const ids=new Set(students.keys());
  const courseIds=new Set<string>();
  for(const course of next.openCourses??[]){
@@ -61,6 +71,7 @@ export function validateWorkspace(next:Workspace,previous?:Workspace){
  if(new Set(next.students.map(s=>s.email.toLowerCase())).size!==next.students.length)throw new Error('این ایمیل برای زبان‌آموز دیگری ثبت شده است. / Email already in use.');
  for(const s of next.sessions){
   const old=oldSessions.get(s.id);
+  if(s.courseEnded&&s.status!=='cancelled')throw Error('این جلسه با پایان دوره لغو شده است. / This class was cancelled when the course ended.');
   if(s.suspended&&s.status!=='scheduled')throw new Error('فقط کلاس برنامه‌ریزی‌شده قابل تعلیق است. / Only scheduled classes can be paused.');
   if(s.status==='scheduled'&&students.get(s.studentId)?.suspended&&old?.studentId!==s.studentId)throw new Error('برای ثبت کلاس، ابتدا زبان‌آموز را فعال کنید. / Reactivate the student before scheduling a class.');
   if(s.notes&&new Set(s.notes.map(n=>n.id)).size!==s.notes.length)throw new Error('Duplicate note identifier.');

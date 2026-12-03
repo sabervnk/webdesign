@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {sampleWorkspace,validateWorkspace,workspaceSchema} from '../lib/model.ts';
 import {extendCourses,changeCourseAvailability} from '../lib/open-courses.ts';
-import {identifyClassFile} from '../lib/classroom-file.ts';
+import {classFileFormat} from '../lib/classroom-file.ts';
 
 test('courses roll forward idempotently and closing preserves existing class records',()=>{
  const w=sampleWorkspace('2027-01-02');
@@ -18,10 +18,13 @@ test('courses roll forward idempotently and closing preserves existing class rec
  assert.equal(extendCourses(closed,'2027-01-14'),closed);
 });
 
-test('file names and content must agree with the supported types',()=>{
- const bytes=value=>new TextEncoder().encode(value);
- assert.equal(identifyClassFile('danger.exe',bytes('MZ')),null);
- assert.equal(identifyClassFile('fake.pdf',bytes('<html>')),null);
- assert.equal(identifyClassFile('lecture.docm',bytes('PK')),null);
- assert.equal(identifyClassFile('slides.pdf',bytes('%PDF-1.7 data')).type,'application/pdf');
+test('file extensions and detected content must both be supported',async()=>{
+ const verify=(name,value)=>{
+  const bytes=new TextEncoder().encode(value);
+  return classFileFormat(name)?.verify(bytes.length,async(start,size)=>bytes.slice(start,start+size));
+ };
+ assert.equal(await verify('danger.exe','MZ'),undefined);
+ assert.equal(await verify('fake.pdf','<html>'),false);
+ assert.equal(await verify('lecture.docm','PK'),undefined);
+ assert.equal(await verify('slides.pdf','%PDF-1.7 data'),true);
 });

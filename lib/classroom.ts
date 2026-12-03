@@ -1,14 +1,15 @@
 import {z} from 'zod';
 import {classroomScheduleSchema as schedule} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
+import {sessionEndTimestamp} from './session-policy.ts';
 import {extendCourses} from './open-courses.ts';
 import {validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('request'),id:z.string().uuid(),schedule}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
- z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000)}),
- z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().min(1).max(2000)}),
+ z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
+ z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().min(1).max(2000),revision:z.string()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
  z.object({action:z.literal('removeRequest'),id:z.string().uuid()}),
  z.object({action:z.literal('fileVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
@@ -34,10 +35,9 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  if(action.action==='request'){
   if(role!=='student'||!student||student.suspended||(!row&&requests.some(item=>item.id===action.id))||
      (row&&(row.hidden||row.status!=='rejected')))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
-  if(action.schedule.date<today||action.schedule.date>shiftDay(today,400)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
-  const snapshot=JSON.stringify(action.schedule).slice(0,2000);
+  if(action.schedule.date<today||sessionEndTimestamp(action.schedule)-action.schedule.duration*60000<=Date.parse(now)||action.schedule.date>shiftDay(today,400)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
   const next={...action.schedule,id:action.id,studentId,status:'pending' as const,
-   events:[...(row?.events??[]),{action:row?'resubmitted':'requested',at:now,note:snapshot}].slice(-100)};
+   events:[...(row?.events??[]),{action:row?'resubmitted':'requested',at:now,note:'',schedule:action.schedule}].slice(-100)};
   return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
  }
  if(!row||(role==='student'&&row.hidden))throw Error('درخواست پیدا نشد.');
@@ -52,8 +52,9 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  let sessions=w.sessions;
  let openCourses=w.openCourses;
  let sessionId=row.sessionId;
+ if((action.action==='approve'||action.action==='reject')&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
  if(action.action==='approve'){
-  if(!student||student.suspended||row.date<today)throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
+  if(!student||student.suspended||row.date<today||sessionEndTimestamp(row)-row.duration*60000<=Date.parse(now))throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
   sessionId=crypto.randomUUID();
   const session:Session={id:sessionId,studentId,date:row.date,time:row.time,duration:row.duration,type:row.type,
    status:'scheduled',cancelReason:'student',charge:false,rate:action.rate,currency:student.currency,paid:false,paidAt:'',
@@ -64,7 +65,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  }
  const status: 'approved'|'rejected'|'cancelled'=action.action==='approve'?'approved':action.action==='reject'?'rejected':'cancelled';
  const next={...w,sessions,openCourses,classRequests:requests.map(item=>item===row?{
-  ...row,status,sessionId,events:[...row.events,{action:status,at:now,note:action.action==='reject'?action.reason:''}].slice(-100),
+  ...row,status,sessionId,events:[...row.events,{action:status,at:now,note:action.action==='reject'?action.reason:'',...(action.action==='approve'&&student?{fee:{rate:action.rate,currency:student.currency}}:{})}].slice(-100),
  }:item)};
  validateWorkspace(next,w);
  return next;
