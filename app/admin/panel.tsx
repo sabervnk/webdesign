@@ -11,6 +11,9 @@ import {AdminOverview} from '@/components/admin-overview';
 import {DashboardClock} from '@/components/dashboard-clock';
 import {AccountLinks} from '@/components/account-links';
 import {AdminInbox} from '@/components/admin-inbox';
+import {ClassroomTools} from '@/components/classroom-tools';
+import {OpenCourseManager} from '@/components/open-course-manager';
+import {tehranDay} from '@/lib/session-policy';
 import {WorkspaceEditor} from './workspace-editor';
 import {ArticleForm,PortfolioForm} from './portfolio-editor';
 import type {ArticleInput,PublicProfileInput} from '@/lib/catalogue';
@@ -69,9 +72,10 @@ function Accounts({me,superAdmin}:{me:string;superAdmin:boolean}){
 }
 function Teachers({superAdmin,initialId,learners=false}:{superAdmin:boolean;initialId?:string;learners?:boolean}){
  const {items:allItems,error}=useTeachers();const items=learners?allItems.filter(t=>t.kind!=='admin-legacy'):allItems;const [id,setId]=useState(''),[detail,setDetail]=useState<TeacherData|null>(null),[article,setArticle]=useState<Doc<ArticleInput>|null>(null),[note,setNote]=useState(''),[search,setSearch]=useState('');
+ const [classroomStudent,setClassroomStudent]=useState('');
  const url='/api/admin/teachers',selection=useRef(0),articleSelection=useRef(0);
  useEffect(()=>{if(initialId)void open(initialId)},[initialId]);
- async function open(next:string){const ticket=++selection.current;setId(next);setDetail(null);setArticle(null);setNote('');try{const result=await api<TeacherData>(url+'?id='+encodeURIComponent(next));if(ticket===selection.current)setDetail(result)}catch(e){if(ticket===selection.current)setNote((e as Error).message)}}
+ async function open(next:string){const ticket=++selection.current;setId(next);setClassroomStudent('');setDetail(null);setArticle(null);setNote('');try{const result=await api<TeacherData>(url+'?id='+encodeURIComponent(next));if(ticket===selection.current)setDetail(result)}catch(e){if(ticket===selection.current)setNote((e as Error).message)}}
  async function openArticle(a:string){const teacherTicket=selection.current,ticket=++articleSelection.current;setNote('');setArticle(null);try{const result=await api<{article:Doc<ArticleInput>}>(url+'?id='+encodeURIComponent(id)+'&article='+encodeURIComponent(a));if(teacherTicket===selection.current&&ticket===articleSelection.current)setArticle(result.article)}catch(e){if(teacherTicket===selection.current&&ticket===articleSelection.current)setNote((e as Error).message)}}
  async function save<K extends 'profile'|'workspace'|'article'>(kind:K,data:K extends 'profile'?PublicProfileInput:K extends 'workspace'?Workspace:ArticleInput,version:number){
   const activeId=id,articleId=article?.id,ticket=selection.current;
@@ -88,6 +92,13 @@ function Teachers({superAdmin,initialId,learners=false}:{superAdmin:boolean;init
   <div className="account-fields"><label className="field">جست‌وجوی معلم<input value={search} onChange={e=>setSearch(e.target.value)}/></label><ul className="admin-list">{items.filter(t=>t.name.toLowerCase().includes(search.toLowerCase())).map(t=><li key={t.id}><button aria-pressed={id===t.id} onClick={()=>void open(t.id)}><strong>{t.name}</strong><small>{t.kind==='admin-legacy'?'پروندهٔ قدیمی مدیریت':'معلم'}</small></button></li>)}</ul></div>
   <div className="account-fields"><Feedback value={note||error}/>{detail&&<>{items.find(t=>t.id===id)?.kind==='admin-legacy'&&<p className="status-help">این پروندهٔ قدیمی مدیریت است و به مدیر نقش معلم نمی‌دهد. برای تدریس، حساب جداگانهٔ معلم ایجاد کنید.</p>}{learners&&<CommissionSettings key={id+':commission:'+detail.workspace?.version} ownerId={id} onSaved={()=>open(id)}/>}{!learners&&superAdmin&&items.find(t=>t.id===id)?.kind!=='admin-legacy'&&<button className="btn danger" type="button" onClick={async()=>{if(!window.confirm('حذف دائمی معلم و شاگردها و کلاس‌هایش؟'))return;try{await api('/api/admin/accounts','DELETE',{id});setDetail(null);setId('');window.dispatchEvent(new Event('classer-accounts-updated'))}catch(e){setNote((e as Error).message)}}} data-action="danger">حذف دائمی معلم</button>}{!learners&&<AdminTeacherMedia key={id} ownerId={id}/>}{!learners&&<details open><summary>پرتفولیوی عمومی</summary>{detail.profile?.id&&detail.profile.data.published&&items.find(t=>t.id===id)?.kind!=='admin-legacy'&&<a className="btn" href={'/teachers/'+detail.profile.id} target="_blank" rel="noopener noreferrer">دیدن صفحهٔ عمومی معلم</a>}<p className="password-hint">اطلاعات این بخش، پس از انتشار پرتفولیو، در صفحهٔ معلم نمایش داده می‌شود.</p>{detail.profile?<PortfolioForm key={id} data={detail.profile.data} onSave={data=>save('profile',data,detail.profile!.version)}/>:<p>پرتفولیو ساخته نشده است.</p>}</details>}
   <details open><summary>{learners?'پروندهٔ زبان‌آموزان و کلاس‌ها':'فضای کاری و حساب معلم'}</summary>{detail.workspace?<WorkspaceEditor key={id+(learners?':learners':':profile')} ownerId={id} allowedTabs={learners?['students','sessions','assessments','messages']:['profile','memos']} canDelete={superAdmin&&learners} onReload={async()=>open(id)} {...detail.workspace} onSave={(data,v)=>save('workspace',data,v)}/>:<p>فضای کار هنوز ایجاد نشده است.</p>}</details>
+  {learners&&detail.workspace&&<>
+   <OpenCourseManager workspace={detail.workspace.data} today={tehranDay()} admin
+    onSave={async next=>{try{await save('workspace',next,detail.workspace!.version);return true}catch(e){setNote((e as Error).message);return false}}}/>
+   <label className="field">درخواست‌ها و فایل‌های زبان‌آموز<select value={classroomStudent} onChange={event=>setClassroomStudent(event.target.value)}><option value="">انتخاب زبان‌آموز</option>{detail.workspace.data.students.map(student=><option key={student.id} value={student.id}>{student.name}</option>)}</select></label>
+   {classroomStudent&&<ClassroomTools key={id+':'+classroomStudent} role="admin" owner={id} student={classroomStudent}
+    onChange={()=>{const ticket=selection.current;void api<TeacherData>(url+'?id='+encodeURIComponent(id)).then(fresh=>{if(ticket===selection.current)setDetail(fresh)}).catch(e=>{if(ticket===selection.current)setNote(e.message)})}}/>}
+  </>}
   {!learners&&<details><summary>نوشته‌های معلم</summary>{detail.articles.map(a=><button className="btn" key={a.id} onClick={()=>void openArticle(a.id)}>{a.title}</button>)}{article&&<ArticleForm key={article.id} data={article.data} onSave={data=>save('article',data,article.version)}/>}</details>}
   </>}</div>
  </div></section>;

@@ -257,3 +257,24 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
  .student-availability{grid-template-columns:auto minmax(0,1fr);padding:13px 15px}
  .student-availability .pause-action{grid-column:2;justify-self:start}
 }
+.course-management{margin-block:18px}
+.course-management-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--border)}
+.course-management-row:last-child{border-bottom:0}
+.course-management-row>div:first-child{flex:1}
+.course-management-row small{display:block;color:var(--muted-foreground)}
+.classroom-tools,.teacher-classroom-inbox{margin-block:16px}
+.classroom-tabs{display:flex;flex-wrap:wrap;margin-block-end:14px}
+.classroom-tabs [aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+.classroom-heading{margin-block:16px 8px;font-size:1rem}
+.classroom-request-form{display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;margin-block:12px}
+.classroom-item{display:grid;gap:8px;margin-block:9px;padding:12px;border:1px solid var(--border);border-radius:12px;overflow-wrap:anywhere}
+.classroom-item header,.classroom-item .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.classroom-item p{margin:0}
+.classroom-item summary{cursor:pointer;color:var(--primary)}
+.classroom-item :is(img,video,audio){max-inline-size:100%;border-radius:9px}
+.classroom-item :is(img,video){max-block-size:360px;object-fit:contain}
+.classroom-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:16px;border:1px dashed var(--primary);border-radius:12px;background:color-mix(in srgb,var(--primary) 6%,var(--card))}
+.classroom-upload small{display:block;color:var(--muted-foreground)}
+.classroom-upload input{max-inline-size:100%}
+.session-requested{border-inline-start:3px solid #7356bd}
+.request-session-badge{display:inline-flex;margin-inline-start:7px;padding:2px 6px;border-radius:6px;color:var(--foreground);background:color-mix(in srgb,#886dc8 20%,var(--card));font-size:.72rem}

@@ -56,3 +56,50 @@ test('weekly classes persist as individual editable records in the demo workspac
   const persisted = await (await call(state, '/api/workspace')).json();
   assert.deepEqual(persisted.data.sessions.slice(-2), [moved, course[1]]);
 });
+
+test('extra class requests can be rejected, revised, approved and stored with their origin',async()=>{
+ const state=createState();
+ const student=state.accounts.find(account=>account.role==='student');
+ const query='/api/classroom?student='+student.student_id;
+ const id=crypto.randomUUID();
+ const future=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+ const draft={action:'request',id,schedule:{date:future,time:'21:00',duration:60,type:'online',note:'Speaking practice'}};
+ state.currentAccount=student.id;
+ assert.equal((await call(state,query,'POST',draft)).status,200);
+ state.currentAccount=student.teacher_id;
+ assert.equal((await call(state,query,'POST',{action:'reject',id,reason:'Please try 22:00.'})).status,200);
+ state.currentAccount=student.id;
+ assert.equal((await call(state,query,'POST',{...draft,schedule:{...draft.schedule,time:'22:00'}})).status,200);
+ state.currentAccount=student.teacher_id;
+ const response=await call(state,query,'POST',{action:'approve',id,rate:200000});
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.deepEqual(result.requests[0].events.map(event=>event.action),['requested','rejected','resubmitted','approved']);
+ const workspace=await(await call(state,'/api/workspace')).json();
+ assert.equal(workspace.data.sessions.find(session=>session.sourceRequestId===id)?.time,'22:00');
+ assert.equal((await call(state,query,'POST',{action:'approve',id,rate:200000})).status,400);
+});
+
+test('class files use private student scope and reject executable formats',async()=>{
+ const state=createState();
+ const student=state.accounts.find(account=>account.role==='student');
+ const query='/api/classroom?student='+student.student_id;
+ const upload=(name,body)=>handle(new Request('https://demo.example'+query+'&upload=1',{
+  method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':name},body,
+ }),state,blobs);
+ state.currentAccount=student.teacher_id;
+ assert.equal((await upload('unsafe.exe','MZ')).status,415);
+ assert.equal((await upload('fake.pdf','MZ')).status,415);
+ const response=await upload('lesson.pdf','%PDF-1.6 source');
+ assert.equal(response.status,200);
+ const id=(await response.json()).files[0].id;
+ state.currentAccount=student.id;
+ assert.equal((await upload('private.pdf','%PDF-1.6 source')).status,403);
+ const file=await call(state,query+'&file='+id);
+ assert.equal(await file.text(),'%PDF-1.6 source');
+ assert.match(file.headers.get('Content-Disposition'),/^attachment/);
+ state.currentAccount=student.teacher_id;
+ await call(state,query,'POST',{action:'fileVisibility',id,hidden:true});
+ state.currentAccount=student.id;
+ assert.equal((await call(state,query+'&file='+id)).status,404);
+});

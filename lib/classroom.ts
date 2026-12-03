@@ -1,0 +1,71 @@
+import {z} from 'zod';
+import {classroomScheduleSchema as schedule} from './classroom-schemas.ts';
+import {shiftDay} from './class-form.ts';
+import {extendCourses} from './open-courses.ts';
+import {validateWorkspace,type Session,type Workspace} from './model.ts';
+
+export const classroomActionSchema=z.discriminatedUnion('action',[
+ z.object({action:z.literal('request'),id:z.string().uuid(),schedule}),
+ z.object({action:z.literal('cancel'),id:z.string().uuid()}),
+ z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000)}),
+ z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().min(1).max(2000)}),
+ z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
+ z.object({action:z.literal('removeRequest'),id:z.string().uuid()}),
+ z.object({action:z.literal('fileVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
+ z.object({action:z.literal('removeFile'),id:z.string().uuid()}),
+]);
+type Actor='student'|'teacher'|'admin';
+type Action=z.infer<typeof classroomActionSchema>;
+
+export function classroomData(w:Workspace,studentId:string,role:Actor){
+ const visible=(item:{studentId:string;hidden?:boolean})=>item.studentId===studentId&&(role!=='student'||!item.hidden);
+ return {requests:(w.classRequests??[]).filter(visible),files:(w.classFiles??[]).filter(visible),paused:!!w.students.find(s=>s.id===studentId)?.suspended};
+}
+
+export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:Action,today:string,now:string):Workspace{
+ const student=w.students.find(s=>s.id===studentId);
+ if(action.action==='fileVisibility'||action.action==='removeFile'){
+  if(role==='student')throw Error('این عملیات فقط در پنل معلم یا مدیر مجاز است.');
+  const files=(w.classFiles??[]).filter(f=>f.id!==action.id||f.studentId!==studentId||action.action!=='removeFile');
+  return {...w,classFiles:files.map(f=>f.id===action.id&&f.studentId===studentId&&action.action==='fileVisibility'?{...f,hidden:action.hidden}:f)};
+ }
+ const requests=w.classRequests??[];
+ const row=requests.find(item=>item.id===action.id&&item.studentId===studentId);
+ if(action.action==='request'){
+  if(role!=='student'||!student||student.suspended||(!row&&requests.some(item=>item.id===action.id))||
+     (row&&(row.hidden||row.status!=='rejected')))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
+  if(action.schedule.date<today||action.schedule.date>shiftDay(today,400)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
+  const snapshot=JSON.stringify(action.schedule).slice(0,2000);
+  const next={...action.schedule,id:action.id,studentId,status:'pending' as const,
+   events:[...(row?.events??[]),{action:row?'resubmitted':'requested',at:now,note:snapshot}].slice(-100)};
+  return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
+ }
+ if(!row||(role==='student'&&row.hidden))throw Error('درخواست پیدا نشد.');
+ if(action.action==='requestVisibility'||action.action==='removeRequest'){
+  if(role!=='admin')throw Error('این عملیات فقط در پنل مدیر مجاز است.');
+  return {...w,classRequests:action.action==='removeRequest'?requests.filter(item=>item!==row):
+   requests.map(item=>item===row?{...row,hidden:action.hidden}:item)};
+ }
+ if(action.action==='cancel'){
+  if(role!=='student'||!['pending','rejected'].includes(row.status))throw Error('امکان لغو این درخواست وجود ندارد.');
+ }else if(role==='student'||row.status!=='pending')throw Error('درخواست در انتظار بررسی نیست.');
+ let sessions=w.sessions;
+ let openCourses=w.openCourses;
+ let sessionId=row.sessionId;
+ if(action.action==='approve'){
+  if(!student||student.suspended||row.date<today)throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
+  sessionId=crypto.randomUUID();
+  const session:Session={id:sessionId,studentId,date:row.date,time:row.time,duration:row.duration,type:row.type,
+   status:'scheduled',cancelReason:'student',charge:false,rate:action.rate,currency:student.currency,paid:false,paidAt:'',
+   note:row.note,sourceRequestId:row.id,pricing:{version:2,baseRate:action.rate,baseDuration:row.duration,currency:student.currency}};
+  const expanded=extendCourses(w,today,row.date);
+  sessions=[...expanded.sessions,session];
+  openCourses=expanded.openCourses;
+ }
+ const status: 'approved'|'rejected'|'cancelled'=action.action==='approve'?'approved':action.action==='reject'?'rejected':'cancelled';
+ const next={...w,sessions,openCourses,classRequests:requests.map(item=>item===row?{
+  ...row,status,sessionId,events:[...row.events,{action:status,at:now,note:action.action==='reject'?action.reason:''}].slice(-100),
+ }:item)};
+ validateWorkspace(next,w);
+ return next;
+}

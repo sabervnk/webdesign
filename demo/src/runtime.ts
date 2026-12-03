@@ -1,3 +1,6 @@
+import {classroomActionSchema,classroomData,updateClassroom} from '../../lib/classroom';
+import {classFileHeaders,identifyClassFile,maxClassFileBytes} from '../../lib/classroom-file';
+import {extendCourses} from '../../lib/open-courses';
 import {classIsPaused} from '../../lib/class-suspension';
 import {sampleWorkspace,validateWorkspace,workspaceSchema} from '../../lib/model';
 import {sampleTeachers,sampleArticles,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
@@ -51,9 +54,44 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p==='/api/catalogue')return json(publicData(s));
  if(p==='/api/translate'){const texts=b.texts||b.chunks||[];return json({translations:Object.fromEntries(texts.map((text:string)=>[text,(dictionary as any)[text.trim()]||text]))})}
+ if(p==='/api/classroom'){
+  if(!a)throw new DemoError('ورود لازم است.',401);
+  const studentId=a.role==='student'?a.student_id:url.searchParams.get('student');
+  const teacherId=a.role==='student'?a.teacher_id:a.role==='admin'?url.searchParams.get('owner'):a.id;
+  const doc=requireValue(s.workspaces[teacherId??'']);
+  const student=requireValue(doc.data.students.find(x=>x.id===studentId));
+  const result=()=>json({...classroomData(doc.data,student.id,a.role),currency:student.currency});
+  if(method==='GET'){
+   const fileId=url.searchParams.get('file');
+   if(!fileId)return result();
+   const file=requireValue(classroomData(doc.data,student.id,a.role).files.find(item=>item.id===fileId));
+   const blob=requireValue(await blobs.get('classroom:'+teacherId+':'+student.id+':'+file.id));
+   return new Response(blob,{headers:classFileHeaders(file.name,file.type,url.searchParams.has('download'))});
+  }
+  if(url.searchParams.has('upload')){
+   if(a.role==='student')throw new DemoError('دسترسی ندارید.',403);
+   if((doc.data.classFiles?.length??0)>=500)throw new DemoError('ظرفیت فایل‌ها تکمیل شده است.',409);
+   if(Number(request.headers.get('content-length'))>maxClassFileBytes)throw new DemoError('حداکثر حجم ۵۰ مگابایت است.',413);
+   const blob=await request.blob();
+   if(blob.size>maxClassFileBytes)throw new DemoError('حداکثر حجم ۵۰ مگابایت است.',413);
+   const file=identifyClassFile(decodeURIComponent(request.headers.get('x-file-name')??''),new Uint8Array(await blob.arrayBuffer()));
+   if(!file)throw new DemoError('نوع یا محتوای فایل مجاز نیست.',415);
+   const fileId=crypto.randomUUID();
+   await blobs.put('classroom:'+teacherId+':'+student.id+':'+fileId,blob);
+   doc.data={...doc.data,classFiles:[...(doc.data.classFiles??[]),{...file,id:fileId,studentId:student.id,at:now(),size:blob.size}]};
+  }else{
+   const action=classroomActionSchema.parse(b);
+   const next=workspaceSchema.parse(updateClassroom(extendCourses(doc.data,today()),student.id,a.role,action,today(),now()));
+   if(action.action==='removeFile'&&doc.data.classFiles?.some(f=>f.id===action.id&&f.studentId===student.id))await blobs.remove('classroom:'+teacherId+':'+student.id+':'+action.id);
+   doc.data=next;
+  }
+  doc.version++;
+  return result();
+ }
  if(p==='/api/workspace'){
   const doc=requireValue(s.workspaces[id]);
-  if(method==='PUT'){versionCheck(b.version,doc.version);const next=workspaceSchema.parse(b.data);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
+  if(method==='PUT'){versionCheck(b.version,doc.version);const next=workspaceSchema.parse(b.data);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;validateWorkspace(next,doc.data);doc.data=next;doc.version++}
+  if(method==='GET'){const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}}
   return json({ownerId:id,data:doc.data,version:doc.version,isAdmin:a?.role==='admin',localAccount:true,portfolioIdentity:portfolioIdentity(requireValue(s.teachers.find(t=>t.id===id)))});
  }
  if(p==='/api/studio')return json({profile:requireValue(s.teachers.find(t=>t.id===id)),articles:s.articles.filter(x=>x.teacherId===id)});
@@ -112,7 +150,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/admin/overview')return json({counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});
  if(p==='/api/admin/teachers'){
   if(method==='GET'){if(url.searchParams.has('article')){const article=requireValue(s.articles.find(x=>x.id===url.searchParams.get('article')));return json({article:{id:article.id,data:article,version:article.version}})}return url.searchParams.get('id')?json(teacherDetail(s,id)):json({teachers:s.teachers.map(t=>({id:t.id,name:t.name,published:Number(t.published),kind:'teacher',hasAccount:true,username:s.accounts.find(a=>a.id===t.id)?.username,email:s.workspaces[t.id]?.data.profile.email,active:1})),superAdmin:true})}
-  if(b.kind==='workspace'||b.type==='workspace'){const doc=requireValue(s.workspaces[id]);versionCheck(b.version,doc.version);const data=workspaceSchema.parse(b.data);validateWorkspace(data,doc.data);doc.data=data;doc.version++;return json({ok:true,version:doc.version})}
+  if(b.kind==='workspace'||b.type==='workspace'){const doc=requireValue(s.workspaces[id]);versionCheck(b.version,doc.version);const data=workspaceSchema.parse(b.data);data.classRequests=doc.data.classRequests;data.classFiles=doc.data.classFiles;validateWorkspace(data,doc.data);doc.data=data;doc.version++;return json({ok:true,version:doc.version})}
   if(b.kind==='profile'||b.type==='profile'){const profile=requireValue(s.teachers.find(t=>t.id===id));versionCheck(b.version,profile.version);Object.assign(profile,publicProfileSchema.parse(b.data),{version:profile.version+1});return json({ok:true,version:profile.version})}
   if(b.kind==='article'||b.type==='article'){const article=requireValue(s.articles.find(x=>x.id===b.articleId));Object.assign(article,articleSchema.parse(b.data),{version:article.version+1});return json({ok:true,version:article.version})}
   return json(teacherDetail(s,id));
@@ -148,7 +186,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(method==='POST'){const item=requireValue(s.requests.find(x=>x.id===b.id));const doc=requireValue(s.workspaces[id]);const student={...clone(doc.data.students[0]||sampleWorkspace(today()).students[0]),id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',rate:item.rate||250000,currency:item.currency||'TOMAN',duration:item.duration||60,sourceInquiryId:item.id};doc.data.students.push(student);doc.version++;item.convertedStudentId=student.id;return json({ok:true,student})}
   return json({requests:s.requests.filter(x=>x.teacherOwnerId===id&&x.forwardedAt&&!x.convertedStudentId)});
  }
- if(p==='/api/student'){const doc=requireValue(s.workspaces[a?.teacher_id||s.teachers[0].id]);const st=requireValue(doc.data.students.find(x=>x.id===(a?.student_id||'elena')));return json({name:st.name,teacher:doc.data.profile.name,level:st.level,suspended:!!st.suspended,skills:st.skills,sessions:doc.data.sessions.filter(x=>x.studentId===st.id).map(x=>({...x,suspended:classIsPaused(x,st)}))})}
+ if(p==='/api/student'){const doc=requireValue(s.workspaces[a?.teacher_id||s.teachers[0].id]);const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}const st=requireValue(doc.data.students.find(x=>x.id===(a?.student_id||'elena')));return json({name:st.name,teacher:doc.data.profile.name,level:st.level,suspended:!!st.suspended,skills:st.skills,sessions:doc.data.sessions.filter(x=>x.studentId===st.id).map(x=>({...x,suspended:classIsPaused(x,st)}))})}
  if(p==='/api/messages'){
   const teacherId=b.teacherId||url.searchParams.get('teacherId')||a?.teacher_id||id,doc=requireValue(s.workspaces[teacherId]),studentId=b.studentId||url.searchParams.get('studentId')||(a?.role==='student'?a.student_id:null),role=a?.role||'teacher';
   if(!studentId)return json({conversations:doc.data.students.map(st=>({id:st.id,name:st.name,unread:s.messages.filter(m=>m.studentId===st.id&&!m.readAt&&m.sender==='student').length,available:true}))});

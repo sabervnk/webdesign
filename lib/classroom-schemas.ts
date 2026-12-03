@@ -1,0 +1,17 @@
+import {z} from 'zod';
+import {validClassDate} from './class-form.ts';
+export const classroomScheduleSchema = z.object({
+ date:z.string().refine(validClassDate),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+ duration:z.number().int().min(15).max(300),type:z.enum(['online','in-person']),note:z.string().trim().max(1200),
+});
+export const classRequestSchema=classroomScheduleSchema.extend({
+ id:z.string().uuid(),studentId:z.string().min(1).max(80),
+ status:z.enum(['pending','approved','rejected','cancelled']),
+ hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
+ events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000)})).max(100),
+});
+export const classFileSchema=z.object({
+ id:z.string().uuid(),studentId:z.string().min(1).max(80),name:z.string().max(180),
+ type:z.string().max(120),size:z.number().int().positive().max(50*1024*1024),
+ hidden:z.boolean().optional(),at:z.string(),
+});

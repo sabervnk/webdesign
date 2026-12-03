@@ -1,3 +1,5 @@
+import {extendCourses} from '@/lib/open-courses';
+import {tehranDay} from '@/lib/session-policy';
 import {database} from '@/db/storage';
 import {defaultCommission,normalizeFinance,type CommissionPolicy} from '@/lib/finance';
 import {workspaceSchema,type Workspace} from '@/lib/model';
@@ -6,7 +8,7 @@ export async function financialWorkspace(ownerId:string){
  const db=database(),policy=await commissionPolicy(ownerId);
  for(let attempt=0;attempt<3;attempt++){
   const row=await db.prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id=?').bind(ownerId).first<{data:string;version:number}>();if(!row)return null;
-  const previous=workspaceSchema.parse(JSON.parse(row.data)),data=normalizeFinance(previous,policy);
+  const previous=workspaceSchema.parse(JSON.parse(row.data)),data=normalizeFinance(extendCourses(previous,tehranDay()),policy);
   if(JSON.stringify(data)===JSON.stringify(previous))return {data,version:row.version,policy};
   const changed=await db.prepare('UPDATE teacher_workspaces SET data=?,version=version+1,updated_at=? WHERE owner_id=? AND version=?').bind(JSON.stringify(data),new Date().toISOString(),ownerId,row.version).run();
   if(changed.meta.changes)return {data,version:row.version+1,policy};
