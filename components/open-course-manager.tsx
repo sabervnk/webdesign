@@ -10,7 +10,7 @@ export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,on
  onSave:(workspace:Workspace)=>Promise<boolean>;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- const [ending,setEnding]=useState('');
+ const [ending,setEnding]=useState(''),[deleting,setDeleting]=useState('');
  const saved=workspace.openCourses??[];
  const known=new Set(saved.map(plan=>plan.id));
  const legacy=new Map<string,(typeof workspace.sessions)[number]>();
@@ -43,6 +43,12 @@ export function OpenCourseManager({workspace,today,lang='fa',busy,admin=false,on
       <button className="btn compact" type="button" onClick={()=>setEnding('')}>{t('انصراف','Cancel')}</button></>}
      {admin&&plan.closedAt&&<>
       <button className="btn compact" type="button" disabled={busy||!student} onClick={()=>void onSave(availability(plan,'reopen'))}><Play size={16}/>{t('بازگشایی دوره','Reopen')}</button>
+      {deleting!==plan.id&&<button className="btn compact" type="button" disabled={busy} onClick={()=>setDeleting(plan.id)}>{t('حذف برنامهٔ دوره','Delete course plan')}</button>}
+      {deleting===plan.id&&<>
+       <span className="small">{t('برنامهٔ دوره حذف شود؟ سوابق جلسه‌ها باقی می‌ماند.','Delete this course plan and keep the class history?')}</span>
+       <button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await onSave({...workspace,openCourses:saved.filter(item=>item.id!==plan.id)}))setDeleting('')}}>{t('تأیید حذف','Confirm deletion')}</button>
+       <button className="btn compact" type="button" onClick={()=>setDeleting('')}>{t('انصراف','Cancel')}</button>
+      </>}
       {!plan.archived&&<button className="btn compact" type="button" disabled={busy} onClick={()=>void onSave(availability(plan,'archive'))}><Archive size={16}/>{t('بایگانی دوره','Archive')}</button>}
      </>}
     </div>

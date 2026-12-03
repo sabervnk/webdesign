@@ -46,6 +46,18 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
   }catch(e){setError((e as Error).message);return false}
   finally{setBusy(false)}
  }
+ async function download(url:string,name:string){
+  if(busy)return;
+  setBusy(true);setError('');
+  try{
+   const response=await fetch(url+'&download=1',{cache:'no-store'});
+   if(!response.ok)throw Error(t('دریافت فایل انجام نشد.','Could not download the file.'));
+   const href=URL.createObjectURL(await response.blob()),link=document.createElement('a');
+   link.href=href;link.download=name;
+   document.body.append(link);link.click();link.remove();
+   window.setTimeout(()=>URL.revokeObjectURL(href),30000);
+  }catch(error){setError((error as Error).message)}finally{setBusy(false)}
+ }
  const act=(action:Action)=>post(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify(action)});
  const date=(value:string)=>displayDate(value,lang,{day:'numeric',month:'long',year:'numeric'});
  function edit(item?:Data['requests'][number]){
@@ -131,7 +143,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
       <header><Icon size={20}/><strong dir="auto">{file.name}</strong><span className="badge">{(file.size/1048576).toFixed(2)} MB</span>{file.hidden&&<span className="badge">{t('پنهان','Hidden')}</span>}</header>
       <div className="actions">
        {kind!=='application'&&<button className="btn compact" type="button" aria-expanded={playing===file.id} onClick={()=>setPlaying(playing===file.id?'':file.id)}><Icon size={16}/>{kind==='image'?t('نمایش تصویر','View image'):t('پخش','Play')}</button>}
-       <a className="btn compact" href={url+'&download=1'} download><Download size={16}/>{t('دانلود','Download')}</a>
+       <button className="btn compact" type="button" disabled={busy} onClick={()=>void download(url,file.name)}><Download size={16}/>{t('دانلود','Download')}</button>
        {role!=='student'&&<><button className="btn compact" type="button" disabled={busy} onClick={()=>void act({action:'fileVisibility',id:file.id,hidden:!file.hidden})}>{file.hidden?t('نمایش','Show'):t('پنهان‌کردن','Hide')}</button>
         <button className="btn compact" type="button" onClick={()=>setRemoving(file.id)}>{t('حذف فایل','Delete file')}</button></>}
       </div>
