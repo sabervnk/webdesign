@@ -8,7 +8,7 @@ export function pricingFor(session:Session|undefined,student:Student):SessionPri
 export function changeSessionStatus(session:Session,status:Session['status'],at=new Date().toISOString()):Session{
  if(status===session.status)return session;
  const history=[...(session.noteHistory??[]),...(session.note.trim()?[{note:session.note,status:session.status,at}]:[])];
- return {...session,status,note:'',noteHistory:history.slice(-100),charge:status==='cancelled'&&session.cancelReason!=='teacher'?session.charge:false};
+ return {...session,status,...(status!=='scheduled'&&session.suspended?{suspended:undefined}:{}),note:'',noteHistory:history.slice(-100),charge:status==='cancelled'&&session.cancelReason!=='teacher'?session.charge:false};
 }
 export function tehranDay(now=new Date()){const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day}
 export function sessionEndTimestamp(session:Pick<Session,'date'|'time'|'duration'>){

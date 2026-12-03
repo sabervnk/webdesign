@@ -1,3 +1,4 @@
+import {classIsPaused} from '../../lib/class-suspension';
 import {sampleWorkspace,validateWorkspace,workspaceSchema} from '../../lib/model';
 import {sampleTeachers,sampleArticles,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
@@ -147,7 +148,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(method==='POST'){const item=requireValue(s.requests.find(x=>x.id===b.id));const doc=requireValue(s.workspaces[id]);const student={...clone(doc.data.students[0]||sampleWorkspace(today()).students[0]),id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',rate:item.rate||250000,currency:item.currency||'TOMAN',duration:item.duration||60,sourceInquiryId:item.id};doc.data.students.push(student);doc.version++;item.convertedStudentId=student.id;return json({ok:true,student})}
   return json({requests:s.requests.filter(x=>x.teacherOwnerId===id&&x.forwardedAt&&!x.convertedStudentId)});
  }
- if(p==='/api/student'){const doc=requireValue(s.workspaces[a?.teacher_id||s.teachers[0].id]);const st=requireValue(doc.data.students.find(x=>x.id===(a?.student_id||'elena')));return json({name:st.name,teacher:doc.data.profile.name,level:st.level,skills:st.skills,sessions:doc.data.sessions.filter(x=>x.studentId===st.id)})}
+ if(p==='/api/student'){const doc=requireValue(s.workspaces[a?.teacher_id||s.teachers[0].id]);const st=requireValue(doc.data.students.find(x=>x.id===(a?.student_id||'elena')));return json({name:st.name,teacher:doc.data.profile.name,level:st.level,suspended:!!st.suspended,skills:st.skills,sessions:doc.data.sessions.filter(x=>x.studentId===st.id).map(x=>({...x,suspended:classIsPaused(x,st)}))})}
  if(p==='/api/messages'){
   const teacherId=b.teacherId||url.searchParams.get('teacherId')||a?.teacher_id||id,doc=requireValue(s.workspaces[teacherId]),studentId=b.studentId||url.searchParams.get('studentId')||(a?.role==='student'?a.student_id:null),role=a?.role||'teacher';
   if(!studentId)return json({conversations:doc.data.students.map(st=>({id:st.id,name:st.name,unread:s.messages.filter(m=>m.studentId===st.id&&!m.readAt&&m.sender==='student').length,available:true}))});

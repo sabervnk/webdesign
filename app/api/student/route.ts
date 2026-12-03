@@ -1,3 +1,4 @@
+import {classIsPaused} from '@/lib/class-suspension';
 import {normalizeFinance} from '@/lib/finance';
 import {identity,json} from '@/lib/server/access';
 import {database} from '@/db/storage';
@@ -9,5 +10,5 @@ export async function GET(r:Request){
  if(!row)return json({error:'پروندهٔ شما هنوز متصل نیست. / No linked student record.'},404);
  const w=normalizeFinance(workspaceSchema.parse(JSON.parse(row.data))),s=w.students.find(x=>x.id===row.student_id);
  if(!s||w.demo)return json({error:'پروندهٔ شما در دسترس نیست. / Your student record is unavailable.'},404);
- return json({name:s.name,teacher:w.profile.name,level:s.level,skills:s.skills,sessions:w.sessions.filter(x=>x.studentId===s.id).map(({date,time,duration,type,status,rate,currency,paid})=>({date,time,duration,type,status,rate,currency,paid}))});
+ return json({name:s.name,teacher:w.profile.name,level:s.level,suspended:!!s.suspended,skills:s.skills,sessions:w.sessions.filter(x=>x.studentId===s.id).map(x=>{const {date,time,duration,type,status,rate,currency,paid}=x;return {date,time,duration,type,status,rate,currency,paid,suspended:classIsPaused(x,s)}})});
 }
