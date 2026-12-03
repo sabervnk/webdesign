@@ -27,3 +27,32 @@ test('Pages uses static internal routes and the native SPA fallback without redi
   assert.notEqual(home, signin);
   assert.equal(home.slice(home.indexOf('-->')), signin.slice(signin.indexOf('-->')));
 });
+
+test('weekly classes persist as individual editable records in the demo workspace', async () => {
+  const state = createState();
+  state.currentAccount = 'sample-sara';
+  const base = await (await call(state, '/api/workspace')).json();
+  const student = base.data.students[0];
+  const template = {
+    studentId: student.id, time: '17:00', duration: student.duration, type: 'online',
+    status: 'scheduled', cancelReason: 'student', charge: false, note: '',
+    rate: student.rate, currency: student.currency, paid: false, paidAt: '', seriesId: 'test-course',
+  };
+  const course = ['2030-01-07', '2030-01-09'].map(date => ({...template, date, id: 'test-course:' + date}));
+  const save = (sessions, version) => call(state, '/api/workspace', 'PUT', {
+    data: {...base.data, sessions}, version,
+  });
+  const original = base.data.sessions;
+  const collision = {...course[1], id: 'conflict'};
+  assert.equal((await save([...original, ...course, collision], base.version)).status, 400);
+  const untouched = await (await call(state, '/api/workspace')).json();
+  assert.equal(untouched.version, base.version);
+  assert.deepEqual(untouched.data.sessions, original);
+  const created = await save([...original, ...course], base.version);
+  assert.equal(created.status, 200);
+  const {version} = await created.json();
+  const moved = {...course[0], date: '2030-01-08', time: '18:00', type: 'in-person'};
+  assert.equal((await save([...original, moved, course[1]], version)).status, 200);
+  const persisted = await (await call(state, '/api/workspace')).json();
+  assert.deepEqual(persisted.data.sessions.slice(-2), [moved, course[1]]);
+});

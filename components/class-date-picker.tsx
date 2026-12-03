@@ -3,9 +3,12 @@ import {displayDate as formatSiteDate} from '@/lib/date-display';
 import {useMemo} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight} from 'lucide-react';
 import {classMonths,chooseMonthDay} from '@/lib/class-form';
-export function ClassDatePicker({value,onChange,today,editing,calendar,lang}:{value:string;onChange:(date:string)=>void;today:string;editing:boolean;calendar:'persian'|'gregory';lang:'fa'|'en'}){
+export function ClassDatePicker({value,onChange,today,editing,calendar,lang,latest}:{value:string;onChange:(date:string)=>void;today:string;editing:boolean;calendar:'persian'|'gregory';lang:'fa'|'en';latest?:string}){
  const locale=lang==='fa'?'fa-IR':'en-GB',t=(fa:string,en:string)=>lang==='fa'?fa:en;
- const months=useMemo(()=>classMonths(today,value,calendar,locale,editing),[today,value,calendar,locale,editing]);const active=months.findIndex(m=>m.days.includes(value)),month=months[Math.max(active,0)];
+ const months=useMemo(()=>{
+  const available=classMonths(today,value,calendar,locale,editing);
+  return latest?available.map(month=>({...month,days:month.days.filter(day=>day<=latest)})).filter(month=>month.days.length):available;
+ },[today,value,calendar,locale,editing,latest]);const active=months.findIndex(m=>m.days.includes(value)),month=months[Math.max(active,0)];
  const dayFormat=new Intl.DateTimeFormat(locale,{calendar,timeZone:'UTC',day:'numeric'}),fullFormat={format:(value:Date)=>formatSiteDate(value,lang,{calendar,timeZone:'UTC',weekday:'long',day:'numeric',month:'long',year:'numeric'})};
  function select(key:string){const next=months.find(m=>m.key===key);if(next)onChange(chooseMonthDay(next,value,calendar,today,editing))}
  const offset=month?(new Date(month.days[0]+'T12:00:00Z').getUTCDay()+1)%7:0;
