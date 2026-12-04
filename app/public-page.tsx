@@ -1,3 +1,4 @@
+import {classerDemoUrl} from '@/lib/classer-origins';
 import {teachingOwner} from '@/lib/server/teacher-roles';
 import {richPlain} from '@/lib/rich-text';
 import {loadSiteCopy} from '@/lib/server/site-copy';
@@ -32,7 +33,7 @@ export async function PublicPage({view,id}:{view:'home'|'teachers'|'teacher'|'bl
  }catch(e){console.error('Public content unavailable',e);data={teachers:[],articles:[],isAdmin:false,error:'دریافت اطلاعات سایت ممکن نشد. لطفاً دوباره تلاش کنید. / Could not load site content.'}}
  if(!data.error&&view==='teacher'&&id&&!data.teachers.some(t=>t.id===id))notFound();
  if(!data.error&&view==='article'&&id&&!data.articles.some(t=>t.id===id))notFound();
- return <PublicSite view={view} initialCatalogue={data} recordId={id} videoUrl={videoUrl}/>;
+ return <PublicSite view={view} initialCatalogue={data} recordId={id} videoUrl={videoUrl} demoUrl={classerDemoUrl}/>;
 }
 export async function sectionMetadata(title:string,description:string){
  const {values}=await loadSiteCopy();
