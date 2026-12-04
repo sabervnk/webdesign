@@ -415,3 +415,17 @@ test('teacher library shares a single stored file with multiple students and reu
  assert.equal((await getFile(base,one.id)).status,404);
  assert.equal((await getFile(base,forSession.id)).status,404);
 });
+
+test('student schedule and skill history include only the linked learner and public assessment data',async()=>{
+ const state=createState();
+ const student=state.accounts.find(account=>account.role==='student');
+ const workspace=state.workspaces[student.teacher_id].data;
+ state.currentAccount=student.id;
+ const response=await call(state,'/api/student');
+ assert.equal(response.status,200);
+ const learner=await response.json();
+ assert.equal(learner.calendar,'persian');
+ assert.deepEqual(learner.sessions.map(session=>session.id),workspace.sessions.filter(session=>session.studentId===student.student_id).map(session=>session.id));
+ assert.ok(learner.sessions.every(session=>!('note' in session)&&typeof session.billable==='boolean'));
+ assert.ok(learner.assessments.length>0&&learner.assessments.every(item=>!('note' in item)));
+});

@@ -1,3 +1,4 @@
+import {learnerDashboard} from '../../lib/learner-dashboard';
 import {attachmentStorage,libraryActionSchema,libraryFiles,libraryReport,updateLibrary} from '../../lib/class-library';
 import {byteRange} from '../../lib/byte-range';
 import {classroomProposalDay} from '../../lib/classroom-conflicts';
@@ -6,7 +7,6 @@ import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/clas
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
-import {classIsPaused} from '../../lib/class-suspension';
 import {sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
 import {sampleTeachers,sampleArticles,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
@@ -30,7 +30,7 @@ export function createState(){
   return [teacher.id,{data:extendCourses(workspace,day),version:1}];
  }));
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
- return {schema:1,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
+ return {schema:1,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
 }
 export type DemoState=ReturnType<typeof createState>;
 export interface BlobStore{get(key:string):Promise<Blob|undefined>;put(key:string,blob:Blob):Promise<void>;remove(key:string):Promise<void>}
@@ -267,7 +267,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(method==='POST'){const item=requireValue(s.requests.find(x=>x.id===b.id));const doc=requireValue(s.workspaces[id]);const student={...clone(doc.data.students[0]||sampleWorkspace(today()).students[0]),id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',rate:item.rate||250000,currency:item.currency||'TOMAN',duration:item.duration||60,sourceInquiryId:item.id};doc.data.students.push(student);doc.version++;item.convertedStudentId=student.id;return json({ok:true,student})}
   return json({requests:s.requests.filter(x=>x.teacherOwnerId===id&&x.forwardedAt&&!x.convertedStudentId)});
  }
- if(p==='/api/student'){if(a?.role!=='student')throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);const doc=requireValue(s.workspaces[a.teacher_id??'']);const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}const st=requireValue(doc.data.students.find(x=>x.id===a.student_id));return json({name:st.name,teacher:doc.data.profile.name,level:st.level,suspended:!!st.suspended,skills:st.skills,sessions:doc.data.sessions.filter(x=>x.studentId===st.id).map(x=>({...x,suspended:classIsPaused(x,st)}))})}
+ if(p==='/api/student'){if(a?.role!=='student')throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);const doc=requireValue(s.workspaces[a.teacher_id??'']);const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}const st=requireValue(doc.data.students.find(x=>x.id===a.student_id));return json(learnerDashboard(doc.data,st))}
  if(p==='/api/messages'){
   if(!a)throw new DemoError('ورود لازم است.',401);
   const teacherId=b.teacherId||url.searchParams.get('teacherId')||a?.teacher_id||id,doc=requireValue(s.workspaces[teacherId]),studentId=b.studentId||url.searchParams.get('studentId')||(a?.role==='student'?a.student_id:null),role=a?.role||'teacher';

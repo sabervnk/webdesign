@@ -1,53 +1,134 @@
 'use client';
+
+import Link from 'next/link';
+import {useEffect,useState} from 'react';
+import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,Wallet} from 'lucide-react';
+import {AccountLinks} from '@/components/account-links';
+import {ClassroomMaterials} from '@/components/classroom-materials';
 import {ClassroomTools} from '@/components/classroom-tools';
 import {DirectConversation} from '@/components/direct-messenger';
 import {displayDate} from '@/lib/date-display';
-import {useEffect,useState} from 'react';
-import {AccountLinks} from '@/components/account-links';
-import {formatMoney,type Session} from '@/lib/model';
-type Learner={name:string;teacher:string;level:string;suspended?:boolean;skills:Record<string,number>;sessions:Pick<Session,'date'|'time'|'duration'|'status'|'rate'|'currency'|'paid'|'suspended'>[]};
-export type StudentView='overview'|'conversation'|'skills'|'classes'|'requests'|'files';
-export default function StudentPanel({demoView}:{demoView?:StudentView}={}){
- const [data,setData]=useState<Learner|null>(null),[error,setError]=useState('');
+import {formatMoney,formatTotals} from '@/lib/model';
+import type {LearnerDashboard} from '@/lib/learner-dashboard';
+import {sessionEndTimestamp,tehranDay} from '@/lib/session-policy';
+import {LearnerSchedule,LearnerSessionCard} from './learner-schedule';
+
+const views=[
+ ['overview','نمای کلی',LayoutDashboard],['classes','برنامهٔ کلاس‌ها',CalendarDays],['skills','سطح و مهارت‌ها',GraduationCap],
+ ['files','فایل‌های آموزشی',FolderOpen],['requests','درخواست تک‌جلسه',CalendarPlus],['fees','شهریه و پرداخت‌ها',Wallet],
+ ['conversation','گفت‌وگو با معلم',MessageSquare],
+] as const;
+const skillNames=[
+ ['listening','شنیدن',Headphones],['speaking','گفتار',Mic],['reading','خواندن',BookOpen],['writing','نوشتن',PenLine],
+] as const;
+export type StudentView=(typeof views)[number][0];
+const number=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
+const viewUrl=(view:StudentView)=>view==='overview'?'/student':'/student?view='+view;
+
+function Skills({data,compact=false}:{data:LearnerDashboard;compact?:boolean}){
+ const history=[...data.assessments].sort((a,b)=>b.date.localeCompare(a.date));
+ return <section className="learner-skills-panel">
+  <header className="learner-section-heading"><div><h2>سطح و مهارت‌ها</h2><p>امتیازهای ثبت‌شده برای چهار مهارت زبان</p></div>
+   <div className="learner-level"><span>سطح فعلی</span><strong dir="ltr">{data.level}</strong></div>
+  </header>
+  <div className="learner-skill-chart">
+   {skillNames.map(([key,label,Icon])=>{
+    const score=data.skills[key];
+    return <div key={key} className="learner-skill-row">
+     <span><Icon size={18} aria-hidden="true"/>{label}</span>
+     <div className="learner-skill-bar" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={9} aria-valuenow={score}>
+      <span style={{inlineSize:score/9*100+'%'}}/>
+     </div>
+     <bdi>{number.format(score)} / ۹</bdi>
+    </div>;
+   })}
+  </div>
+  {!compact&&<section className="learner-assessments"><h3>سوابق ارزیابی</h3>
+   {history.length?<div className="learner-table-wrap"><table>
+    <thead><tr><th scope="col">تاریخ</th>{skillNames.map(([key,label])=><th key={key} scope="col">{label}</th>)}</tr></thead>
+    <tbody>{history.map(item=><tr key={item.id}><th scope="row">{displayDate(item.date,'fa',{day:'numeric',month:'short',year:'numeric',calendar:data.calendar})}</th>
+     {skillNames.map(([key])=><td key={key}>{number.format(item.skills[key])}</td>)}
+    </tr>)}</tbody>
+   </table></div>:<p className="learner-empty">هنوز ارزیابی جداگانه‌ای ثبت نشده است.</p>}
+  </section>}
+  {compact&&<Link className="learner-link" href={viewUrl('skills')}>مشاهدهٔ مهارت‌ها و سوابق<ArrowUpLeft size={16}/></Link>}
+ </section>;
+}
+
+function Fees({data}:{data:LearnerDashboard}){
+ const charged=data.sessions.filter(item=>item.billable||item.paid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+ return <section className="learner-fees">
+  <header className="learner-section-heading"><div><h2>شهریه و پرداخت‌ها</h2><p>وضعیت تسویهٔ جلسات ثبت‌شده</p></div></header>
+  <div className="learner-fee-summary">
+   <div><span>ماندهٔ قابل پرداخت</span><strong>{formatTotals(charged.filter(item=>!item.paid))}</strong></div>
+   <div><span>مجموع تسویه‌شده</span><strong>{formatTotals(charged.filter(item=>item.paid))}</strong></div>
+  </div>
+  {charged.length?<div className="learner-table-wrap"><table>
+   <thead><tr><th scope="col">تاریخ جلسه</th><th scope="col">شهریه</th><th scope="col">وضعیت</th></tr></thead>
+   <tbody>{charged.map(item=><tr key={item.id}>
+    <th scope="row">{displayDate(item.date,'fa',{day:'numeric',month:'short',year:'numeric',calendar:data.calendar})}</th>
+    <td>{formatMoney(item.rate,item.currency)}</td><td>{item.paid?'تسویه‌شده':'در انتظار تسویه'}</td>
+   </tr>)}</tbody>
+  </table></div>:<p className="learner-empty">هنوز شهریه‌ای برای تسویه ثبت نشده است.</p>}
+ </section>;
+}
+
+export default function StudentPanel({view,sessionId}:{view?:string|null;sessionId?:string|null}={}){
+ const current=views.find(([key])=>key===view)?.[0]??(view==='classroom'?'requests':'overview');
+ const [data,setData]=useState<LearnerDashboard|null>(null),[error,setError]=useState('');
  const [revision,setRevision]=useState(0);
  useEffect(()=>{
   const abort=new AbortController();
   fetch('/api/student',{cache:'no-store',signal:abort.signal}).then(async response=>{
-   const learner=await response.json() as Learner&{error?:string};
+   const learner=await response.json() as LearnerDashboard&{error?:string};
    if(!response.ok)throw Error(learner.error||'دسترسی به پرونده ممکن نیست.');
    if(!abort.signal.aborted){setData(learner);setError('')}
   }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
   return ()=>abort.abort();
- },[demoView,revision]);
-
- return <main className="classer-console">
-  <div className="page-heading">
-   <div><h1>پنل زبان‌آموز</h1><p>{data?data.name+' · '+data.teacher:'جلسه‌ها، پیشرفت و شهریهٔ شما'}</p></div>
-   <div className="actions"><a className="btn" href="/">صفحهٔ اصلی</a><AccountLinks/></div>
+ },[revision,current]);
+ const next=data?.sessions.filter(session=>session.status==='scheduled'&&!session.suspended&&sessionEndTimestamp(session)>Date.now())
+  .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
+ const fileSession=current==='files'&&sessionId?data?.sessions.find(item=>item.id===sessionId):undefined;
+ return <main className="learner-dashboard" dir="rtl">
+  <header className="learner-banner">
+   <div className="learner-banner-title"><span className="learner-banner-icon"><GraduationCap aria-hidden="true"/></span>
+    <div><h1>{data?data.name:'پنل زبان‌آموز'}</h1><p>{data?'معلم شما · '+data.teacher:'پنل زبان‌آموز'}</p></div>
+   </div>
+   <div className="actions"><Link className="btn compact" href="/">صفحهٔ اصلی</Link><AccountLinks/></div>
+  </header>
+  <div className="learner-layout">
+   <nav className="learner-nav" aria-label="منوی پنل شاگرد">
+    {views.map(([key,label,Icon])=><Link className="learner-nav-link" key={key} href={viewUrl(key)}
+     aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}</Link>)}
+   </nav>
+   <div className="learner-content">
+    {error&&<p className="save-error" role="alert">{error}</p>}
+    {!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
+    {data&&<>
+     {data.suspended&&<p className="learner-empty" role="status">برنامهٔ کلاس شما فعلاً معلق است.</p>}
+     {current==='overview'&&<div className="learner-overview">
+      <section><header className="learner-section-heading"><div><h2>جلسهٔ بعدی</h2><p>زمان کلاس بعدی و اطلاعات جلسه</p></div>
+       <CalendarDays size={23} aria-hidden="true"/></header>
+       {next?<LearnerSessionCard session={next} calendar={data.calendar} showDate/>:<p className="learner-empty">جلسهٔ پیش‌رویی ثبت نشده است.</p>}
+       <Link className="learner-link" href={viewUrl('classes')}>باز کردن تقویم کلاس‌ها<ArrowUpLeft size={16}/></Link>
+      </section>
+      <Skills data={data} compact/>
+     </div>}
+     {current==='classes'&&<LearnerSchedule sessions={data.sessions} calendar={data.calendar} today={tehranDay()}/>}
+     {current==='skills'&&<Skills data={data}/>}
+     {current==='fees'&&<Fees data={data}/>}
+     {current==='conversation'&&<section><header className="learner-section-heading"><h2>گفت‌وگو با معلم</h2></header><DirectConversation/></section>}
+     {current==='requests'&&<ClassroomTools role="student" section="requests" trackSession onChange={()=>setRevision(value=>value+1)}/>}
+     {current==='files'&&<section className="learner-files">
+      <header className="learner-section-heading"><div><h2>{fileSession?'فایل‌های جلسه':'فایل‌های آموزشی'}</h2>
+       <p>{fileSession?displayDate(fileSession.date,'fa',{calendar:data.calendar,weekday:'long',day:'numeric',month:'long'})+' · '+fileSession.time:'فایل‌هایی که معلم برای شما فرستاده است.'}</p></div>
+       {sessionId&&<Link className="btn compact" href={viewUrl('files')}>همهٔ فایل‌ها</Link>}
+      </header>
+      {sessionId&&!fileSession?<p className="learner-empty">این جلسه در برنامهٔ شما پیدا نشد.</p>:
+       <ClassroomMaterials key={fileSession?.id??'all'} role="student" sessionId={fileSession?.id}/>}
+     </section>}
+    </>}
+   </div>
   </div>
-  {error&&<p className="save-error" role="alert">{error}</p>}
-  {!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
-  {data&&<>
-   {data.suspended&&<p className="student-paused-notice" role="status">برنامهٔ کلاس‌ها موقتاً در حالت تعلیق است.</p>}
-   {!demoView&&<ClassroomTools role="student"/>}
-   {(!demoView||demoView==='overview'||demoView==='conversation')&&<section className="panel learner-messaging">
-    <div className="panel-head"><h2>گفتگو با معلم</h2></div><DirectConversation/>
-   </section>}
-   {(!demoView||demoView==='overview'||demoView==='skills')&&<section className="panel">
-    <div className="panel-head"><h2>سطح و مهارت‌ها</h2><span className="badge">{data.level}</span></div>
-    <div className="panel-body learner-skills">{Object.entries(data.skills).map(([skill,score])=><span className="badge" key={skill}>{({listening:'شنیدن',speaking:'گفتار',reading:'خواندن',writing:'نوشتن'} as Record<string,string>)[skill]??skill}: {score} / ۹</span>)}</div>
-   </section>}
-   {(!demoView||demoView==='overview'||demoView==='classes')&&<section className="panel">
-    <div className="panel-head"><h2>جلسه‌ها و شهریه</h2></div>
-    <div className="panel-body"><ul className="learner-sessions">
-     {[...data.sessions].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map((session,index)=><li key={index} className={'learner-session-'+(session.suspended?'paused':session.status)}>
-      <span dir="ltr">{displayDate(session.date,'fa',{day:'numeric',month:'long',year:'numeric'})} · {session.time}</span>
-      <span>{session.duration} دقیقه · {session.suspended?'معلق':session.status==='held'?'برگزار شده':session.status==='cancelled'?'لغوشده':'برنامه‌ریزی شده'}</span>
-      <strong>{formatMoney(session.rate,session.currency)}</strong><span className="badge">{session.paid?'تسویه‌شده':'تسویه نشده'}</span>
-     </li>)}
-    </ul>{!data.sessions.length&&<p>هنوز جلسه‌ای ثبت نشده است.</p>}</div>
-   </section>}
-   {(demoView==='overview'||demoView==='requests'||demoView==='files')&&<ClassroomTools key={demoView} role="student" trackSession onChange={()=>setRevision(value=>value+1)} initialTab={demoView==='files'?'files':'requests'}/>}
-  </>}
  </main>;
 }

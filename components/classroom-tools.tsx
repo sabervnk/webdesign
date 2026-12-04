@@ -27,8 +27,8 @@ const actions:Record<string,[string,string]> = {
  feeEdited:['ویرایش شهریه','Fee edited'],cancelled:['لغو درخواست','Cancelled'],
 };
 
-export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests',requestId}:{
- role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';requestId?:string;
+export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests',requestId,section}:{
+ role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';requestId?:string;section?:'requests';
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const base='/api/classroom?'+new URLSearchParams({...(owner?{owner}:{}),...(student?{student}:{})});
@@ -84,9 +84,9 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  });
  return <section className={requestId?"classroom-tools classroom-review-inline":"panel classroom-tools"}>
   {!requestId&&
-  <div className="panel-head"><h2>{t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials')}</h2></div>}
+  <div className="panel-head"><h2>{(section?t('درخواست تک‌جلسه','Extra class requests'):t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials'))}</h2></div>}
   <div className={requestId?undefined:"panel-body"}>
-   {!requestId&&<div className="actions classroom-tabs" role="group" aria-label={t('بخش‌های پرونده','Classroom sections')}>
+   {!requestId&&!section&&<div className="actions classroom-tabs" role="group" aria-label={t('بخش‌های پرونده','Classroom sections')}>
     <button className="btn compact" type="button" aria-pressed={tab==='requests'} onClick={()=>setTab('requests')}><CalendarPlus size={16}/>{t('درخواست کلاس اضافه','Extra class requests')}</button>
     <button className="btn compact" type="button" aria-pressed={tab==='files'} onClick={()=>setTab('files')}><FileText size={16}/>{t('فایل‌های آموزشی','Materials')}</button>
    </div>}

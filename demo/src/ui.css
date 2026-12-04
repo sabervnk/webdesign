@@ -1,6 +1,7 @@
 @import '../../app/globals.css';
 @import '../../app/public.css';
 @import '../../app/workspace-responsive.css';
+@import '../../app/student/dashboard.css';
 @import '../../app/admin-design.css';
 @import '../../app/profile-layout.css';
 @import '../../app/messaging-security.css';
@@ -29,16 +30,3 @@
 
 [data-slot="sidebar-wrapper"] .classroom-tools .actions{gap:10px;margin-block-start:6px}
 [data-slot="sidebar-wrapper"] .classroom-tools .actions .btn{min-height:40px}
-
-.demo-student-layout{width:min(100%,1440px);margin-inline:auto;padding:clamp(14px,3vw,38px);display:grid;grid-template-columns:224px minmax(0,1fr);align-items:start;gap:clamp(14px,2.5vw,28px)}
-.demo-student-layout>.classer-console{padding:0;min-width:0}
-.demo-student-sidebar{position:sticky;top:calc(var(--classer-demo-notice-height,0px) + 18px);padding:12px}
-.demo-student-sidebar nav{display:grid;gap:6px}
-.demo-student-sidebar a{display:flex;align-items:center;min-height:44px;color:var(--foreground);text-decoration:none;padding:8px 12px;border-radius:10px}
-.demo-student-sidebar a:hover{background:var(--accent)}
-.demo-student-sidebar a[aria-current="page"]{background:var(--accent);color:var(--primary);font-weight:700;box-shadow:inset -3px 0 var(--primary)}
-.demo-student-layout .btn{min-height:44px;padding-inline:14px;border-radius:10px}
-.demo-student-layout .actions{gap:10px;flex-wrap:wrap}
-.demo-student-layout :is(.btn,.demo-student-sidebar a):focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-.demo-student-layout .student-cancel-session{color:var(--destructive);border-color:color-mix(in srgb,var(--destructive) 35%,var(--border))}
-@media (max-width:760px){.demo-student-layout{grid-template-columns:minmax(0,1fr)}.demo-student-sidebar{position:static}.demo-student-sidebar nav{display:flex;flex-wrap:wrap}}

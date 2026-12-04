@@ -5,6 +5,7 @@ import {AutomaticTranslation} from '@/components/automatic-translation';
 import './globals.css';
 import './public.css';
 import './workspace-responsive.css';
+import './student/dashboard.css';
 import './admin-design.css';
 import './profile-layout.css';
 import './messaging-security.css';
