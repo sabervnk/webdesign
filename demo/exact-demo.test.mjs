@@ -234,3 +234,48 @@ test('both roles can edit the same extra lesson without losing its history or cr
  row=await act(student.id,{action:'cancelSession',id});
  assert.equal(row.session.status,'cancelled');
 });
+
+test('teachers see overlaps in pending extra-class requests before review and concurrent schedules still block approval',async()=>{
+ const state=createState();
+ const teacher=state.accounts.find(account=>account.role==='teacher');
+ const student=state.accounts.find(account=>account.role==='student');
+ const doc=state.workspaces[teacher.id];
+ const other=doc.data.students.find(item=>item.id!==student.student_id);
+ const day=new Date(Date.now()+20*86400000).toISOString().slice(0,10);
+ const farDay=new Date(Date.now()+390*86400000).toISOString().slice(0,10);
+ const start=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+ const {shiftDay}=await import('../lib/class-form.ts');
+ const base={...doc.data.sessions[0],date:day,studentId:other.id,paid:false,paidAt:'',status:'scheduled',charge:false};
+ const conflict={...base,id:crypto.randomUUID(),time:'20:00',duration:60};
+ const paused={...base,id:crypto.randomUUID(),time:'21:00',duration:60,suspended:true};
+ const cancelled={...base,id:crypto.randomUUID(),time:'21:00',duration:60,status:'cancelled'};
+ doc.data.sessions=[conflict,paused,cancelled];
+ const seriesId=crypto.randomUUID();
+ doc.data.openCourses=[{id:seriesId,template:{...base,id:seriesId,date:start,time:'16:00',duration:60},weekdays:[new Date(farDay+'T12:00:00Z').getUTCDay()],generatedThrough:shiftDay(start,-1)}];
+ const path='/api/classroom?student='+student.student_id;
+ async function request(date,time){
+  const id=crypto.randomUUID();
+  const response=await call(state,path,'POST',{action:'request',id,schedule:{date,time,duration:30,type:'online',note:''}});
+  assert.equal(response.status,200,await response.clone().text());
+  assert.equal((await response.json()).requests.find(item=>item.id===id).conflicts,undefined);
+  return id;
+ }
+ state.currentAccount=student.id;
+ const blocked=await request(day,'20:45');
+ const next=await request(day,'21:00');
+ const far=await request(farDay,'16:10');
+ state.currentAccount=teacher.id;
+ const storedCount=doc.data.sessions.length;
+ const report=await (await call(state,path)).json();
+ const items=new Map(report.requests.map(item=>[item.id,item]));
+ assert.deepEqual(items.get(blocked).conflicts,[{id:conflict.id,time:'20:00',duration:60,studentName:other.name}]);
+ assert.deepEqual(items.get(next).conflicts,[]);
+ assert.equal(items.get(far).conflicts[0].time,'16:00');
+ assert.equal(doc.data.sessions.length,storedCount,'Reading the report must not add classes');
+ const approve=async id=>call(state,path,'POST',{action:'approve',rate:150000,id,revision:items.get(id).events.at(-1).at});
+ assert.match((await (await approve(blocked)).json()).error,/تداخل/);
+ assert.match((await (await approve(far)).json()).error,/تداخل/);
+ // A newly scheduled class can occupy the slot after the report was read.
+ doc.data.sessions.push({...conflict,id:crypto.randomUUID(),time:'21:00'});
+ assert.match((await (await approve(next)).json()).error,/تداخل/);
+});

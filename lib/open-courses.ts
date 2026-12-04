@@ -1,10 +1,21 @@
 import {shiftDay} from './class-form.ts';
-import {weeklyClassDates,recurringSessions} from './class-recurrence.ts';
+import {weeklyClassDates,recurringSessions,maxCourseDays} from './class-recurrence.ts';
 import {changeSessionStatus} from './session-policy.ts';
 import type {Session,Workspace} from './model.ts';
 
 export const courseLookahead = 42;
 export type OpenCourse = NonNullable<Workspace['openCourses']>[number];
+
+function openCourseDates(start:string,through:string,weekdays:number[]){
+ const dates:string[]=[];
+ for(let first=start;first<=through;){
+  const limit=shiftDay(first,maxCourseDays-1);
+  const last=limit<through?limit:through;
+  dates.push(...weeklyClassDates(first,{endDate:last,weekdays}));
+  first=shiftDay(last,1);
+ }
+ return dates;
+}
 
 export function extendCourses(workspace:Workspace,today:string,through=shiftDay(today,courseLookahead)){
  const plans=workspace.openCourses??[];
@@ -28,7 +39,7 @@ export function extendCourses(workspace:Workspace,today:string,through=shiftDay(
   const start=[today,plan.template.date,shiftDay(plan.generatedThrough,1)].sort().at(-1)!;
   if(start>through)return plan;
   let generatedThrough=through;
-  for(const session of recurringSessions(plan.template,weeklyClassDates(start,{endDate:through,weekdays:plan.weekdays}))){
+  for(const session of recurringSessions(plan.template,openCourseDates(start,through,plan.weekdays))){
    if(sessions.length>=10000){generatedThrough=shiftDay(session.date,-1);break}
    const time=minutes(session.time);
    if((occupied.get(session.date)??[]).some(other=>time<minutes(other.time)+other.duration&&minutes(other.time)<time+session.duration))session.suspended=true;

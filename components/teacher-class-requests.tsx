@@ -1,0 +1,90 @@
+'use client';
+
+import {useMemo,useState} from 'react';
+import Link from 'next/link';
+import {CalendarDays,ChevronDown,Clock,RefreshCw} from 'lucide-react';
+import {ClassroomTools} from './classroom-tools';
+import {ClassroomConflictNotice} from './classroom-conflict-notice';
+import {classroomConflictLookup} from '@/lib/classroom-conflicts';
+import {displayDate} from '@/lib/date-display';
+import {endTime,type Workspace} from '@/lib/model';
+
+type View='pending'|'conflicts'|'archive';
+
+export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
+ workspace:Workspace;today:string;enabled:boolean;lang:'fa'|'en';onRefresh:()=>Promise<void>;
+}){
+ const [view,setView]=useState<View>('pending');
+ const [open,setOpen]=useState('');
+ const [refreshing,setRefreshing]=useState(false);
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US');
+ const calendar=workspace.profile.calendar==='auto'?(lang==='fa'?'persian':'gregory'):workspace.profile.calendar;
+ const requests=useMemo(()=>{
+  const students=new Map(workspace.students.map(student=>[student.id,student.name]));
+  const visible=(workspace.classRequests??[]).filter(request=>!request.hidden&&students.has(request.studentId));
+  const through=visible.reduce((last,request)=>request.status==='pending'&&request.date>last?request.date:last,today);
+  const conflicts=classroomConflictLookup(workspace,today,through);
+  return visible.map(request=>({...request,name:students.get(request.studentId)!,conflicts:request.status==='pending'?conflicts(request):[]}));
+ },[workspace,today]);
+ const pending=requests.filter(request=>request.status==='pending');
+ const conflicting=pending.filter(request=>request.conflicts.length>0);
+ const archive=requests.filter(request=>request.status!=='pending');
+ const visible=[...(view==='pending'?pending:view==='conflicts'?conflicting:archive)].sort((a,b)=>
+  view==='archive'
+   ?(b.events.at(-1)?.at??'').localeCompare(a.events.at(-1)?.at??'')
+   :(a.date+a.time).localeCompare(b.date+b.time));
+ const status={pending:t('در انتظار بررسی','Awaiting review'),approved:t('تأییدشده','Approved'),rejected:t('ردشده','Declined'),cancelled:t('لغوشده','Cancelled')};
+ const filters=[
+  ['pending',t('در انتظار بررسی','Awaiting review'),pending.length],
+  ['conflicts',t('دارای تداخل','With conflicts'),conflicting.length],
+  ['archive',t('بایگانی','Archive'),archive.length],
+ ] as const;
+
+ return <div className="teacher-class-requests">
+  <header className="page-heading">
+   <div><h1>{t('درخواست‌های تک‌جلسه','Extra class requests')}</h1>
+    <p>{t('درخواست‌ها را بررسی کن، شهریه تعیین کن یا زمان دیگری پیشنهاد بده.','Review requests, set fees or suggest another time.')}</p></div>
+   <button className="btn" type="button" disabled={refreshing} onClick={async()=>{
+    setRefreshing(true);
+    try{await onRefresh()}finally{setRefreshing(false)}
+   }}><RefreshCw size={16}/>{t('تازه‌سازی','Refresh')}</button>
+  </header>
+  <div className="class-request-filters" role="group" aria-label={t('فیلتر درخواست‌ها','Filter requests')}>
+   {filters.map(([key,label,count])=><button className="btn" type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setOpen('')}}>
+    {label}<span className="badge" aria-label={t('تعداد','Count')}>{number.format(count)}</span>
+   </button>)}
+  </div>
+  {!enabled&&<p className="status-help">{t('ثبت و بررسی درخواست جلسه موقتاً غیرفعال است.','New requests and reviews are temporarily disabled.')}</p>}
+  {visible.length===0&&<div className="panel class-request-empty">{view==='conflicts'
+   ?t('هیچ درخواست بازی با برنامهٔ کلاس‌ها تداخل ندارد.','No pending requests overlap the schedule.')
+   :view==='archive'?t('هنوز درخواستی در بایگانی نیست.','There are no archived requests yet.')
+   :t('درخواستی در انتظار بررسی نیست.','No requests are awaiting review.')}</div>}
+  <ul className="class-request-list">
+   {visible.map(item=>{
+    const expanded=open===item.id;
+    return <li className="panel class-request-card" key={item.id} data-conflict={item.conflicts.length>0}>
+     <div className="class-request-card-head">
+      <div><h2 dir="auto">{item.name}</h2><span className="badge">{status[item.status]}</span></div>
+      <button className="btn" type="button" aria-expanded={expanded} aria-controls={'review-'+item.id} onClick={()=>setOpen(expanded?'':item.id)}>
+       {expanded?t('بستن بررسی','Close review'):t('بررسی درخواست','Review request')}<ChevronDown size={16}/>
+      </button>
+     </div>
+     <div className="class-request-meta">
+      <span><CalendarDays size={16} aria-hidden="true"/>{displayDate(item.date,lang,{calendar,weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span>
+      <span><Clock size={16} aria-hidden="true"/><bdi dir="ltr">{item.time}–{endTime(item)}</bdi></span>
+      <span>{number.format(item.duration)} {t('دقیقه','min')} · {item.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</span>
+     </div>
+     {item.note&&<p className="class-request-note" dir="auto">{item.note}</p>}
+     {!expanded&&<ClassroomConflictNotice conflicts={item.conflicts} lang={lang}/>}
+     <div id={'review-'+item.id} hidden={!expanded}>
+      {expanded&&<>
+       <ClassroomTools role="teacher" student={item.studentId} requestId={item.id} lang={lang} onChange={onRefresh}/>
+       <Link className="text-link" href={'/students/'+encodeURIComponent(item.studentId)+'?tab=classroom'}>{t('باز کردن پروندهٔ شاگرد','Open student record')}</Link>
+      </>}
+     </div>
+    </li>;
+   })}
+  </ul>
+ </div>;
+}

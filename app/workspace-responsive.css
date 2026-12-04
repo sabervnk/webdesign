@@ -42,3 +42,28 @@
  .workspace .top-actions > :is(button,a){flex:none}
  .workspace .studio-tabs [data-slot=tabs-trigger] svg{display:none}
 }
+
+.teacher-class-requests{max-inline-size:62rem;margin-inline:auto}
+.class-request-filters,.class-request-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.class-request-filters{margin-block:16px}
+.class-request-filters .btn{min-height:42px;gap:8px}
+.class-request-filters [aria-pressed="true"]{background:var(--accent);border-color:var(--primary);color:var(--primary)}
+.class-request-list{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.class-request-card,.class-request-empty{padding:clamp(14px,3vw,22px)}
+.class-request-card[data-conflict="true"]{border-inline-start:3px solid #c48614}
+.class-request-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.class-request-card-head>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-inline-size:0}
+.class-request-card-head h2{font-size:1.05rem;margin:0;overflow-wrap:anywhere}
+.class-request-card-head .btn{min-height:42px;gap:6px}
+.class-request-card-head [aria-expanded="true"] svg{rotate:180deg}
+.class-request-meta{margin-block-start:12px;color:var(--muted-foreground)}
+.class-request-meta span,.classroom-conflict strong,.classroom-conflict li{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.class-request-note{margin:12px 0 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.classroom-conflict{margin-block-start:12px;padding:10px 12px;border:1px solid;color:#704900;background:#fff5dd;border-color:#e5bd68;border-radius:9px}
+.dark .classroom-conflict{color:#ffe2a6;background:#382b15;border-color:#a27427}
+.classroom-conflict ul{list-style:none;padding:0;margin:6px 0 0;display:grid;gap:4px}
+.classroom-review-inline .classroom-item{border:0;padding:0;margin:0}
+.classroom-review-inline .classroom-item .actions{gap:10px;margin-block-start:4px}
+@media(max-width:480px){
+ .class-request-card-head .btn{inline-size:100%;justify-content:center}
+}

@@ -1,9 +1,10 @@
 import {z} from 'zod';
 import {classroomScheduleSchema as schedule} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
-import {changeSessionStatus,sessionEndTimestamp} from './session-policy.ts';
+import {changeSessionStatus,sessionEndTimestamp,tehranDay} from './session-policy.ts';
 import {classIsPaused} from './class-suspension.ts';
 import {extendCourses} from './open-courses.ts';
+import {classroomConflictLookup,type ClassroomConflict} from './classroom-conflicts.ts';
 import {validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
@@ -32,6 +33,7 @@ function editableApprovedSession(request:ClassRequest,session:Session|undefined,
 }
 
 type TrackedRequest=ClassRequest&{
+ conflicts?:ClassroomConflict[];
  session?:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'paid'|'rate'|'currency'>&{paused:boolean};
 };
 
@@ -39,7 +41,12 @@ export function classroomData(w:Workspace,studentId:string,role:Actor){
  const visible=(item:{studentId:string;hidden?:boolean})=>item.studentId===studentId&&(role!=='student'||!item.hidden);
  const student=w.students.find(s=>s.id===studentId);
  const sessions=new Map(w.sessions.filter(session=>session.studentId===studentId).map(session=>[session.id,session]));
- const requests=(w.classRequests??[]).filter(visible).map<TrackedRequest>(request=>{
+ const ownRequests=(w.classRequests??[]).filter(visible);
+ const today=tehranDay();
+ const through=ownRequests.reduce((last,request)=>request.status==='pending'&&request.date>last?request.date:last,today);
+ const conflicts=role==='student'?undefined:classroomConflictLookup(w,today,through);
+ const requests=ownRequests.map<TrackedRequest>(request=>{
+  if(conflicts&&request.status==='pending')return {...request,conflicts:conflicts(request)};
   const session=request.sessionId?sessions.get(request.sessionId):undefined;
   if(!session)return request;
   const {date,time,duration,type,status,paid,rate,currency}=session;
@@ -110,6 +117,9 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
     status:'scheduled',cancelReason:'student',charge:false,...fee,paid:false,paidAt:'',
     note:row.note,sourceRequestId:row.id,pricing};
    const expanded=extendCourses(w,today,row.date);
+   if(classroomConflictLookup(expanded,today,row.date)(row).length){
+    throw Error('زمان درخواستی با برنامهٔ کلاس‌های معلم تداخل دارد. / This request overlaps a scheduled class.');
+   }
    sessions=[...expanded.sessions,session];
    openCourses=expanded.openCourses;
   }
