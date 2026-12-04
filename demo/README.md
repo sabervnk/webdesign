@@ -31,3 +31,16 @@ node --test demo/exact-demo.test.mjs
 `dist/demo-version.json` records hashes of original component and stylesheet inputs. The build rejects imports of server-only application modules. Tests cover original API contracts, local media, version conflicts and public/admin/student data shapes.
 
 HTTPS and Service Worker/IndexedDB support are required. The browser worker only intercepts API routes; it does not cache HTML or static assets. Browsing directly to a nested path is supported by the Pages redirect configuration. Resetting the demo affects only its dedicated local state.
+
+## Separating the public demo from production
+
+| Hostname | Build | Storage and sign-in |
+| --- | --- | --- |
+| `classer.sabervanaki.ir` | Existing Classer Sites production Worker | Existing production D1/R2 and individual accounts |
+| `classer-demo.sabervanaki.ir` | Cloudflare Pages static demo | Fictional data in the visitor's IndexedDB and direct entry to the three sample roles |
+
+1. Publish the static build to the existing Pages project and add the demo hostname to that project.
+2. Verify the demo homepage and three sample roles on the new hostname.
+3. Deploy the production build to the existing Sites project. Preserve its storage bindings and verify owner access using the Sites hostname.
+4. Attach the main hostname to Sites and update DNS using the records returned by Sites. Confirm TLS, then open the main hostname in both a fresh browser and a browser that previously visited the demo. The production Worker retires the old service worker served at `/demo-worker.js`.
+5. Check role-based sign-in, a production write, and the link to the demo. The user data and uploaded files stored under the old demo origin are browser-local and do not transfer to either site.

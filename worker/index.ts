@@ -1,6 +1,7 @@
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
 import handler from "vinext/server/app-router-entry";
+import { classerProductionUrl } from "../lib/classer-origins";
 import { pageSourceNote } from "../lib/page-source-note.mjs";
 
 interface Env {
@@ -29,6 +30,22 @@ interface ExecutionContext {
 const worker = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.origin === classerProductionUrl && request.method === "GET") {
+      if (url.pathname === "/demo-worker.js") {
+        // The former demo worker controlled this hostname. Replace it with
+        // a pass-through worker and retire its registration at activation.
+        return new Response(
+          'self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));\n' +
+          'self.addEventListener("activate", event => event.waitUntil((async () => { await self.clients.claim(); await self.registration.unregister(); })()));\n',
+          { headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" } },
+        );
+      }
+      if (/^\/classer-internal\/?$/.test(url.pathname)) {
+        return new Response(null, { status: 302, headers: { Location: "/" + url.search, "Cache-Control": "no-store" } });
+      }
+    }
+
 
     if (url.pathname === "/_vinext/image") {
       const allowedWidths = [...DEFAULT_DEVICE_SIZES, ...DEFAULT_IMAGE_SIZES];

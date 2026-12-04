@@ -65,19 +65,23 @@ test('extra class requests can be rejected, revised, approved and stored with th
  const future=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
  const draft={action:'request',id,schedule:{date:future,time:'21:00',duration:60,type:'online',note:'Speaking practice'}};
  state.currentAccount=student.id;
- assert.equal((await call(state,query,'POST',draft)).status,200);
+ let submitted=await call(state,query,'POST',draft);
+ assert.equal(submitted.status,200);
+ let revision=(await submitted.json()).requests[0].events.at(-1).at;
  state.currentAccount=student.teacher_id;
- assert.equal((await call(state,query,'POST',{action:'reject',id,reason:'Please try 22:00.'})).status,200);
+ assert.equal((await call(state,query,'POST',{action:'reject',id,reason:'Please try 22:00.',revision})).status,200);
  state.currentAccount=student.id;
- assert.equal((await call(state,query,'POST',{...draft,schedule:{...draft.schedule,time:'22:00'}})).status,200);
+ submitted=await call(state,query,'POST',{...draft,schedule:{...draft.schedule,time:'22:00'}});
+ assert.equal(submitted.status,200);
+ revision=(await submitted.json()).requests[0].events.at(-1).at;
  state.currentAccount=student.teacher_id;
- const response=await call(state,query,'POST',{action:'approve',id,rate:200000});
+ const response=await call(state,query,'POST',{action:'approve',id,rate:200000,revision});
  assert.equal(response.status,200);
  const result=await response.json();
  assert.deepEqual(result.requests[0].events.map(event=>event.action),['requested','rejected','resubmitted','approved']);
  const workspace=await(await call(state,'/api/workspace')).json();
  assert.equal(workspace.data.sessions.find(session=>session.sourceRequestId===id)?.time,'22:00');
- assert.equal((await call(state,query,'POST',{action:'approve',id,rate:200000})).status,400);
+ assert.equal((await call(state,query,'POST',{action:'approve',id,rate:200000,revision})).status,400);
 });
 
 test('class files use private student scope and reject executable formats',async()=>{
@@ -102,4 +106,42 @@ test('class files use private student scope and reject executable formats',async
  await call(state,query,'POST',{action:'fileVisibility',id,hidden:true});
  state.currentAccount=student.id;
  assert.equal((await call(state,query+'&file='+id)).status,404);
+});
+
+test('visitors can switch among the three sample roles and settings stay browser-local',async()=>{
+ const state=createState(),other=createState();
+ const enter=role=>call(state,'/__classer_demo__/role','POST',{role});
+ const settings='/api/classroom/settings';
+ assert.equal((await call(state,settings)).status,403);
+ assert.equal((await (await enter('admin')).json()).next,'/admin');
+ assert.equal((await call(state,settings,'PATCH',{feature:'files',enabled:false})).status,200);
+ assert.equal((await (await enter('teacher')).json()).next,'/dashboard');
+ const workspace=await (await call(state,'/api/workspace')).json();
+ const classroom=await (await call(state,'/api/classroom?student=elena')).json();
+ assert.equal(workspace.classroomSettings.files,false);
+ assert.equal(classroom.settings.files,false);
+ assert.equal(classroom.duration,workspace.data.students[0].duration);
+ assert.equal((await call(state,settings,'PATCH',{feature:'files',enabled:true})).status,403);
+ assert.equal((await (await enter('student')).json()).next,'/student');
+ assert.equal(other.currentAccount,null);
+ assert.equal(other.classroomSettings.files,true);
+ assert.equal((await enter('owner')).status,400);
+});
+
+test('the sample teacher can end the provided open course while preserving session records',async()=>{
+ const state=createState();
+ await call(state,'/__classer_demo__/role','POST',{role:'teacher'});
+ const {data,version}=await (await call(state,'/api/workspace')).json();
+ const course=data.openCourses[0];
+ const sessions=data.sessions.filter(session=>session.seriesId===course.id);
+ assert.ok(sessions.length);
+ course.closedAt=new Date().toISOString();
+ data.sessions=data.sessions.map(session=>session.seriesId!==course.id?session:{
+  ...session,status:'cancelled',cancelReason:'teacher',courseEnded:true,charge:false,
+ });
+ const saved=await call(state,'/api/workspace','PUT',{data,version});
+ assert.equal(saved.status,200,await saved.clone().text());
+ const result=await (await call(state,'/api/workspace')).json();
+ assert.ok(result.data.openCourses.find(item=>item.id===course.id).closedAt);
+ assert.deepEqual(result.data.sessions.filter(session=>session.seriesId===course.id).map(session=>session.id),sessions.map(session=>session.id));
 });

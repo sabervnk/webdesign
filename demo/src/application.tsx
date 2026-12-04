@@ -9,11 +9,36 @@ import {ContentWorkbench} from '../../components/content-workbench';
 import {SiteCopyProvider} from '../../components/site-copy-provider';
 import {AutomaticTranslation} from '../../components/automatic-translation';
 import {useLocation,navigate} from './navigation';
+import {classerProductionUrl,classerSitesUrl} from '../../lib/classer-origins';
 import type {Catalogue} from '../../lib/catalogue';
 function DemoNotice({children}:{children:React.ReactNode}){
  const ref=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{const element=ref.current;if(!element)return;const update=()=>document.documentElement.style.setProperty('--classer-demo-notice-height',element.getBoundingClientRect().height+'px');update();const observer=new ResizeObserver(update);observer.observe(element);return()=>{observer.disconnect();document.documentElement.style.removeProperty('--classer-demo-notice-height')}},[]);
  return <aside ref={ref} className="classer-demo-notice" data-no-translate>{children}</aside>;
+}
+const demoRoles=[['admin','پنل مدیر'],['teacher','پنل معلم'],['student','پنل شاگرد']] as const;
+
+function DemoNavigation(){
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function open(path:string,role?:string){
+  setBusy(true);setError('');
+  try{
+   const response=await fetch(path,{method:'POST',...(role?{headers:{'Content-Type':'application/json'},body:JSON.stringify({role})}:{})});
+   const result=await response.json() as {next?:string;error?:string};
+   if(!response.ok)throw Error(result.error||'عملیات دمو انجام نشد.');
+   window.location.assign(result.next??'/');
+  }catch(error){setError((error as Error).message);setBusy(false)}
+ }
+ return <DemoNotice>
+  <span>نسخهٔ نمایشی · تغییرات فقط در این مرورگر ذخیره می‌شوند.</span>
+  <nav className="classer-demo-actions" aria-label="بخش‌های نسخهٔ نمایشی">
+   <a href="/">خانهٔ دمو</a>
+   {demoRoles.map(([role,label])=><button key={role} type="button" disabled={busy} onClick={()=>void open('/__classer_demo__/role',role)}>{label}</button>)}
+   <button type="button" disabled={busy} onClick={()=>{if(confirm('تغییرات همین نسخهٔ نمایشی بازنشانی شوند؟'))void open('/__classer_demo__/reset')}}>بازنشانی دمو</button>
+   <a href={location.origin===classerProductionUrl?classerSitesUrl:classerProductionUrl}>سایت اصلی</a>
+  </nav>
+  {error&&<span role="alert">{error}</span>}
+ </DemoNotice>;
 }
 function Application(){
  const url=useLocation(),[data,setData]=useState<any>(null),[error,setError]=useState('');
@@ -22,7 +47,7 @@ function Application(){
  useEffect(()=>{if(!data)return;if(['/dashboard','/students','/schedule','/finance','/messages','/studio','/journal','/admin','/student'].some(p=>path===p||path.startsWith(p+'/'))&&!data.account)navigate('/signin',true);if(path==='/signout'){fetch('/api/auth/logout',{method:'POST'}).then(()=>navigate('/signin',true))}},[data,path]);
  if(error)return <p className="save-error" role="alert">{error}</p>;if(!data)return null;
  const catalogue:Catalogue=data.catalogue;const [section,id]=path.slice(1).split('/');let page:React.ReactNode;
- if(path==='/signin'||path.startsWith('/signin-with-chatgpt'))page=<LocalLogin key={url} initial={params.get('mode')==='change'?'change':params.get('mode')==='reset'?'reset':'login'} forced={false}/>;
+ if(path==='/signin'||path.startsWith('/signin-with-chatgpt'))page=<><p className="classer-demo-credentials">ورود نمونه <bdi>teacher / admin / student</bdi> · رمز <bdi>demo1234</bdi> · کد تصویر <bdi>123456</bdi></p><LocalLogin key={url} initial={params.get('mode')==='change'?'change':params.get('mode')==='reset'?'reset':'login'} forced={false}/></>;
  else if(path==='/admin/content')page=<main><ContentWorkbench/></main>;
  else if(section==='admin')page=<AdminPanel local me={data.account?.id||'demo-admin'} superAdmin displayName={data.account?.name||'مدیر نمونه'}/>;
  else if(section==='student')page=<StudentPanel/>;
@@ -32,6 +57,6 @@ function Application(){
  else if(section==='blog')page=<PublicSite view={id?'article':'blog'} initialCatalogue={catalogue} recordId={id}/>;
  else if(section==='contact')page=<PublicSite view="contact" initialCatalogue={catalogue}/>;
  else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><a href="/">صفحهٔ اصلی</a></main>;
- return <SiteCopyProvider values={data.values}><DemoNotice><span>نسخهٔ نمایشی · اطلاعات فقط در همین مرورگر ذخیره می‌شوند.</span><span>ورود نمونه: <bdi>teacher / admin / student</bdi> · رمز: <bdi>demo1234</bdi> · کد تصویر: <bdi>123456</bdi></span><button type="button" onClick={async()=>{if(!confirm('تغییرات همین نسخهٔ نمایشی بازنشانی شوند؟'))return;await fetch('/__classer_demo__/reset',{method:'POST'});window.location.assign('/')}}>بازنشانی دمو</button></DemoNotice>{page}<AutomaticTranslation/></SiteCopyProvider>;
+ return <SiteCopyProvider values={data.values}><DemoNavigation/>{page}<AutomaticTranslation/></SiteCopyProvider>;
 }
 createRoot(document.getElementById('app')!).render(<Application/>);
