@@ -1,5 +1,7 @@
 'use client';
 import {NumberInput} from '@/components/number-input';
+import {useMessageUnread} from '@/hooks/use-message-unread';
+import {calendarDays,calendarMonth,calendarWeekStart} from '@/lib/learner-calendar';
 import {TeacherMessenger} from '@/components/direct-messenger';
 import {displayDate as formatSiteDate} from '@/lib/date-display';
 import {profileContact} from '@/lib/profile-contact';
@@ -65,9 +67,9 @@ function Choice({value,onChange,options,id,label}:{value:string,onChange:(v:stri
 function Empty({text,action}:{text:string,action?:React.ReactNode}){return <EmptyPrimitive className="empty-state" style={{gap:12}}><EmptyHeader><BookOpen/><EmptyDescription>{text}</EmptyDescription></EmptyHeader>{action&&<EmptyContent>{action}</EmptyContent>}</EmptyPrimitive>}
 function SectionHead({title,sub,action}:{title:string,sub?:string,action?:React.ReactNode}){return <div className="panel-head"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>}
 function Status({session}:{session:Session}){const {t}=useL();return <span className={'badge '+(session.status==='cancelled'?'gray':session.status==='scheduled'?'purple':'')}>{session.status==='held'?t('برگزار شده','Completed'):session.status==='cancelled'?t('لغو شده','Cancelled'):t('برنامه‌ریزی شده','Scheduled')}</span>}
-function SidebarNav({route,w,lang,isAdmin,account}:{route:string,w:Workspace,lang:Lang,isAdmin:boolean,account:ReturnType<typeof localizedAccount>}){const {t,n}=useL();const brand=useCopyValue('site.brand',lang,'Classer');const {setOpenMobile}=useSidebar();const items=[['dashboard',LayoutDashboard,'/dashboard'],['students',Users,'/students'],['schedule',CalendarDays,'/schedule'],['class-requests',CalendarPlus,'/class-requests'],['class-materials',FolderOpen,'/class-materials'],['finance',Wallet,'/finance'],['messages',MessageSquare,'/messages'],['studio',Settings,'/studio'],['journal',BookOpen,'/journal'],['admin',ShieldCheck,'/admin']] as const;return <Sidebar side={lang==='fa'?'right':'left'}>
+function SidebarNav({route,w,lang,isAdmin,account,unread}:{route:string,w:Workspace,lang:Lang,isAdmin:boolean,account:ReturnType<typeof localizedAccount>,unread:number}){const {t,n}=useL();const brand=useCopyValue('site.brand',lang,'Classer');const {setOpenMobile}=useSidebar();const items=[['dashboard',LayoutDashboard,'/dashboard'],['students',Users,'/students'],['schedule',CalendarDays,'/schedule'],['class-requests',CalendarPlus,'/class-requests'],['class-materials',FolderOpen,'/class-materials'],['finance',Wallet,'/finance'],['messages',MessageSquare,'/messages'],['studio',Settings,'/studio'],['journal',BookOpen,'/journal'],['admin',ShieldCheck,'/admin']] as const;return <Sidebar side={lang==='fa'?'right':'left'}>
  <Link target="_blank" rel="noopener noreferrer" className="brand" href="/" onClick={()=>setOpenMobile(false)}><span className="brand-mark"><BookOpen size={25} strokeWidth={1.7}/></span><div><div className="brand-name" dir="auto">{brand==='Classer'?<>Class<b>er</b></>:brand}<span style={{color:'var(--primary)'}}>.</span></div><p>{t('فضای رشد و یادگیری','A SPACE FOR LEARNING')}</p></div></Link>
- <SidebarContent><div className="nav-label">{t('فضای کار معلم','TEACHER WORKSPACE')}</div><SidebarGroup className="px-4 py-0"><SidebarGroupContent><SidebarMenu className="gap-2">{items.filter(([key])=>key!=='admin'||isAdmin).map(([key,Icon,url])=><SidebarMenuItem key={key}><SidebarMenuButton asChild isActive={route===key} className="nav-link"><Link href={url} onClick={()=>setOpenMobile(false)}><Icon/><span>{t(labels[key][0],labels[key][1])}</span>{key==='class-requests'&&w.classRequests?.some(x=>x.status==='pending'&&!x.hidden)&&<span className="nav-count">{n(w.classRequests.filter(x=>x.status==='pending'&&!x.hidden).length)}</span>}{key==='students'&&<span className="nav-count">{n(w.students.length)}</span>}</Link></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+ <SidebarContent><div className="nav-label">{t('فضای کار معلم','TEACHER WORKSPACE')}</div><SidebarGroup className="px-4 py-0"><SidebarGroupContent><SidebarMenu className="gap-2">{items.filter(([key])=>key!=='admin'||isAdmin).map(([key,Icon,url])=><SidebarMenuItem key={key}><SidebarMenuButton asChild isActive={route===key} className="nav-link"><Link href={url} onClick={()=>setOpenMobile(false)}><Icon/><span>{t(labels[key][0],labels[key][1])}</span>{key==='class-requests'&&w.classRequests?.some(x=>x.status==='pending'&&!x.hidden)&&<span className="nav-count">{n(w.classRequests.filter(x=>x.status==='pending'&&!x.hidden).length)}</span>}{key==='messages'&&unread>0&&<span className="nav-count unread-badge" title={t('شاگردان با پیام خوانده‌نشده','Students with unread messages')}>{n(unread)}</span>}{key==='students'&&<span className="nav-count">{n(w.students.length)}</span>}</Link></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
 
  <div className="sidebar-note"><GraduationCap className="note-icon" size={25} strokeWidth={1.5}/><h3 style={{fontSize:'.86rem'}}>{t('هر قدم، یک پیشرفت','Every step is progress')}</h3><p>{t('مسیر یادگیری هر زبان‌آموز را با ارزیابی‌های منظم دنبال کنید.','Keep every student’s learning journey moving with regular assessments.')}</p><Link className="text-link" href="/students" onClick={()=>setOpenMobile(false)} style={{marginTop:13}}>{t('مشاهده زبان‌آموزان','View students')}<ChevronLeft/></Link></div></SidebarContent>
  <SidebarFooter className="p-0"><Link href="/studio?tab=account" onClick={()=>setOpenMobile(false)} className="profile-small"><Avatar name={account.name} photo={w.profile.photo}/><div className="profile-small-copy"><strong dir="auto">{account.name}</strong><p dir="auto">{account.specialty}</p></div><Settings size={16}/></Link></SidebarFooter>
@@ -114,6 +116,35 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
  </article>;
 }
 function WeekStrip({selected,onSelect,sessions}:{selected:string,onSelect:(s:string)=>void,sessions:Session[]}){const {date,n}=useL();const start=weekStart(selected);return <div className="week-strip">{Array.from({length:7},(_,i)=>addDays(start,i)).map(d=><button key={d} className={`day-pill ${selected===d?'selected':''} ${sessions.some(s=>s.date===d&&s.status!=='cancelled')?'has-class':''}`} onClick={()=>onSelect(d)} aria-pressed={selected===d}><span>{date(d,{weekday:'short'})}</span><b>{date(d,{day:'numeric'})}</b><span className="day-dot"/></button>)}</div>}
+function TeacherMonth({selected,today,calendar,sessions,onNavigate,onOpen}:{
+ selected:string;today:string;calendar:'persian'|'gregory';sessions:Session[];onNavigate:(day:string)=>void;onOpen:(day:string)=>void;
+}){
+ const {t,date,n}=useL();
+ const {first,next}=calendarMonth(selected,calendar);
+ const start=calendarWeekStart(first),end=addDays(calendarWeekStart(addDays(next,-1)),7);
+ const counts=new Map<string,number>();
+ for(const session of sessions)if(session.date>=start&&session.date<end&&session.status!=='cancelled'){
+  counts.set(session.date,(counts.get(session.date)??0)+1);
+ }
+ return <section className="panel teacher-month">
+  <SectionHead title={date(selected,{month:'long',year:'numeric'})}
+   action={<div className="week-controls">
+    <button type="button" className="icon-button" onClick={()=>onNavigate(calendarMonth(addDays(first,-1),calendar).first)} aria-label={t('ماه قبل','Previous month')}><ChevronRight/></button>
+    <button type="button" className="btn compact" onClick={()=>onNavigate(today)}>{t('امروز','Today')}</button>
+    <button type="button" className="icon-button" onClick={()=>onNavigate(next)} aria-label={t('ماه بعد','Next month')}><ChevronLeft/></button>
+   </div>}/>
+  <div className="panel-body"><div className="learner-calendar teacher-month-calendar" data-mode="month">
+   <div className="learner-calendar-weekdays" aria-hidden="true">{Array.from({length:7},(_,i)=>addDays(start,i)).map(day=><span key={day}>{date(day,{weekday:'short'})}</span>)}</div>
+   <div className="learner-calendar-grid">{calendarDays(start,end).map(day=>{
+    const count=counts.get(day)??0;
+    return <button type="button" key={day} data-day={day} data-outside={day<first||day>=next} aria-current={day===today?'date':undefined}
+     aria-label={date(day,{weekday:'long',day:'numeric',month:'long'})+' · '+n(count)+' '+t('کلاس','classes')} onClick={()=>onOpen(day)}>
+     <b>{date(day,{day:'numeric'})}</b>{count>0&&<span className="learner-day-count">{n(count)} <span>{t('کلاس','classes')}</span></span>}
+    </button>;
+   })}</div>
+  </div></div>
+ </section>;
+}
 function RosterTable({students,w}:{students:Student[],w:Workspace}){const {t,n,date}=useL();return <Table className="roster-table"><TableHeader><TableRow><TableHead>{t('زبان‌آموز','Student')}</TableHead><TableHead>{t('سطح','Level')}</TableHead><TableHead>{t('میانگین مهارت','Skill average')}</TableHead><TableHead className="student-list-hide">{t('جلسه بعد','Next class')}</TableHead><TableHead><span className="sr-only">{t('پرونده','Profile')}</span></TableHead></TableRow></TableHeader><TableBody>{students.map(s=>{const next=w.sessions.filter(x=>x.studentId===s.id&&x.status==='scheduled'&&!classIsPaused(x,s)&&x.date>=dateKey(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];return <TableRow key={s.id}><TableCell><Link href={'/students/'+s.id} className="student-cell"><Avatar student={s}/><span><strong>{s.name}</strong><small>{s.suspended?t('معلق','Paused'):t('زبان انگلیسی','English')}</small></span></Link></TableCell><TableCell><span className={'badge '+(['C1','C2'].includes(s.level)?'purple':s.level==='A2'?'amber':'')}>{s.level}</span></TableCell><TableCell><div className="skill-value"><span>{n(average(s.skills))}<span className="muted"> / {n(9)}</span></span><div className="skill-track"><span style={{width:average(s.skills)/9*100+'%'}}/></div></div></TableCell><TableCell className="student-list-hide">{next?date(next.date,{month:'short',day:'numeric'})+' · '+n(next.time):'—'}</TableCell><TableCell><Link className="icon-button" href={'/students/'+s.id} aria-label={t('پرونده ','Profile of ')+s.name}><ChevronLeft/></Link></TableCell></TableRow>})}</TableBody></Table>}
 
 export default function TeacherWorkspace(){
@@ -140,6 +171,15 @@ export default function TeacherWorkspace(){
  async function save(next:Workspace,message?:string,requireContact=false){if(busy||!loaded)return false;setBusy(true);try{validateWorkspace(next,w);const r=await fetch('/api/workspace',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:next,version,requireContact})});const j=await r.json() as {data:Workspace;version:number;error?:string};if(!r.ok)throw Error(j.error);setW(j.data);setVersion(j.version);if(message)toast.success(message);return true}catch(e){toast.error((e as Error).message,{duration:6500});return false}finally{setBusy(false)}}
  const addStudent=()=>setModal({type:'student'});const addSession=(student?:Student)=>{if(!w.students.length){toast(t('ابتدا یک زبان‌آموز اضافه کنید.','Add a student first.'));addStudent();return}if(student?.suspended||!w.students.some(s=>!s.suspended)){toast.error(t('برای ثبت کلاس، ابتدا یک زبان‌آموز را فعال کنید.','Reactivate a student before scheduling a class.'));return}setModal({type:'session',student})};
  const [materialsSession,setMaterialsSession]=useState<Session|null>(null);
+ const unread=useMessageUnread(loaded);
+ const [scheduleView,setScheduleView]=useState<'week'|'month'>('week');
+ const [scrollDay,setScrollDay]=useState<string>();
+ const dayNodes=useRef(new Map<string,HTMLElement>());
+ useEffect(()=>{
+  if(route!=='schedule'||scheduleView!=='week'||!scrollDay)return;
+  dayNodes.current.get(scrollDay)?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  setScrollDay(undefined);
+ },[route,scheduleView,scrollDay]);
  const editSession=(session:Session)=>setModal({type:'session',session,student:w.students.find(s=>s.id===session.studentId)});
  const student=w.students.find(s=>s.id===studentId);const visibleStudents=w.students.filter(s=>(s.name+' '+s.email).toLowerCase().includes(search.toLowerCase())&&(level==='all'||s.level===level));
  const studentsById=new Map(w.students.map(student=>[student.id,student]));
@@ -147,10 +187,14 @@ export default function TeacherWorkspace(){
  const overdue=w.sessions.filter(s=>!pausedClass(s)&&sessionNeedsReview(s,now)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  const unpaid=w.sessions.filter(s=>billable(s)&&!s.paid);const start=weekStart(today);const weekSessions=w.sessions.filter(s=>s.date>=start&&s.date<addDays(start,7)&&s.status!=='cancelled'&&!pausedClass(s));const totalHours=weekSessions.reduce((v,s)=>v+s.duration,0)/60;
  const heading=student?student.name:(labels[route]?t(labels[route][0],labels[route][1]):t('صفحه پیدا نشد','Page not found'));
- return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account}/><div className="workspace">{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
+ return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account} unread={unread.threads}/><div className="workspace">{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
  <header className="topbar"><div className="crumb"><SidebarTrigger className="mobile-menu" aria-label={t('باز کردن منو','Open menu')}/><span>{t('فضای کار معلم','Teacher workspace')}</span><ChevronLeft size={13}/><strong>{heading}</strong></div><div className="top-actions"><DashboardClock lang={lang}/><button className="icon-button" onClick={()=>setDark(!dark)} aria-label={t(dark?'حالت روشن':'حالت تیره',dark?'Light mode':'Dark mode')}>{dark?<Sun/>:<Moon/>}</button><button className="icon-button" onClick={()=>setLang(lang==='fa'?'en':'fa')} aria-label={t('تغییر زبان به انگلیسی','Switch to Persian')} style={{fontSize:'.73rem',fontWeight:650}}>{lang==='fa'?'EN':'فا'}</button><Link href="/studio?tab=account" aria-label={t('حساب کاربری','My account')}><Avatar name={account.name} photo={w.profile.photo}/></Link></div></header>
  <main className="main-content">{loadError&&<div className="save-error" role="alert"><span>{loadError}</span><button className="btn compact" onClick={load}><RefreshCw size={15}/>{t('تلاش دوباره','Retry')}</button></div>}
  {!loaded&&!loadError?<PageSkeleton compact label={t('فضای کار شما آماده می‌شود…','Loading your workspace…')}/>:loaded&&<>
+ {unread.messages>0&&<aside className="unread-notice" role="status"><MessageSquare size={19} aria-hidden="true"/>
+  <strong>{n(unread.messages)} {t('پیام خوانده‌نشده از','unread messages from')} {n(unread.threads)} {t('شاگرد','students')}</strong>
+  {route!=='messages'&&<Link className="btn compact" href="/messages">{t('مشاهدهٔ گفتگوها','View conversations')}</Link>}
+ </aside>}
  {route!=='class-requests'&&route!=='class-materials'&&overdue.length>0&&<aside className="session-review-banner" role="status"><div><strong>{t('جلسه‌های نیازمند بررسی','Classes needing review')} · {n(overdue.length)}</strong><p>{t('زمان این جلسه‌ها گذشته است؛ وضعیت را مشخص کنید و اگر لازم است یادداشت بگذارید.','These classes have ended. Update their status and add notes if needed.')}</p></div><button className="btn compact" onClick={()=>editSession(overdue[0])} data-action="info">{t('بررسی جلسه','Review class')}</button></aside>}
  {route==='class-materials'&&<TeacherClassMaterials workspace={w} lang={lang} onChange={load}/>}
  {route==='class-requests'&&<TeacherClassRequests workspace={w} today={today} enabled={classroomSettings.requests} lang={lang} onRefresh={load}/>}
@@ -168,9 +212,41 @@ export default function TeacherWorkspace(){
  </div></div></>}
  {route==='students'&&!studentId&&<><PageHeading title={t('زبان‌آموزان شما','Your students')} subtitle={t('هر زبان‌آموز، یک مسیر منحصربه‌فرد.','A unique learning journey for every student.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/><div className="filters"><div className="search-field"><Search/><input aria-label={t('جستجوی زبان‌آموز','Search students')} placeholder={t('جستجوی نام یا ایمیل…','Search name or email…')} value={search} onChange={e=>setSearch(e.target.value)}/></div><Choice label={t('فیلتر سطح','Filter by level')} value={level} onChange={setLevel} options={[["all",t('همه سطوح','All levels')],...levels.map(l=>[l,l] as const)]}/><span className="small muted">{n(visibleStudents.length)} {t('زبان‌آموز','students')}</span></div><div className="student-grid">{visibleStudents.map(s=><Link className="student-card" href={'/students/'+s.id} key={s.id}><div className="student-card-top"><Avatar student={s}/><div style={{flex:1}}><h3>{s.name}</h3><small>{t('زبان انگلیسی','English learner')}</small></div><span className="badge purple">{s.level}</span></div>{skillKeys.map(k=><div className="skill-progress-row" key={k}><span>{t(skillNames[k][0],skillNames[k][1])}</span><Progress value={s.skills[k]/9*100} aria-label={t(skillNames[k][0],skillNames[k][1])}/><b className="ltr">{n(s.skills[k])}</b></div>)}<div className="student-card-foot"><span className="small muted">{formatMoney(s.rate,s.currency,lang)} {t('/ جلسه','/ class')}</span><span className="text-link">{t('پرونده','Profile')}<ChevronLeft/></span></div></Link>)}</div>{!visibleStudents.length&&<Empty text={search||level!=='all'?t('زبان‌آموزی با این مشخصات پیدا نشد.','No students match your search.'):t('هنوز زبان‌آموزی ندارید.','No students yet.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/>}</>}
  {route==='students'&&studentId&&(student?<StudentDetail student={student} w={w} save={save} busy={busy} onEdit={()=>setModal({type:'student',student})} onSession={()=>addSession(student)} onAssessment={()=>setModal({type:'assessment',student})} editSession={editSession} onClassroomChange={load} availabilityEnabled={classroomSettings.availability}/>:<Empty text={t('این زبان‌آموز پیدا نشد.','Student not found.')} action={<Link className="btn" href="/students">{t('بازگشت به زبان‌آموزان','Back to students')}</Link>}/>)}
- {route==='schedule'&&<><PageHeading title={t('برنامه کلاس‌ها','Class schedule')} subtitle={t('هفته‌تان را با خیال آسوده برنامه‌ریزی کنید.','Make room for a well-planned week.')} action={<button className="btn compact classroom-quick-action" onClick={()=>addSession()} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button>}/><div className="panel"><SectionHead title={date(weekStart(selectedDay))+' — '+date(addDays(weekStart(selectedDay),6),{day:'numeric',month:'long',year:'numeric'})} action={<div className="week-controls"><button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,-7))} aria-label={t('هفته قبل','Previous week')}><ChevronRight/></button><button className="btn compact" onClick={()=>setSelectedDay(today)}>{t('امروز','Today')}</button><button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,7))} aria-label={t('هفته بعد','Next week')}><ChevronLeft/></button></div>}/><WeekStrip selected={selectedDay} onSelect={setSelectedDay} sessions={w.sessions}/>{Array.from({length:7},(_,i)=>addDays(weekStart(selectedDay),i)).map(d=>{const sessions=w.sessions.filter(s=>s.date===d).sort((a,b)=>a.time.localeCompare(b.time));return <section className="agenda-day" key={d}><div style={{display:'flex',justifyContent:'space-between',gap:12}}><h3>{date(d,{weekday:'long',day:'numeric',month:'long'})} {d===today&&<span className="badge">{t('امروز','Today')}</span>}</h3>{d>=today&&<button className="btn compact classroom-quick-action" onClick={()=>{setSelectedDay(d);addSession()}} data-action="save"><Plus size={15}/>{t('کلاس جدید','Add class')}</button>}</div>{sessions.length?sessions.map(s=><SessionRow s={s} w={w} onEdit={editSession} onFiles={()=>setMaterialsSession(s)} key={s.id}/>):<p className="small muted" style={{padding:'10px 0'}}>{t('بدون کلاس برنامه‌ریزی‌شده','No classes scheduled')}</p>}</section>})}</div><OpenCourseManager workspace={w} today={today} lang={lang} busy={busy} allowChanges={classroomSettings.availability} onSave={next=>save(next,t('وضعیت دوره ذخیره شد.','Course updated.'))}/></>}
+ {route==='schedule'&&<>
+  <PageHeading title={t('برنامه کلاس‌ها','Class schedule')} subtitle={t('جلسه‌ها را در نمای هفتگی یا ماهانه ببینید.','See your classes by week or month.')}
+   action={<div className="actions">
+    <div className="learner-segments" role="group" aria-label={t('نمای تقویم معلم','Teacher calendar view')}>
+     <button type="button" aria-pressed={scheduleView==='week'} onClick={()=>setScheduleView('week')}>{t('هفتگی','Week')}</button>
+     <button type="button" aria-pressed={scheduleView==='month'} onClick={()=>setScheduleView('month')}>{t('ماهانه','Month')}</button>
+    </div>
+    <button className="btn compact classroom-quick-action" onClick={()=>addSession()} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button>
+   </div>}/>
+  {scheduleView==='month'?<TeacherMonth selected={selectedDay} today={today} calendar={calendar} sessions={w.sessions}
+   onNavigate={setSelectedDay} onOpen={day=>{setSelectedDay(day);setScheduleView('week');setScrollDay(day)}}/>:
+   <div className="panel">
+    <SectionHead title={date(weekStart(selectedDay))+' — '+date(addDays(weekStart(selectedDay),6),{day:'numeric',month:'long',year:'numeric'})}
+     action={<div className="week-controls">
+      <button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,-7))} aria-label={t('هفته قبل','Previous week')}><ChevronRight/></button>
+      <button className="btn compact" onClick={()=>setSelectedDay(today)}>{t('امروز','Today')}</button>
+      <button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,7))} aria-label={t('هفته بعد','Next week')}><ChevronLeft/></button>
+     </div>}/>
+    <WeekStrip selected={selectedDay} onSelect={setSelectedDay} sessions={w.sessions}/>
+    {Array.from({length:7},(_,i)=>addDays(weekStart(selectedDay),i)).map(day=>{
+     const sessions=w.sessions.filter(s=>s.date===day).sort((a,b)=>a.time.localeCompare(b.time));
+     return <section className="agenda-day teacher-agenda-day" data-day={day} data-selected={day===selectedDay} key={day}
+      ref={node=>{if(node)dayNodes.current.set(day,node);else dayNodes.current.delete(day)}}>
+      <div className="teacher-agenda-day-header"><h3>{date(day,{weekday:'long',day:'numeric',month:'long'})} {day===today&&<span className="badge">{t('امروز','Today')}</span>}</h3>
+       {day>=today&&<button className="btn compact classroom-quick-action" onClick={()=>{setSelectedDay(day);addSession()}} data-action="save"><Plus size={15}/>{t('کلاس جدید','Add class')}</button>}
+      </div>
+      {sessions.length?sessions.map(s=><SessionRow s={s} w={w} onEdit={editSession} onFiles={()=>setMaterialsSession(s)} key={s.id}/>):
+       <p className="small muted" style={{padding:'10px 0'}}>{t('بدون کلاس برنامه‌ریزی‌شده','No classes scheduled')}</p>}
+     </section>;
+    })}
+   </div>}
+  <OpenCourseManager workspace={w} today={today} lang={lang} busy={busy} allowChanges={classroomSettings.availability} onSave={next=>save(next,t('وضعیت دوره ذخیره شد.','Course updated.'))}/>
+ </>}
  {route==='finance'&&<><PageHeading title={t('شهریه و تسویه','Fees & settlements')} subtitle={t('حساب کلاس‌ها، همیشه روشن و مرتب.','A clear view of every class and payment.')}/><Finance w={w} save={save} busy={busy}/></>}
- {route==='messages'&&<><PageHeading title={t('گفتگوها','Conversations')} subtitle={t('پیام‌های مستقیم و خصوصی با زبان‌آموزان.','Direct private conversations with your students.')}/><Messages w={w} save={save} busy={busy}/></>}
+ {route==='messages'&&<><PageHeading title={t('گفتگوها','Conversations')} subtitle={t('پیام‌های مستقیم و خصوصی با زبان‌آموزان.','Direct private conversations with your students.')}/><Messages w={w} onWorkspaceChange={load}/></>}
  {(route==='studio'||route==='journal')&&<TeacherStudio section={route==='journal'?'blog':'settings'} lang={lang} workspaceProfile={w.profile} onIdentity={setIdentity} account={({gender,onSaveGender})=><AccountPanel w={w} save={save} busy={busy} displayName={account.name} publicGender={gender} saveGender={onSaveGender} onReset={()=>setResetOpen(true)}/>} access={<AccountAccess localAccount={localAccount}/>}/>}
  {route==='admin'&&(isAdmin?<AdminInbox lang={lang}/>:<Empty text={t('این بخش فقط برای مدیر سایت است.','This section is for the site administrator.')}/>)}
  {!labels[route]&&<Empty text={t('صفحه مورد نظر پیدا نشد.','This page could not be found.')} action={<Link className="btn" href="/dashboard">{t('بازگشت به پیشخوان','Back to overview')}</Link>}/>}
@@ -227,7 +303,7 @@ function StudentDetail({student:s,w,save,busy,onEdit,onSession,onAssessment,edit
  <TabsContent value="overview"><div className="metrics stats-three"><Metric label={t('نرخ هر جلسه','Session rate')} value={formatAmount(s.rate,s.currency,lang)} unit={currencyName(s.currency,lang)} foot={n(s.duration)+' '+t('دقیقه آموزش','minutes of teaching')} Icon={Wallet}/><Metric label={t('جلسات برگزارشده','Completed classes')} value={n(sessions.filter(x=>x.status==='held').length)} foot={t('از شروع دوره آموزشی','Since the beginning of the course')} Icon={CalendarCheck}/><Metric label={t('همراه شما از','Learning since')} value={date(s.since,{month:'short',day:'numeric'})} foot={date(s.since,{year:'numeric'})} Icon={GraduationCap}/></div><div className="skills-layout"><section className="panel"><SectionHead title={t('تصویر مهارت‌ها','Skills at a glance')} action={<button className="btn compact classroom-quick-action" onClick={onAssessment} data-action="save"><Plus size={15}/>{t('ارزیابی جدید','New assessment')}</button>}/><Radar skills={s.skills}/></section><section className="panel"><SectionHead title={t('آخرین ارزیابی','Latest assessment')} sub={assessments[0]?date(assessments[0].date):t('هنوز ارزیابی ثبت نشده','No assessment yet')}/><div className="panel-body">{skillKeys.map(k=>{const Icon=skillIcons[k];return <div className="skill-input" key={k}><span className="icon-with-text"><Icon/>{t(skillNames[k][0],skillNames[k][1])}</span><span className="ltr"><b>{n(s.skills[k])}</b><span className="muted"> / {n(9)}</span></span></div>})}{assessments[0]?.note&&<div className="notes-line" style={{marginTop:20}}><BlogContent content={assessments[0].note}/></div>}</div></section></div></TabsContent>
  <TabsContent value="skills"><div className="skills-layout"><section className="panel"><SectionHead title={t('مهارت‌های زبان','Language skills')} action={<button className="btn compact classroom-quick-action" onClick={onAssessment} data-action="save"><Plus/>{t('ارزیابی جدید','New assessment')}</button>}/><Radar skills={s.skills}/></section><section className="panel"><SectionHead title={t('سابقه ارزیابی‌ها','Assessment history')} sub={t('نمره‌های IELTS از ۹','IELTS bands, out of 9')}/><div className="panel-body">{assessments.map(a=><article className="assessment-item" key={a.id}><h3 className="small">{date(a.date,{day:'numeric',month:'long',year:'numeric'})}</h3><div className="assessment-values">{skillKeys.map(k=><span className="badge gray" key={k}>{t(skillNames[k][0],skillNames[k][1])} · {n(a.skills[k])}</span>)}</div>{a.note&&<div className="notes-line"><BlogContent content={a.note}/></div>}</article>)}{!assessments.length&&<Empty text={t('اولین ارزیابی را ثبت کنید.','Record the first assessment.')}/>}</div></section></div></TabsContent>
  <TabsContent value="schedule"><section className="panel"><SectionHead title={t('همه جلسات','All classes')} action={<button className="btn compact classroom-quick-action" onClick={onSession} disabled={s.suspended||busy} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button>}/><div className="panel-body">{sessions.map(x=><div key={x.id}><p className="small muted" style={{paddingTop:14}}>{date(x.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><SessionRow s={x} w={w} onEdit={editSession}/></div>)}{!sessions.length&&<Empty text={t('هنوز کلاسی ثبت نشده است.','No classes recorded yet.')}/>}</div></section><OpenCourseManager workspace={w} today={today} studentId={s.id} lang={lang} busy={busy} allowChanges={availabilityEnabled} onSave={next=>save(next,t('وضعیت دوره ذخیره شد.','Course updated.'))}/></TabsContent>
- <TabsContent value="classroom"><ClassroomTools key={s.id} role="teacher" student={s.id} lang={lang} onChange={onClassroomChange}/></TabsContent><TabsContent value="finance"><Finance key={s.id} w={w} save={save} busy={busy} studentId={s.id}/></TabsContent><TabsContent value="messages"><Messages w={w} save={save} busy={busy} studentId={s.id}/></TabsContent></Tabs> {availabilityEnabled&&<><section className="panel student-availability classroom-danger-zone">
+ <TabsContent value="classroom"><ClassroomTools key={s.id} role="teacher" student={s.id} lang={lang} onChange={onClassroomChange}/></TabsContent><TabsContent value="finance"><Finance key={s.id} w={w} save={save} busy={busy} studentId={s.id}/></TabsContent><TabsContent value="messages"><Messages w={w} studentId={s.id} onWorkspaceChange={onClassroomChange}/></TabsContent></Tabs> {availabilityEnabled&&<><section className="panel student-availability classroom-danger-zone">
   <span className={'availability-icon '+(s.suspended?'paused':'')}>{s.suspended?<Pause size={20}/>:<Check size={20}/>}</span>
   <div><h2>{s.suspended?t('زبان‌آموز معلق است','Student is paused'):t('زبان‌آموز فعال است','Student is active')}</h2>
    <p>{s.suspended?t('جلسات برنامه‌ریزی‌شده در حالت تعلیق‌اند. سوابق و شهریه‌ها در پرونده موجودند.','Scheduled classes are paused. Class and payment history remain available.'):t('تعلیق، ثبت کلاس تازه و برگزاری جلسه‌های برنامه‌ریزی‌شده را متوقف می‌کند.','Pausing stops new bookings and temporarily pauses scheduled classes.')}</p>
@@ -252,40 +328,113 @@ function StudentDetail({student:s,w,save,busy,onEdit,onSession,onAssessment,edit
   </AlertDialogContent>
  </AlertDialog></>}</>}
 
-function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,studentId?:string}){const {t,n,date,lang}=useL();const router=useRouter();const [selected,setSelected]=useState<string[]>([]);const [confirm,setConfirm]=useState(false);const [paymentOpen,setPaymentOpen]=useState(false);const [paymentDrafts,setPaymentDrafts]=useState<PaymentDraft[]>([]);const draftSelection=useRef('');const sessions=w.sessions.filter(s=>!studentId||s.studentId===studentId);const due=sessions.filter(s=>billable(s)&&!s.paid).sort((a,b)=>b.date.localeCompare(a.date));const paid=sessions.filter(s=>s.paid).sort((a,b)=>b.paidAt.localeCompare(a.paidAt));const chosen=due.filter(s=>selected.includes(s.id));const amount=formatTotals(chosen,lang);const total=formatTotals(due,lang);
+function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,studentId?:string}){
+ const {t,n,date,lang}=useL();const router=useRouter();
+ const [recipientIds,setRecipientIds]=useState<string[]>([]),[studentQuery,setStudentQuery]=useState(''),[usePersonal,setUsePersonal]=useState(false);
+ const [selected,setSelected]=useState<string[]>([]),[confirm,setConfirm]=useState(false);
+ const [paymentOpen,setPaymentOpen]=useState(false),[paymentDrafts,setPaymentDrafts]=useState<PaymentDraft[]>([]);
+ const draftSelection=useRef('');
+ const roster=new Map(w.students.map(student=>[student.id,student]));
+ const recipients=(studentId?[studentId]:recipientIds).filter(id=>roster.has(id));
+ const oneStudent=recipients.length===1;
+ const sessions=w.sessions.filter(s=>!recipients.length||recipients.includes(s.studentId));
+ const due=sessions.filter(s=>billable(s)&&!s.paid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+ const pending=recipients.length?due:[];
+ const paid=sessions.filter(s=>s.paid).sort((a,b)=>b.paidAt.localeCompare(a.paidAt));
+ const chosen=pending.filter(s=>selected.includes(s.id));
+ const amount=formatTotals(chosen,lang),total=formatTotals(due,lang);
+
+ function requestFor(id:string,custom:boolean){
+  const items=chosen.filter(s=>s.studentId===id);
+  const studentName=roster.get(id)?.name??'';
+  const labels=items.map(s=>date(s.date)+' '+n(s.time));
+  const list=labels.slice(0,50).join(lang==='fa'?'، ':', ')+(labels.length>50?' …':'');
+  const template=custom?w.paymentTemplate:undefined;
+  return {studentId:id,studentName,text:paymentRequestText(lang,{student:studentName,count:n(items.length),total:formatTotals(items,lang),sessions:list},template)};
+ }
+ function chooseRecipient(id:string,checked:boolean){
+  setRecipientIds(checked?[...recipientIds,id]:recipientIds.filter(item=>item!==id));
+  if(!checked)setSelected(values=>values.filter(sessionId=>!w.sessions.some(s=>s.id===sessionId&&s.studentId===id)));
+  setUsePersonal(false);
+  draftSelection.current='';
+ }
  async function settle(){const now=new Date().toISOString();if(await save({...w,sessions:w.sessions.map(s=>chosen.some(x=>x.id===s.id)?{...s,paid:true,paidAt:now}:s)},t('دریافت شهریه ثبت شد.','Payment recorded.'))){setSelected([]);setConfirm(false)}}
  function reviewPayment(){
-  const selection=chosen.map(s=>s.id).sort().join(',');
+  const personal=usePersonal&&oneStudent;
+  const selection=chosen.map(s=>s.id).sort().join(',')+':'+personal;
   if(draftSelection.current!==selection||!paymentDrafts.length){
-   const recipients=[...new Set(chosen.map(s=>s.studentId))];
-   setPaymentDrafts(recipients.map(id=>{
-    const items=chosen.filter(s=>s.studentId===id);
-    const studentName=w.students.find(s=>s.id===id)?.name??'';
-    const separator=lang==='fa'?'، ':', ';
-    const sessions=items.map(s=>date(s.date)+' '+n(s.time));
-    const list=sessions.slice(0,50).join(separator)+(sessions.length>50?' …':'');
-    return {id:uid(),studentId:id,studentName,text:paymentRequestText(lang,{student:studentName,count:n(items.length),total:formatTotals(items,lang),sessions:list},w.paymentTemplate)};
-   }));
+   setPaymentDrafts([...new Set(chosen.map(s=>s.studentId))].map(id=>({id:uid(),...requestFor(id,personal)})));
    draftSelection.current=selection;
   }
   setPaymentOpen(true);
  }
 
-
- return <><div className="metrics stats-three"><Metric label={t('مانده قابل تسویه','Outstanding balance')} value={<span className="money-value">{total}</span>} foot={n(due.length)+' '+t('جلسه تسویه‌نشده','unpaid sessions')} Icon={Wallet} emphasis/><Metric label={t('شهریه دریافت‌شده','Fees received')} value={<span className="money-value">{formatTotals(paid,lang)}</span>} foot={n(paid.length)+' '+t('جلسه تسویه‌شده','paid sessions')} Icon={CheckCheck}/><Metric label={t('جلسات مشمول شهریه','Billable classes')} value={n(sessions.filter(billable).length)} foot={t('برگزارشده یا لغوشده با شهریه','Completed or charged cancellations')} Icon={CalendarCheck}/></div>
- {!studentId&&<PaymentTemplateSettings template={w.paymentTemplate} busy={busy} lang={lang} onSave={async paymentTemplate=>{
+ return <>
+  {!studentId&&<section className="panel finance-student-step">
+   <SectionHead title={t('انتخاب شاگرد','Select students')}/>
+   <div className="panel-body"><label className="field"><span>{t('جست‌وجوی شاگرد','Find a student')}</span>
+    <input type="search" value={studentQuery} onChange={event=>setStudentQuery(event.target.value)}/></label>
+    <div className="finance-student-options">
+     {w.students.filter(student=>student.name.toLocaleLowerCase().includes(studentQuery.trim().toLocaleLowerCase())).map(student=><label key={student.id}>
+      <input type="checkbox" checked={recipients.includes(student.id)} onChange={event=>chooseRecipient(student.id,event.target.checked)}/>{student.name}
+     </label>)}
+    </div>
+   </div>
+  </section>}
+  <section className="panel finance-pending-step">
+   <SectionHead title={t('جلسات در انتظار تسویه','Awaiting settlement')} sub={t('جلسه‌های موردنظر را انتخاب کنید.','Select the sessions to include.')}/>
+   {!recipients.length?<div className="panel-body"><p className="muted">{t('ابتدا یک یا چند شاگرد را انتخاب کنید.','Select one or more students first.')}</p></div>:
+    pending.length?<Table className="roster-table finance-table">
+     <TableHeader><TableRow><TableHead><Checkbox checked={chosen.length===pending.length}
+      onCheckedChange={v=>setSelected(v?pending.map(s=>s.id):[])} aria-label={t('انتخاب همه جلسات','Select all sessions')}/></TableHead>
+      <TableHead>{t('زبان‌آموز / جلسه','Student / class')}</TableHead><TableHead>{t('وضعیت','Status')}</TableHead><TableHead>{t('شهریه و واحد پول','Fee & currency')}</TableHead></TableRow></TableHeader>
+     <TableBody>{pending.map(s=>{const student=roster.get(s.studentId);return <TableRow key={s.id}>
+      <TableCell><Checkbox checked={selected.includes(s.id)} onCheckedChange={v=>setSelected(values=>v?[...values,s.id]:values.filter(id=>id!==s.id))}
+       aria-label={t('انتخاب جلسه ','Select class ')+student?.name+' '+date(s.date)}/></TableCell>
+      <TableCell><div className="student-cell"><Avatar student={student}/><span><strong>{student?.name}</strong><small>{date(s.date)} · {n(s.time)}</small></span></div></TableCell>
+      <TableCell><Status session={s}/></TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell>
+     </TableRow>})}</TableBody>
+    </Table>:<Empty text={t('برای شاگردان انتخاب‌شده شهریهٔ تسویه‌نشده‌ای ثبت نشده است.','The selected students have no outstanding fees.')}/>}
+   <div className="panel-body finance-selection-summary"><div className="balance-summary">
+    <div><p>{n(chosen.length)} {t('جلسه انتخاب شده','sessions selected')}</p><strong>{amount}</strong></div>
+    <button className="btn primary" disabled={!chosen.length||busy} onClick={()=>setConfirm(true)} data-action="save"><Check/>{t('ثبت دریافت شهریه','Record payment')}</button>
+   </div></div>
+  </section>
+  <section className="panel finance-personal-step">
+   <SectionHead title={t('متن درخواست تسویه','Payment request message')}/>
+   <div className="panel-body">
+    <label className="payment-template-toggle"><input type="checkbox" checked={usePersonal&&oneStudent} disabled={!oneStudent}
+     aria-describedby="payment-personal-help" onChange={event=>setUsePersonal(event.target.checked)}/>{t('درخواست تسویهٔ شخصی‌شده','Personalized payment request')}</label>
+    <p id="payment-personal-help" className="small muted">
+     {recipients.length>1?t('متن شخصی فقط برای یک شاگرد فعال است. برای چند شاگرد می‌توانید درخواست معمولی بفرستید.','Personalized text is available for one student. For multiple students, use the standard message.'):
+      !oneStudent?t('برای فعال شدن متن شخصی، یک شاگرد انتخاب کنید.','Select one student to enable personalized text.'):
+      !chosen.length?t('جلسه‌ها را انتخاب کنید تا اطلاعات همین شاگرد در متن قرار بگیرد.','Select sessions to fill in this student’s details.'):
+      t('نام، جلسه‌های انتخاب‌شده و مبلغ به‌صورت خودکار در متن قرار می‌گیرند.','The name, selected classes and amount fill in automatically.')}
+    </p>
+    {usePersonal&&oneStudent&&chosen.length>0&&<div className="finance-payment-preview" dir="auto">{requestFor(recipients[0],true).text}</div>}
+    <div className="actions"><button className="btn" disabled={!chosen.length||busy} onClick={reviewPayment} data-action="save">
+     <MessageSquare/>{t('پیش‌نمایش درخواست تسویه','Review payment request')}</button></div>
+   </div>
+  </section>
+  {!studentId&&<PaymentTemplateSettings template={w.paymentTemplate} busy={busy} lang={lang} onSave={async paymentTemplate=>{
    const saved=await save({...w,paymentTemplate},t('تنظیمات متن درخواست ذخیره شد.','Payment message settings saved.'));
    if(saved&&!paymentDrafts.some(draft=>draft.sent))draftSelection.current='';
    return saved;
   }}/>}
- <FeeSummary sessions={due} lang={lang}/><section className="panel"><SectionHead title={t('جلسات در انتظار تسویه','Awaiting settlement')} sub={t('جلسه‌های موردنظر را برای ثبت دریافت انتخاب کنید.','Select the sessions you have received payment for.')}/><div className="panel-body"><div className="balance-summary"><div><p>{n(chosen.length)} {t('جلسه انتخاب شده','sessions selected')}</p><strong>{amount}</strong><FeeSummary sessions={chosen} lang={lang}/></div><div className="actions"><button className="btn" disabled={!chosen.length||busy} onClick={reviewPayment} data-action="save"><MessageSquare/>{t('پیش‌نمایش درخواست تسویه','Review payment request')}</button><button className="btn primary" disabled={!chosen.length||busy} onClick={()=>setConfirm(true)} data-action="save"><Check/>{t('ثبت دریافت شهریه','Record payment')}</button></div></div></div>
- {due.length?<Table className="roster-table finance-table"><TableHeader><TableRow><TableHead><Checkbox checked={due.length>0&&chosen.length===due.length} onCheckedChange={v=>setSelected(v?due.map(s=>s.id):[])} aria-label={t('انتخاب همه جلسات','Select all sessions')}/></TableHead><TableHead>{t('زبان‌آموز / جلسه','Student / class')}</TableHead><TableHead>{t('وضعیت','Status')}</TableHead><TableHead>{t('شهریه و واحد پول','Fee & currency')}</TableHead></TableRow></TableHeader><TableBody>{due.map(s=>{const student=w.students.find(x=>x.id===s.studentId);return <TableRow key={s.id}><TableCell><Checkbox checked={selected.includes(s.id)} onCheckedChange={v=>setSelected(v?[...selected,s.id]:selected.filter(id=>id!==s.id))} aria-label={t('انتخاب جلسه ','Select class ')+student?.name+' '+date(s.date)}/></TableCell><TableCell><div className="student-cell"><Avatar student={student}/><span><strong>{student?.name}</strong><small>{date(s.date)} · {n(s.time)}</small></span></div></TableCell><TableCell><Status session={s}/></TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell></TableRow>})}</TableBody></Table>:<Empty text={t('همه‌چیز مرتب است؛ شهریه تسویه‌نشده‌ای ندارید.','All caught up. There are no outstanding fees.')}/>}</section>
+  <div className="metrics stats-three finance-totals">
+   <Metric label={t('مانده قابل تسویه','Outstanding balance')} value={<span className="money-value">{total}</span>} foot={n(due.length)+' '+t('جلسه تسویه‌نشده','unpaid sessions')} Icon={Wallet} emphasis/>
+   <Metric label={t('شهریه دریافت‌شده','Fees received')} value={<span className="money-value">{formatTotals(paid,lang)}</span>} foot={n(paid.length)+' '+t('جلسه تسویه‌شده','paid sessions')} Icon={CheckCheck}/>
+   <Metric label={t('جلسات مشمول شهریه','Billable classes')} value={n(sessions.filter(billable).length)} foot={t('برگزارشده یا لغوشده با شهریه','Completed or charged cancellations')} Icon={CalendarCheck}/>
+  </div>
  <section className="panel" style={{marginTop:22}}><SectionHead title={t('سابقه دریافت‌ها','Payment history')}/><FeeSummary sessions={paid} lang={lang}/>{paid.length?<Table className="roster-table"><TableHeader><TableRow><TableHead>{t('زبان‌آموز','Student')}</TableHead><TableHead>{t('تاریخ جلسه','Class date')}</TableHead><TableHead>{t('تاریخ ثبت دریافت','Payment date')}</TableHead><TableHead>{t('مبلغ و واحد پول','Amount & currency')}</TableHead></TableRow></TableHeader><TableBody>{paid.map(s=><TableRow key={s.id}><TableCell>{w.students.find(x=>x.id===s.studentId)?.name}</TableCell><TableCell>{date(s.date)}</TableCell><TableCell>{date(s.paidAt)}</TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell></TableRow>)}</TableBody></Table>:<Empty text={t('هنوز دریافتی ثبت نشده است.','No payments recorded yet.')}/>}</section>
- <PaymentRequestDialog open={paymentOpen} lang={lang} drafts={paymentDrafts} onChange={setPaymentDrafts} onOpenChange={setPaymentOpen}
+ <PaymentRequestDialog open={paymentOpen} lang={lang} editable={oneStudent&&usePersonal} drafts={paymentDrafts} onChange={setPaymentDrafts} onOpenChange={setPaymentOpen}
   onSent={()=>{setPaymentOpen(false);setPaymentDrafts([]);draftSelection.current='';toast.success(t('درخواست تسویه در گفتگو ارسال شد.','Payment request sent in the conversation.'));router.push('/messages')}}/>
  <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t('دریافت شهریه ثبت شود؟','Record this payment?')}</AlertDialogTitle><AlertDialogDescription>{t(`دریافت ${amount} برای ${n(chosen.length)} جلسه ثبت می‌شود. تنها پس از دریافت وجه تأیید کنید؛ این کار پرداخت بانکی انجام نمی‌دهد و جلسات تسویه‌شده قابل ویرایش نخواهند بود.`,`Record ${amount} for ${chosen.length} classes. Confirm only after receiving payment. This does not charge a bank account, and settled classes will be locked.`)}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t('انصراف','Cancel')}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={e=>{e.preventDefault();settle()}}>{t('بله، دریافت شد','Yes, payment received')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>}
 
-function Messages({w,studentId}:{w:Workspace,save:Save,busy:boolean,studentId?:string}){const {lang}=useL();return <TeacherMessenger students={w.students} initialStudentId={studentId} legacy={w.messages} lang={lang}/>}
+function Messages({w,studentId,onWorkspaceChange}:{w:Workspace;studentId?:string;onWorkspaceChange:()=>void}){
+ const {lang}=useL();
+ return <TeacherMessenger students={w.students} initialStudentId={studentId} legacy={w.messages} lang={lang} onWorkspaceChange={onWorkspaceChange}/>;
+}
 
 function AccountPanel({w,save,busy,onReset,displayName,publicGender,saveGender}:{w:Workspace,save:Save,busy:boolean,onReset:()=>void,displayName:string,publicGender:NonNullable<Workspace['profile']['gender']>,saveGender:(gender:NonNullable<Workspace['profile']['gender']>)=>Promise<boolean>}){const {t}=useL();const [profile,setProfile]=useState(w.profile);const [uploading,setUploading]=useState(false);const [error,setError]=useState('');const set=(key:keyof Workspace['profile'],value:string)=>setProfile(p=>({...p,[key]:value}));
  const [gender,setGender]=useState(publicGender),[submitting,setSubmitting]=useState(false);

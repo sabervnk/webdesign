@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import {useMessageUnread} from '@/hooks/use-message-unread';
 import {useEffect,useState} from 'react';
 import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,Wallet} from 'lucide-react';
 import {AccountLinks} from '@/components/account-links';
@@ -77,6 +78,7 @@ export default function StudentPanel({view,sessionId}:{view?:string|null;session
  const current=views.find(([key])=>key===view)?.[0]??(view==='classroom'?'requests':'overview');
  const [data,setData]=useState<LearnerDashboard|null>(null),[error,setError]=useState('');
  const [revision,setRevision]=useState(0);
+ const unread=useMessageUnread();
  useEffect(()=>{
   const abort=new AbortController();
   fetch('/api/student',{cache:'no-store',signal:abort.signal}).then(async response=>{
@@ -92,16 +94,24 @@ export default function StudentPanel({view,sessionId}:{view?:string|null;session
  return <main className="learner-dashboard" dir="rtl">
   <header className="learner-banner">
    <div className="learner-banner-title"><span className="learner-banner-icon"><GraduationCap aria-hidden="true"/></span>
-    <div><h1>{data?data.name:'پنل زبان‌آموز'}</h1><p>{data?'معلم شما · '+data.teacher:'پنل زبان‌آموز'}</p></div>
+    <div><p className="learner-role-label">پنل زبان‌آموز</p><h1>{data?.name??'پروندهٔ من'}</h1></div>
    </div>
-   <div className="actions"><Link className="btn compact" href="/">صفحهٔ اصلی</Link><AccountLinks/></div>
+   <div className="learner-banner-side">
+    {data&&<div className="learner-teacher-card"><span className="learner-teacher-icon"><BookOpen size={19} aria-hidden="true"/></span>
+     <div><small>معلم شما</small><strong dir="auto">{data.teacher}</strong></div></div>}
+    <div className="actions"><Link className="btn compact" href="/">صفحهٔ اصلی</Link><AccountLinks/></div>
+   </div>
   </header>
   <div className="learner-layout">
    <nav className="learner-nav" aria-label="منوی پنل شاگرد">
     {views.map(([key,label,Icon])=><Link className="learner-nav-link" key={key} href={viewUrl(key)}
-     aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}</Link>)}
+     aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}{key==='conversation'&&unread.messages>0&&<span className="unread-badge">{number.format(unread.messages)}</span>}</Link>)}
    </nav>
    <div className="learner-content">
+    {unread.messages>0&&<aside role="status" className="unread-notice"><MessageSquare size={19} aria-hidden="true"/>
+     <strong>{number.format(unread.messages)} پیام خوانده‌نشده از معلم</strong>
+     {current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}
+    </aside>}
     {error&&<p className="save-error" role="alert">{error}</p>}
     {!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
     {data&&<>

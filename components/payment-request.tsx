@@ -35,7 +35,7 @@ export function PaymentTemplateSettings({template,busy,lang,onSave}:{
     {' '}{paymentTokens.map(token=><code dir="ltr" key={token}>{'{'+token+'}'}</code>)}
    </p>
    <label className="payment-template-toggle"><input type="checkbox" checked={enabled} disabled={busy} onChange={event=>setEnabled(event.target.checked)} />
-    {t('استفاده از متن شخصی برای درخواست‌های جدید','Use my custom message for new requests')}
+    {t('استفاده از الگوی ذخیره‌شده هنگام شخصی‌سازی','Use the saved template when personalizing')}
    </label>
    <div className="actions">
     <button className="btn primary" type="submit" disabled={busy||!dirty||!text.trim()} data-action="save"><Check size={16}/>{t('ذخیرهٔ متن','Save template')}</button>
@@ -45,8 +45,8 @@ export function PaymentTemplateSettings({template,busy,lang,onSave}:{
  </details>;
 }
 
-export function PaymentRequestDialog({open,lang,drafts,onChange,onOpenChange,onSent}:{
- open:boolean;lang:Language;drafts:PaymentDraft[];onChange:(drafts:PaymentDraft[])=>void;onOpenChange:(open:boolean)=>void;onSent:()=>void;
+export function PaymentRequestDialog({open,lang,drafts,onChange,onOpenChange,onSent,editable=true}:{
+ open:boolean;lang:Language;drafts:PaymentDraft[];onChange:(drafts:PaymentDraft[])=>void;onOpenChange:(open:boolean)=>void;onSent:()=>void;editable?:boolean;
 }){
  const t=useSiteText(lang);
  const pending=useRef(false);
@@ -76,12 +76,12 @@ export function PaymentRequestDialog({open,lang,drafts,onChange,onOpenChange,onS
   <DialogContent className="modal payment-request-dialog" dir={lang==='fa'?'rtl':'ltr'}>
    <DialogHeader>
     <DialogTitle><MessageSquare size={20}/>{t('پیش‌نمایش درخواست تسویه','Review payment request')}</DialogTitle>
-    <DialogDescription>{t('متن هر زبان‌آموز را بررسی و در صورت نیاز ویرایش کنید. پیام بعد از تأیید شما در گفتگو ارسال می‌شود.','Review and edit each student’s message. It is sent in the conversation when you confirm.')}</DialogDescription>
+    <DialogDescription>{editable?t('متن را بررسی کنید و در صورت نیاز تغییر دهید.','Review the message and edit it if needed.'):t('متن آمادهٔ هر شاگرد را پیش از ارسال بررسی کنید.','Review each student’s message before sending.')}</DialogDescription>
    </DialogHeader>
    <form onSubmit={event=>{event.preventDefault();void send()}}>
     {drafts.map(draft=><label className="field payment-recipient" key={draft.id}>
      <span>{draft.studentName} {draft.sent&&<span className="badge">{t('ارسال شد','Sent')}</span>}</span>
-     <textarea dir="auto" rows={6} required readOnly={sending||draft.sent} value={draft.text} maxLength={paymentMessageLimit}
+     <textarea dir="auto" rows={6} required readOnly={!editable||sending||draft.sent} value={draft.text} maxLength={paymentMessageLimit}
       onChange={event=>onChange(drafts.map(item=>item.id===draft.id?{...item,text:event.target.value}:item))}/>
     </label>)}
     {error&&<p className="form-error" role="alert">{error}</p>}

@@ -8,3 +8,34 @@
 @container studio-panel (max-width:480px){.workspace .main-content .studio-layout .account-personal-column>.form-grid,.workspace .main-content .studio-layout .account-details-columns .account-preferences .form-grid{grid-template-columns:minmax(0,1fr)}.account-personal-column>.form-grid>.field:first-child{max-inline-size:none}.studio-layout .account-personal-column .profile-upload .avatar{inline-size:72px;block-size:72px}}
 @container workspace-main (max-width:740px){.direct-messaging-layout{grid-template-columns:minmax(0,1fr)}.direct-conversations{display:flex;align-items:center;gap:5px;max-height:none;overflow-x:auto;overflow-y:hidden;padding:8px}.direct-conversations>h3{display:none}.direct-conversations>button{flex:0 0 200px;width:200px;margin:0;padding:9px}.direct-chat-log{block-size:clamp(300px,45svh,480px)}}
 @media(max-width:680px){.direct-messaging-layout{grid-template-columns:minmax(0,1fr)}.direct-conversations{display:flex;gap:5px;overflow-x:auto;padding:8px}.direct-conversations>h3{display:none}.direct-conversations>button{flex:0 0 190px;margin:0}.direct-chat-log{padding:15px;block-size:42svh;min-block-size:290px}.direct-bubble{max-inline-size:94%;padding:10px 12px}.direct-composer{padding:12px}.direct-thread-header{padding:13px 15px}.direct-composer .ql-toolbar{gap:2px}.direct-composer-actions>small{font-size:.65rem}.direct-composer-actions .btn{min-block-size:38px}.login-captcha .field input{font-size:16px}.captcha-picture img{width:190px}}
+
+.direct-conversations{display:grid;grid-template-rows:auto minmax(0,1fr);padding:0;max-block-size:730px;overflow:hidden}
+.chat-list-header{padding:14px 12px 10px;border-block-end:1px solid var(--border)}
+.chat-list-header h3{margin:0 0 8px;font-size:.95rem;font-weight:750}
+.chat-search{display:flex;align-items:center;gap:7px;padding-inline:8px;min-block-size:40px;border:1px solid var(--border);border-radius:8px;color:var(--muted-foreground)}
+.chat-search svg{flex:none}
+.chat-search input{inline-size:100%;min-inline-size:0;background:transparent;font:inherit;font-size:.78rem;color:var(--foreground)}
+.chat-student-list{min-block-size:0;overflow:auto;padding:7px;overscroll-behavior:contain}
+.chat-student-list>button{display:flex;align-items:center;gap:8px;inline-size:100%;min-block-size:48px;margin-block-end:3px;padding:7px 8px;border:1px solid transparent;border-radius:9px;text-align:start}
+.chat-student-list>button>span:nth-child(2){flex:1;min-inline-size:0}
+.chat-student-list>button:hover{background:var(--muted)}
+.chat-student-list>button.active{background:var(--accent);border-color:color-mix(in srgb,var(--primary) 23%,var(--border))}
+.chat-list-header :focus-within{border-color:var(--primary)}
+.chat-student-list .chat-empty{padding:12px 3px}
+.direct-chat-log .direct-bubble:has(.chat-inline-editor){inline-size:min(100%,520px)}
+.chat-inline-editor{display:grid;gap:8px}
+.chat-edit-message{display:grid;place-items:center;inline-size:31px;block-size:31px;border:1px solid var(--border);border-radius:7px;color:var(--foreground)}
+.chat-edit-message:hover{background:var(--card)}
+.direct-bubble .classroom-file{margin-block:5px 0;background:var(--card);line-height:1.55}
+.direct-bubble .classroom-file :is(audio,video,img){max-inline-size:100%;inline-size:100%}
+.chat-attachment-unavailable{display:block;color:var(--muted-foreground)}
+.editor-emoji{padding:4px 8px;border-block-start:1px solid var(--border)}
+.editor-emoji-options{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:5px}
+.editor-emoji-options button{inline-size:37px;block-size:37px;border:1px solid var(--border);border-radius:7px;font-size:1.15rem}
+.editor-emoji-options button:hover{background:var(--accent)}
+.unread-notice{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-block-end:14px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--primary) 25%,var(--border));border-radius:11px;background:var(--accent);color:var(--foreground);font-size:.87rem}
+.unread-notice>svg{color:var(--primary)}
+.unread-notice .btn{margin-inline-start:auto}
+.unread-badge{display:inline-grid;place-items:center;min-inline-size:21px;padding:1px 5px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font-size:.73rem}
+@container workspace-main (max-width:740px){.chat-student-list{max-block-size:190px}}
+@media(max-width:680px){.chat-student-list{max-block-size:175px}}

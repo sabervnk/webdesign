@@ -1,5 +1,6 @@
 import {database} from '@/db/storage';
 import {identity,type Principal} from './access';
+import type {Workspace} from '@/lib/model';
 import {RequestError} from './http';
 export async function messageScope(r:Request,student?:string,teacher?:string){
  const u=await identity(r);if(!u||u.mustChange)throw new RequestError('ورود به حساب لازم است. / Sign in first.',401);
@@ -8,9 +9,9 @@ export async function messageScope(r:Request,student?:string,teacher?:string){
  else if(u.isAdmin){if(!teacher)throw new RequestError('Select a teacher record.',400);teacherId=teacher}
  else if(u.role!=='teacher'||teacher&&teacher!==u.id)throw new RequestError('Access denied.',403);
  if(teacherId.length>160||studentId.length>80)throw new RequestError('Invalid thread.',400);
- const row=await database().prepare('SELECT data FROM teacher_workspaces WHERE owner_id=?').bind(teacherId).first<{data:string}>();if(!row)throw new RequestError('Workspace unavailable.',404);
- const w=JSON.parse(row.data) as {demo:boolean;profile:{name:string};students:{id:string;name:string}[]},record=studentId?w.students.find(s=>s.id===studentId):null;
+ const row=await database().prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id=?').bind(teacherId).first<{data:string;version:number}>();if(!row)throw new RequestError('Workspace unavailable.',404);
+ const w=JSON.parse(row.data) as Workspace,record=studentId?w.students.find(s=>s.id===studentId):null;
  if(studentId&&!record)throw new RequestError('Student not found.',404);
  const linked=studentId?await database().prepare("SELECT 1 FROM classer_accounts WHERE role='student' AND active=1 AND teacher_id=? AND student_id=? LIMIT 1").bind(teacherId,studentId).first():null;
- return {u,teacherId,studentId,record,w,available:!w.demo&&!!linked};
+ return {u,teacherId,studentId,record,w,version:row.version,available:!w.demo&&!!linked};
 }

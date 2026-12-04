@@ -429,3 +429,48 @@ test('student schedule and skill history include only the linked learner and pub
  assert.ok(learner.sessions.every(session=>!('note' in session)&&typeof session.billable==='boolean'));
  assert.ok(learner.assessments.length>0&&learner.assessments.every(item=>!('note' in item)));
 });
+
+test('chat reuses files, marks only the opened thread read, and allows author edits',async()=>{
+ const state=createState();
+ const pupil=state.accounts.find(account=>account.role==='student'),teacher=pupil.teacher_id;
+ const other={...pupil,id:'second-pupil',student_id:'daniel'};
+ state.accounts.push(other);
+ const msg=(data)=>call(state,'/api/messages','POST',data);
+ const id=crypto.randomUUID();
+ state.currentAccount=pupil.id;
+ assert.equal((await msg({action:'send',id,text:'سلام استاد'})).status,201);
+ assert.equal((await msg({action:'send',id:crypto.randomUUID(),text:'پیام دوم'})).status,201);
+ state.currentAccount=other.id;
+ assert.equal((await msg({action:'send',id:crypto.randomUUID(),text:'سلام از دنیل'})).status,201);
+ state.currentAccount=teacher;
+ assert.deepEqual(await (await call(state,'/api/messages?unread=1')).json(),{messages:3,threads:2});
+ assert.equal((await msg({action:'edit',id,studentId:'elena',text:'ویرایش غیرمجاز'})).status,404);
+ const thread=await (await call(state,'/api/messages?studentId=elena')).json();
+ assert.equal((await msg({action:'read',studentId:'elena',throughId:thread.messages.at(-1).id})).status,200);
+ assert.deepEqual(await (await call(state,'/api/messages?unread=1')).json(),{messages:1,threads:1});
+ const uploaded=await handle(new Request('https://demo.example/api/classroom?library=1&upload=1',{
+  method:'POST',headers:{'X-File-Name':'practice.mp3','Content-Type':'application/octet-stream'},body:'ID3chat-test',
+ }),state,blobs);
+ const {uploadedId}=await uploaded.json();
+ assert.ok(uploadedId);
+ const sent={action:'send',id:crypto.randomUUID(),studentId:'elena',libraryIds:[uploadedId]};
+ assert.equal((await msg(sent)).status,201);
+ assert.equal((await msg(sent)).status,200);
+ const snapshot=await (await call(state,'/api/messages?studentId=elena')).json();
+ assert.equal(snapshot.messages.filter(message=>message.id===sent.id).length,1);
+ state.currentAccount=pupil.id;
+ assert.equal((await msg({action:'edit',id,text:'سلام استاد 😊'})).status,200);
+ const mine=await (await call(state,'/api/messages')).json();
+ assert.ok(mine.messages.find(message=>message.id===id).editedAt);
+ assert.equal(mine.messages.find(message=>message.id===id).text,'سلام استاد 😊');
+ const attachment=mine.messages.find(message=>message.id===sent.id).attachments[0];
+ assert.equal(attachment.name,'practice.mp3');
+ assert.equal(await (await call(state,'/api/classroom?file='+attachment.id)).text(),'ID3chat-test');
+ state.currentAccount=other.id;
+ assert.equal((await call(state,'/api/classroom?file='+attachment.id)).status,404);
+ state.currentAccount=teacher;
+ assert.equal((await call(state,'/api/classroom?student=elena','POST',{action:'fileVisibility',id:attachment.id,hidden:true})).status,200);
+ state.currentAccount=pupil.id;
+ const hidden=await (await call(state,'/api/messages')).json();
+ assert.deepEqual(hidden.messages.find(message=>message.id===sent.id).attachments,[]);
+});

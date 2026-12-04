@@ -96,6 +96,26 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   assert.equal((await request('/api/messages','POST',{action:'send',id:crypto.randomUUID(),studentId:'daniel',text:'No linked account'},teacherHeaders)).status,409);
   assert.equal((await request('/api/messages?studentId=elena&teacherId=someone-else','GET',undefined,teacherHeaders)).status,403);
   assert.equal((await request('/api/messages')).status,401);
+  const unread=await ok(await request('/api/messages?unread=1','GET',undefined,teacherHeaders));
+  assert.deepEqual(unread,{messages:1,threads:1});
+  assert.equal((await request('/api/messages','POST',{action:'edit',id:idMessage,text:'Changed by the wrong sender'},cookie)).status,404);
+  await ok(await request('/api/messages','POST',{action:'edit',id:idMessage,studentId:'elena',text:'Updated message 😊'},teacherHeaders));
+  const edited=await ok(await request('/api/messages','GET',undefined,cookie));
+  assert.equal(edited.messages.find(message=>message.id===idMessage).text,'Updated message 😊');
+  assert.ok(edited.messages.find(message=>message.id===idMessage).editedAt);
+  const added=await mf.dispatchFetch(origin+'/api/classroom?library=1&upload=1',{method:'POST',headers:{
+   ...teacherHeaders,Origin:origin,'X-File-Name':'practice.mp3','Content-Type':'application/octet-stream','Content-Length':'11',
+  },body:'ID3practice'});
+  const {uploadedId}=await ok(added);
+  assert.ok(uploadedId);
+  const attachmentId=crypto.randomUUID();
+  await ok(await request('/api/messages','POST',{action:'send',id:attachmentId,studentId:'elena',libraryIds:[uploadedId]},teacherHeaders),201);
+  const withFile=await ok(await request('/api/messages','GET',undefined,cookie));
+  const attachment=withFile.messages.find(message=>message.id===attachmentId).attachments[0];
+  assert.equal(attachment.name,'practice.mp3');
+  const media=await request('/api/classroom?file='+attachment.id,'GET',undefined,cookie);
+  assert.equal(await media.text(),'ID3practice');
+
   const {code}=await ok(await request('/api/admin/accounts','PATCH',{id,action:'recovery'},admin));
   const reset={username:creds.username,code,password:fixturePassword()};
   await ok(await request('/api/auth/reset','POST',reset));

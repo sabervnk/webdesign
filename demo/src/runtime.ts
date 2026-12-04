@@ -1,3 +1,4 @@
+import {messageAction,shareMessageFiles,visibleMessageFiles} from '../../lib/message-actions';
 import {learnerDashboard} from '../../lib/learner-dashboard';
 import {attachmentStorage,libraryActionSchema,libraryFiles,libraryReport,updateLibrary} from '../../lib/class-library';
 import {byteRange} from '../../lib/byte-range';
@@ -270,11 +271,75 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/student'){if(a?.role!=='student')throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);const doc=requireValue(s.workspaces[a.teacher_id??'']);const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}const st=requireValue(doc.data.students.find(x=>x.id===a.student_id));return json(learnerDashboard(doc.data,st))}
  if(p==='/api/messages'){
   if(!a)throw new DemoError('ورود لازم است.',401);
-  const teacherId=b.teacherId||url.searchParams.get('teacherId')||a?.teacher_id||id,doc=requireValue(s.workspaces[teacherId]),studentId=b.studentId||url.searchParams.get('studentId')||(a?.role==='student'?a.student_id:null),role=a?.role||'teacher';
-  if(!studentId)return json({conversations:doc.data.students.map(st=>({id:st.id,name:st.name,unread:s.messages.filter(m=>m.studentId===st.id&&!m.readAt&&m.sender==='student').length,available:true}))});
-  const st=requireValue(doc.data.students.find(x=>x.id===studentId));
-  if(method==='POST'){if(b.action==='send'&&!s.messages.some(m=>m.id===b.id))s.messages.push({id:b.id||crypto.randomUUID(),teacherId,studentId,text:String(b.text).slice(0,4000),sender:role==='student'?'student':'teacher',sentAt:now(),readAt:null});if(b.action==='read')for(const m of s.messages.filter(m=>m.studentId===studentId&&m.sender!==role))m.readAt=now();return json({ok:true,sentAt:now()})}
-  return json({actorId:a?.id,role,teacherId,studentId,teacherName:doc.data.profile.name,studentName:st.name,available:true,hasMore:false,olderCursor:null,messages:s.messages.filter(m=>m.teacherId===teacherId&&m.studentId===studentId)});
+  const role=a.role,requestedTeacher=b.teacherId??url.searchParams.get('teacherId'),requestedStudent=b.studentId??url.searchParams.get('studentId');
+  const teacherId=role==='student'?a.teacher_id:role==='teacher'?a.id:requestedTeacher;
+  const studentId=role==='student'?a.student_id:requestedStudent;
+  if((role!=='admin'&&requestedTeacher&&requestedTeacher!==teacherId)||(role==='student'&&requestedStudent&&requestedStudent!==studentId)){
+   throw new DemoError('دسترسی ندارید.',403);
+  }
+  const doc=requireValue(s.workspaces[teacherId??'']);
+  const roster=new Set(doc.data.students.map(student=>student.id));
+  const workspaceMessages=s.messages.filter(message=>message.teacherId===teacherId&&roster.has(message.studentId));
+  const thread=workspaceMessages.filter(message=>message.studentId===studentId)
+   .sort((left,right)=>(left.sentAt+left.id).localeCompare(right.sentAt+right.id));
+  const available=(id:string)=>s.accounts.some(account=>account.role==='student'&&account.active&&account.teacher_id===teacherId&&account.student_id===id);
+  if(method==='GET'&&url.searchParams.has('unread')){
+   const unread=(role==='student'?thread:workspaceMessages).filter(message=>!message.readAt&&message.sender!==role&&message.sender===(role==='student'?'teacher':'student'));
+   return json({messages:unread.length,threads:new Set(unread.map(message=>message.studentId)).size});
+  }
+  if(method==='GET'&&!studentId)return json({conversations:doc.data.students.map(student=>({
+   id:student.id,name:student.name,available:available(student.id),
+   unread:workspaceMessages.filter(message=>message.studentId===student.id&&!message.readAt&&message.sender==='student').length,
+  }))});
+  const st=requireValue(doc.data.students.find(student=>student.id===studentId));
+  if(method==='POST'){
+   if(role==='admin')throw new DemoError('مدیر پیام‌ها را فقط مشاهده می‌کند.',403);
+   const command=messageAction.parse(b),stamp=now();
+   if(command.action==='read'){
+    const boundary=thread.findIndex(message=>message.id===command.throughId);
+    if(boundary<0)throw new DemoError('پیام پیدا نشد.',404);
+    for(const message of thread.slice(0,boundary+1))if(message.sender!==role&&!message.readAt)message.readAt=stamp;
+    return json({read:true});
+   }
+   if(!available(st.id))throw new DemoError('حساب فعال شاگرد لازم است.',409);
+   const prior=s.messages.find(message=>message.id===command.id);
+   const own=prior&&thread.includes(prior)&&(prior.senderId?prior.senderId===a.id:prior.sender===role);
+   if(command.action==='edit'){
+    if(!own)throw new DemoError('فقط فرستنده می‌تواند پیام را ویرایش کند.',404);
+    if(prior.text!==command.text){prior.text=command.text;prior.editedAt=stamp}
+    return json({editedAt:prior.editedAt??null});
+   }
+   if(command.libraryIds&&role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
+   const text=command.text??'';
+   if(!text&&!command.libraryIds)throw new DemoError('پیام خالی است.');
+   if(prior){
+    const links=(prior.attachmentIds??[]) as string[],requested=[...new Set(command.libraryIds??[])];
+    const sameFiles=links.length===requested.length&&links.every(id=>{
+     const file=doc.data.classFiles?.find(file=>file.id===id&&file.studentId===st.id);
+     return file&&requested.includes(file.libraryId??file.id);
+    });
+    if(!own||prior.text!==text||!sameFiles)throw new DemoError('شناسهٔ پیام تکراری است.',409);
+    return json({id:prior.id,sentAt:prior.sentAt,alreadySent:true});
+   }
+   let attachmentIds:string[]=[];
+   if(command.libraryIds){
+    if(!settings.files)throw new DemoError('ارسال فایل موقتاً غیرفعال است.',403);
+    const shared=shareMessageFiles(doc.data,st.id,command.libraryIds,stamp);
+    doc.data=shared.data;doc.version++;
+    attachmentIds=shared.attachmentIds;
+   }
+   s.messages.push({id:command.id,teacherId,studentId:st.id,text,sender:role,senderId:a.id,sentAt:stamp,readAt:null,attachmentIds});
+   return json({id:command.id,sentAt:stamp},201);
+  }
+  const before=url.searchParams.get('before'),end=before?thread.findIndex(message=>message.id===before):thread.length;
+  if(end<0)throw new DemoError('پیام پیدا نشد.',404);
+  const selected=thread.slice(Math.max(0,end-50),end);
+  const files=visibleMessageFiles(doc.data,st.id,role==='student',settings.files);
+  return json({actorId:a.id,role,teacherId,studentId:st.id,teacherName:doc.data.profile.name,studentName:st.name,
+   available:available(st.id),hasMore:end>50,olderCursor:selected[0]?.id??null,messages:selected.map(({id,text,sender,sentAt,readAt,editedAt,attachmentIds=[]})=>({
+    id,text,sender,sentAt,readAt,editedAt:editedAt??null,attachmentCount:attachmentIds.length,
+    attachments:attachmentIds.flatMap((id:string)=>files.has(id)?[files.get(id)]:[]),
+   }))});
  }
  if(p==='/api/admin/media'){
   const kind=url.searchParams.get('kind');

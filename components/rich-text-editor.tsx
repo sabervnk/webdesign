@@ -1,12 +1,13 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {Smile} from 'lucide-react';
 import type QuillType from 'quill';
 import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
 import {safeLink} from '@/lib/blog';
-type Props={value:string;onChange:(value:string)=>void;lang?:string;maxLength?:number;disabled?:boolean;required?:boolean;placeholder?:string;label?:string;id?:string;compact?:boolean;onMedia?:()=>void};
-export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disabled=false,required=false,placeholder,label,id,compact=false,onMedia}:Props){
+type Props={value:string;onChange:(value:string)=>void;lang?:string;maxLength?:number;disabled?:boolean;required?:boolean;placeholder?:string;label?:string;id?:string;compact?:boolean;onMedia?:()=>void;emoji?:boolean};
+export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disabled=false,required=false,placeholder,label,id,compact=false,onMedia,emoji=false}:Props){
  const host=useRef<HTMLDivElement>(null),quill=useRef<QuillType|null>(null),last=useRef(value),latest=useRef(value),change=useRef(onChange),media=useRef(onMedia);latest.current=value;change.current=onChange;media.current=onMedia;
- const [ready,setReady]=useState(false),[error,setError]=useState('');const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  useEffect(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
  import('quill').then(({default:Quill})=>{if(!alive)return;
  if(!Quill.imports['formats/lessonImage']){
@@ -29,5 +30,20 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  },[lang,compact]);
  useEffect(()=>{const q=quill.current;if(q&&last.current!==value){const range=q.getSelection();q.setContents(richDelta(value) as any,'silent');last.current=value;if(range)q.setSelection(Math.min(range.index,Math.max(0,q.getLength()-1)),0,'silent')}},[value,ready]);
  useEffect(()=>{quill.current?.enable(!disabled&&!host.current?.closest('fieldset[disabled]'))},[disabled,ready,value]);
- return <div className={'standard-rich-editor'+(compact?' compact':'')} aria-busy={!ready}>{!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}<div ref={host}/>{error&&<p role="alert" className="form-error">{error}</p>}<small className="rich-editor-count">{value.length.toLocaleString()} / {maxLength.toLocaleString()}</small></div>;
+ function insertEmoji(value:string){
+  const q=quill.current;
+  if(!q||disabled)return;
+  const index=q.getSelection(true)?.index??Math.max(0,q.getLength()-1);
+  q.insertText(index,value,'user');
+  q.setSelection(Math.min(index+value.length,Math.max(0,q.getLength()-1)),0,'silent');
+  setEmojiOpen(false);
+ }
+ return <div className={'standard-rich-editor' +(compact?' compact':'')} aria-busy={!ready}>{!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}<div ref={host}/>
+ {emoji&&ready&&<div className="editor-emoji">
+  <button type="button" className="btn compact" disabled={disabled} aria-expanded={emojiOpen}
+   onClick={()=>setEmojiOpen(open=>!open)}><Smile size={16}/>{t('ایموجی','Emoji')}</button>
+  {emojiOpen&&<div className="editor-emoji-options" role="group" aria-label={t('انتخاب ایموجی','Choose emoji')}>
+   {['😊','😂','👍','❤️','🙏','👏','🎉','🤔','🙂','✅','📚','✨'].map(value=><button type="button" key={value} onClick={()=>insertEmoji(value)}>{value}</button>)}
+  </div>}
+ </div>}{error&&<p role="alert" className="form-error">{error}</p>}<small className="rich-editor-count">{value.length.toLocaleString()} / {maxLength.toLocaleString()}</small></div>;
 }

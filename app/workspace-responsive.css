@@ -260,3 +260,23 @@
  .library-picker-footer .actions{flex:1 0 100%}
  .library-picker-footer .actions .primary{flex:1}
 }
+
+.teacher-month .learner-calendar-grid button{min-block-size:clamp(55px,9vw,100px);gap:5px}
+.teacher-month .learner-day-count{font-size:clamp(.65rem,1.5vw,.82rem);white-space:nowrap}
+.teacher-agenda-day{scroll-margin-block-start:calc(88px + var(--classer-demo-notice-height,0px))}
+.teacher-agenda-day-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.teacher-agenda-day[data-selected=true]>.teacher-agenda-day-header h3{color:var(--primary)}
+@media(max-width:480px){.teacher-month .learner-day-count span{display:none}}
+
+.finance-student-step,.finance-pending-step,.finance-personal-step{margin-block-end:15px}
+.finance-student-step .field{max-inline-size:320px}
+.finance-student-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:7px;max-block-size:220px;overflow:auto;margin-block-start:10px}
+.finance-student-options label{display:flex;align-items:center;gap:7px;min-block-size:39px;padding:6px 9px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.finance-student-options label:has(input:checked){background:var(--accent);border-color:color-mix(in srgb,var(--primary) 36%,var(--border))}
+.finance-student-options input{accent-color:var(--primary)}
+.finance-selection-summary{padding-block-start:12px}
+.finance-selection-summary .balance-summary{margin:0}
+.finance-personal-step .panel-body{display:grid;gap:9px}
+.finance-personal-step :is(p,.payment-template-toggle){margin:0}
+.finance-payment-preview{padding:10px 12px;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--muted)}
+.finance-totals{margin-block-start:16px}

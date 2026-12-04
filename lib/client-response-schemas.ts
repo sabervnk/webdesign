@@ -66,10 +66,15 @@ export const mediaOverviewResponse = z.object({photo: boolean, video: z.object({
 export const threadResponse = z.object({
   actorId: string, role: z.enum(['teacher', 'student', 'admin']), teacherId: string, studentId: string,
   teacherName: string, studentName: string, available: boolean, hasMore: boolean, olderCursor: string.nullable(),
-  messages: z.array(z.object({id: string, text: string, sender: z.enum(['teacher', 'student']), sentAt: string, readAt: string.nullable()})),
+  messages: z.array(z.object({id: string, text: string, sender: z.enum(['teacher', 'student']), sentAt: string, readAt: string.nullable(),
+    editedAt: string.nullish(), attachmentCount: number.optional().default(0),
+    attachments: z.array(z.object({id:string,name:string,type:string,size:number})).optional().default([]),
+  })),
 });
 export const conversationsResponse = z.object({conversations: z.array(z.object({id: string, unread: number, available: boolean}))});
 export const sentResponse = z.object({sentAt: string.optional()});
+export const editedResponse = z.object({editedAt: string.nullable()});
+export const unreadResponse = z.object({messages: number, threads: number});
 export const articleResponse = z.object({article: z.object({...articleSchema.shape,
   id: string, teacherId: string, createdAt: string, updatedAt: string, version: number, readingMinutes: number.optional(), sample: boolean.optional(),
 })});

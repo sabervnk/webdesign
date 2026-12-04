@@ -114,3 +114,22 @@
  .learner-calendar-nav strong{font-size:.78rem}
  .learner-skill-row{grid-template-columns:4.7rem minmax(0,1fr) 3.2rem}
 }
+
+.learner-banner-title h1{font-size:clamp(1.7rem,4.8vw,2.4rem);line-height:1.28;margin:3px 0 0}
+.learner-banner-title .learner-role-label{color:var(--primary);font-size:.83rem;font-weight:750}
+.learner-banner-side{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+.learner-teacher-card{display:flex;align-items:center;gap:9px;padding:8px 11px;background:var(--card);border:1px solid var(--border);border-radius:11px}
+.learner-teacher-icon{display:grid;place-items:center;inline-size:33px;block-size:33px;border-radius:9px;color:var(--primary);background:var(--accent);flex:none}
+.learner-teacher-card small,.learner-teacher-card strong{display:block}
+.learner-teacher-card small{font-size:.72rem;color:var(--muted-foreground)}
+.learner-teacher-card strong{font-size:.93rem;overflow-wrap:anywhere}
+.learner-nav .unread-badge{margin-inline-start:auto}
+.learner-dashboard .classroom-request-group{display:flex;gap:6px;padding:5px 6px;border:1px solid var(--border);border-radius:11px;background:var(--muted);inline-size:fit-content;margin-block:14px 10px}
+.learner-dashboard .classroom-request-group .btn{min-block-size:41px;border-radius:8px;background:transparent}
+.learner-dashboard .classroom-request-group [aria-pressed=true]{background:var(--card);color:var(--primary);border-color:color-mix(in srgb,var(--primary) 42%,var(--border))}
+.learner-dashboard .classroom-tools .actions .btn{min-block-size:41px}
+@media(max-width:560px){
+ .learner-banner-side{inline-size:100%;display:grid;gap:9px}
+ .learner-banner-side .actions{gap:5px}
+ .learner-nav .unread-badge{margin:0}
+}

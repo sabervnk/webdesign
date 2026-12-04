@@ -1,36 +1,240 @@
 'use client';
 import {readJson} from '@/lib/client-json';
-import {threadResponse,sentResponse,conversationsResponse} from '@/lib/client-response-schemas';
+import {threadResponse,sentResponse,conversationsResponse,editedResponse} from '@/lib/client-response-schemas';
+import {notifyMessageChange} from '@/hooks/use-message-unread';
 import {useEffect,useRef,useState} from 'react';
-import {Send,RefreshCw,MessageSquare,Check,CheckCheck} from 'lucide-react';
+import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Search} from 'lucide-react';
 import {RichTextEditor} from './rich-text-editor';
 import {BlogContent} from './blog-content';
+import {ClassroomFileCard} from './classroom-file-card';
+import {TeacherClassMaterials} from './teacher-class-materials';
+import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from './ui/dialog';
 import {displayDate} from '@/lib/date-display';
 import type {Student,Message} from '@/lib/model';
-type ChatMessage={id:string;text:string;sender:'teacher'|'student';sentAt:string;readAt:string|null};
-type Thread={actorId:string;role:'teacher'|'student'|'admin';teacherId:string;studentId:string;teacherName:string;studentName:string;available:boolean;hasMore:boolean;olderCursor:string|null;messages:ChatMessage[]};
+import type {z} from 'zod';
+
+type Thread=z.infer<typeof threadResponse>;
+type ChatMessage=Thread['messages'][number];
+type Lang='fa'|'en';
 const merge=(a:ChatMessage[],b:ChatMessage[])=>[...new Map([...a,...b].map(m=>[m.id,m])).values()].sort((a,b)=>(a.sentAt+a.id).localeCompare(b.sentAt+b.id));
-export function DirectConversation({studentId,teacherId,lang='fa',onActivity}:{studentId?:string;teacherId?:string;lang?:'fa'|'en';onActivity?:()=>void}){
- const [data,setData]=useState<Thread|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[older,setOlder]=useState(false);const box=useRef<HTMLDivElement>(null),follow=useRef(true),activity=useRef(onActivity);activity.current=onActivity;const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- const query=new URLSearchParams({...studentId?{studentId}:{},...teacherId?{teacherId}:{}}).toString(),url='/api/messages'+(query?'?'+query:'');
- async function load(before?:string,signal?:AbortSignal){try{const r=await fetch(url+(before?(query?'&':'?')+'before='+before:''),{cache:'no-store',signal}),j=await readJson(r,threadResponse,t('دریافت پیام‌ها انجام نشد.','Could not load messages.'));if(signal?.aborted)return;setData(old=>({...j,messages:merge(old?.messages??[],j.messages),...(before?{}:old?.messages.length&&old.messages[0].id!==j.messages[0]?.id?{hasMore:old.hasMore,olderCursor:old.olderCursor}:{})}));setError('')}catch(e){if(!signal?.aborted)setError((e as Error).message)}finally{if(!signal?.aborted)setLoading(false)}}
- useEffect(()=>{const abort=new AbortController();void load(undefined,abort.signal);const timer=setInterval(()=>{if(document.visibilityState==='visible')void load(undefined,abort.signal)},8000),focus=()=>void load(undefined,abort.signal);window.addEventListener('focus',focus);return()=>{abort.abort();clearInterval(timer);window.removeEventListener('focus',focus)}},[url]);
- useEffect(()=>{if(follow.current&&box.current)box.current.scrollTop=box.current.scrollHeight;const last=data?.messages.at(-1);if(!last||data?.role==='admin'||document.visibilityState!=='visible'||!data?.messages.some(m=>m.sender!==data.role&&!m.readAt))return;fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'read',studentId:data.studentId,teacherId:data.teacherId,throughId:last.id})}).then(r=>{if(r.ok)activity.current?.()}).catch(()=>{})},[data?.messages]);
- async function send(id:string,text:string){if(!data)return;const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'send',id,text,studentId:data.studentId,teacherId:data.teacherId})}),j=await readJson(r,sentResponse,t('پیام ارسال نشد.','Message was not sent.'));follow.current=true;setData(old=>old?{...old,messages:merge(old.messages,[{id,text,sender:old.role==='student'?'student':'teacher',sentAt:j.sentAt??new Date().toISOString(),readAt:null}])}:old);void load();activity.current?.()}
- async function previous(){if(!data?.olderCursor||older)return;setOlder(true);const height=box.current?.scrollHeight??0;follow.current=false;await load(data.olderCursor);requestAnimationFrame(()=>{if(box.current)box.current.scrollTop+=box.current.scrollHeight-height});setOlder(false)}
- return <div className="direct-thread"><header className="direct-thread-header"><span className="direct-person-icon"><MessageSquare size={20}/></span><div><h3>{data?(data.role==='student'?data.teacherName:data.studentName):t('گفتگو','Conversation')}</h3><small>{data?.role==='admin'?t('مشاهدهٔ مدیر','Administrator view'):t('گفتگوی مستقیم و خصوصی','Direct private conversation')}</small></div><button className="icon-button" type="button" onClick={()=>void load()} aria-label={t('تازه‌سازی گفتگو','Refresh conversation')} data-action="info"><RefreshCw size={16}/></button></header>{error&&<p className="chat-error" role="alert">{error}</p>}<div className="direct-chat-log" ref={box} onScroll={()=>{if(box.current)follow.current=box.current.scrollHeight-box.current.scrollTop-box.current.clientHeight<120}} role="log" aria-label={t('پیام‌های گفتگو','Conversation messages')} aria-live="polite">{data?.hasMore&&<button type="button" className="btn compact chat-older" disabled={older} onClick={()=>void previous()}>{older?t('در حال دریافت…','Loading…'):t('پیام‌های قدیمی‌تر','Older messages')}</button>}{loading&&!data&&<p className="chat-empty">{t('در حال دریافت پیام‌ها…','Loading messages…')}</p>}{data&&!data.messages.length&&<div className="chat-empty"><MessageSquare size={30}/><strong>{t('گفتگو از اینجا شروع می‌شود','Start your conversation here')}</strong><span>{t('پیام پس از ارسال در پنل طرف مقابل نمایش داده می‌شود.','Sent messages appear in the other person’s panel.')}</span></div>}{data?.messages.map(m=><article className={'direct-bubble '+(m.sender===data.role?'mine':'theirs')} key={m.id}><small className="direct-sender">{m.sender==='teacher'?data.teacherName:data.studentName}</small><BlogContent content={m.text}/><footer><time dateTime={m.sentAt}>{displayDate(m.sentAt,lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>{m.sender===data.role&&<span title={m.readAt?t('خوانده شد','Read'):t('ارسال شد','Sent')}>{m.readAt?<CheckCheck size={14}/>:<Check size={14}/>}</span>}</footer></article>)}</div>{data?.role!=='admin'&&(data?.available?<MessageComposer key={data.actorId+':'+data.teacherId+':'+data.studentId} storageKey={'classer-unsent:'+data.actorId+':'+data.teacherId+':'+data.studentId} lang={lang} onSend={send}/>:!loading&&<p className="chat-account-required">{t('برای ارسال پیام، مدیر باید حساب فعال زبان‌آموز را به این پرونده متصل کند.','An administrator must link an active learner account to this student record before messages can be sent.')}</p>)}</div>;
+
+export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onWorkspaceChange}:{studentId?:string;teacherId?:string;lang?:Lang;onActivity?:()=>void;onWorkspaceChange?:()=>void}){
+ const [data,setData]=useState<Thread|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[older,setOlder]=useState(false);
+ const [editing,setEditing]=useState<string>();
+ const [playing,setPlaying]=useState('');
+ const [library,setLibrary]=useState(false),[sharing,setSharing]=useState(false);
+ const pendingFiles=useRef<{key:string;id:string}|undefined>(undefined);
+ const box=useRef<HTMLDivElement>(null),follow=useRef(true),activity=useRef(onActivity),readInFlight=useRef(false),sequence=useRef(0);
+ activity.current=onActivity;
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const query=new URLSearchParams({...studentId?{studentId}:{},...teacherId?{teacherId}:{}}).toString();
+ const url='/api/messages'+(query?'?'+query:'');
+
+ function changed(){notifyMessageChange();activity.current?.()}
+ async function load(before?:string,signal?:AbortSignal){
+  const request=before?0:++sequence.current;
+  try{
+   const requestUrl=url+(before?(query?'&':'?')+'before='+encodeURIComponent(before):'');
+   const j=await readJson(await fetch(requestUrl,{cache:'no-store',signal}),threadResponse,t('دریافت پیام‌ها انجام نشد.','Could not load messages.'));
+   if(signal?.aborted||(!before&&request!==sequence.current))return;
+   setData(old=>{
+    if(!old||old.studentId!==j.studentId)return j;
+    const incoming=new Set(j.messages.map(message=>message.id));
+    const boundary=j.messages[0];
+    const prior=before?old.messages:old.messages.filter(message=>!incoming.has(message.id)&&(!boundary||(message.sentAt+message.id)<(boundary.sentAt+boundary.id)));
+    const retainCursor=!before&&prior.length>0;
+    return {...j,messages:merge(prior,j.messages),...(retainCursor?{hasMore:old.hasMore,olderCursor:old.olderCursor}:{})};
+   });
+   setError('');
+  }catch(e){if(!signal?.aborted)setError((e as Error).message)}
+  finally{if(!signal?.aborted)setLoading(false)}
+ }
+ useEffect(()=>{
+  const abort=new AbortController();
+  const refresh=()=>{if(document.visibilityState==='visible')void load(undefined,abort.signal)};
+  refresh();
+  const timer=setInterval(refresh,8000);
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  return()=>{abort.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
+ },[url]);
+
+ function noticeRead(){
+  if(!data||data.role==='admin'||!follow.current||readInFlight.current||document.visibilityState!=='visible')return;
+  const last=data.messages.findLast(message=>message.sender!==data.role&&!message.readAt);
+  if(!last)return;
+  readInFlight.current=true;
+  fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'read',studentId:data.studentId,teacherId:data.teacherId,throughId:last.id})})
+   .then(response=>{
+    if(!response.ok)return;
+    const readAt=new Date().toISOString();
+    setData(old=>old&&({...old,messages:old.messages.map(message=>message.sender!==old.role&&!message.readAt&&
+     message.sentAt+message.id<=last.sentAt+last.id?{...message,readAt}:message)}));
+    changed();
+   }).catch(()=>{}).finally(()=>{readInFlight.current=false});
+ }
+ useEffect(()=>{
+  if(follow.current&&box.current)box.current.scrollTop=box.current.scrollHeight;
+  noticeRead();
+ },[data?.messages]);
+
+ async function send(id:string,text:string,libraryIds?:string[]){
+  if(!data)return;
+  const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'send',id,text,libraryIds,studentId:data.studentId,teacherId:data.teacherId})});
+  await readJson(r,sentResponse,t('پیام ارسال نشد.','Message was not sent.'));
+  follow.current=true;await load();changed();
+ }
+ function closeLibrary(){setLibrary(false);onWorkspaceChange?.()}
+ async function share(ids:string[]){
+  const key=[...ids].sort().join(',');
+  if(pendingFiles.current?.key!==key)pendingFiles.current={key,id:crypto.randomUUID()};
+  setSharing(true);
+  try{await send(pendingFiles.current.id,'',ids);pendingFiles.current=undefined;closeLibrary()}
+  finally{setSharing(false)}
+ }
+ async function edit(id:string,text:string){
+  if(!data)return;
+  const r=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({action:'edit',id,text,studentId:data.studentId,teacherId:data.teacherId})});
+  const {editedAt}=await readJson(r,editedResponse,t('ویرایش پیام ذخیره نشد.','Message was not edited.'));
+  setData(old=>old&&({...old,messages:old.messages.map(message=>message.id===id?{...message,text,editedAt}:message)}));
+  setEditing(undefined);await load();changed();
+ }
+ async function previous(){
+  if(!data?.olderCursor||older)return;
+  setOlder(true);const height=box.current?.scrollHeight??0;
+  follow.current=false;await load(data.olderCursor);
+  requestAnimationFrame(()=>{if(box.current)box.current.scrollTop+=box.current.scrollHeight-height});
+  setOlder(false);
+ }
+ return <div className="direct-thread">
+  <header className="direct-thread-header"><span className="direct-person-icon"><MessageSquare size={20}/></span>
+   <div><h3>{data?(data.role==='student'?data.teacherName:data.studentName):t('گفتگو','Conversation')}</h3>
+    <small>{data?.role==='admin'?t('مشاهدهٔ مدیر','Administrator view'):t('گفتگوی مستقیم و خصوصی','Direct private conversation')}</small></div>
+   <button className="icon-button" type="button" onClick={()=>void load()} aria-label={t('تازه‌سازی گفتگو','Refresh conversation')} data-action="info"><RefreshCw size={16}/></button>
+  </header>
+  {error&&<p className="chat-error" role="alert">{error}</p>}
+  <div className="direct-chat-log" ref={box} onScroll={()=>{
+   if(box.current){follow.current=box.current.scrollHeight-box.current.scrollTop-box.current.clientHeight<120;noticeRead()}
+  }} role="log" aria-label={t('پیام‌های گفتگو','Conversation messages')} aria-live="polite">
+   {data?.hasMore&&<button type="button" className="btn compact chat-older" disabled={older} onClick={()=>void previous()}>{older?t('در حال دریافت…','Loading…'):t('پیام‌های قدیمی‌تر','Older messages')}</button>}
+   {loading&&!data&&<p className="chat-empty">{t('در حال دریافت پیام‌ها…','Loading messages…')}</p>}
+   {data&&!data.messages.length&&<div className="chat-empty"><MessageSquare size={30}/><strong>{t('گفتگو از اینجا شروع می‌شود','Start your conversation here')}</strong></div>}
+   {data?.messages.map(m=><article className={'direct-bubble '+(m.sender===data.role?'mine':'theirs')} key={m.id}>
+    <small className="direct-sender">{m.sender==='teacher'?data.teacherName:data.studentName}</small>
+    {editing===m.id?<MessageEditor initial={m.text} lang={lang} onSave={text=>edit(m.id,text)} onCancel={()=>setEditing(undefined)}/>:m.text&&<BlogContent content={m.text}/>}
+    {m.attachments.map(file=>{
+     const key=m.id+':'+file.id;
+     const fileUrl='/api/classroom?'+new URLSearchParams({file:file.id,...(data.role==='student'?{}:{student:data.studentId}),...(data.role==='admin'?{owner:data.teacherId}:{})});
+     return <ClassroomFileCard key={key} file={file} url={fileUrl} lang={lang} playing={playing===key}
+      onPreview={()=>setPlaying(current=>current===key?'':key)} onError={setError}/>;
+    })}
+    {m.attachmentCount>m.attachments.length&&<small className="chat-attachment-unavailable">{t('یک یا چند پیوست دیگر در دسترس نیستند.','Some attachments are no longer available.')}</small>}
+    <footer><time dateTime={m.sentAt}>{displayDate(m.sentAt,lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</time>
+     {m.editedAt&&<small>{t('ویرایش‌شده','Edited')}</small>}
+     {m.sender===data.role&&<span title={m.readAt?t('خوانده شد','Read'):t('ارسال شد','Sent')}>{m.readAt?<CheckCheck size={14}/>:<Check size={14}/>}</span>}
+     {m.sender===data.role&&data.available&&(m.text||m.attachmentCount>0)&&editing!==m.id&&<button className="chat-edit-message" type="button" onClick={()=>{follow.current=false;setEditing(m.id)}} aria-label={t('ویرایش پیام','Edit message')}><Pencil size={14}/></button>}
+    </footer>
+   </article>)}
+  </div>
+  {data?.role!=='admin'&&(data?.available?<MessageComposer key={data.actorId+':'+data.teacherId+':'+data.studentId}
+   storageKey={'classer-unsent:'+data.actorId+':'+data.teacherId+':'+data.studentId} lang={lang} onSend={send}
+   onAttach={data.role==='teacher'?()=>setLibrary(true):undefined}/>:!loading&&<p className="chat-account-required">{t('برای ارسال پیام، مدیر باید حساب فعال زبان‌آموز را به این پرونده متصل کند.','An administrator must link an active learner account to this record before messaging.')}</p>)}
+  {library&&data&&<Dialog open onOpenChange={open=>{if(!open&&!sharing)closeLibrary()}}>
+   <DialogContent className="session-material-dialog library-dialog" dir={lang==='fa'?'rtl':'ltr'}>
+    <DialogHeader><DialogTitle>{t('ارسال فایل در گفتگو','Send a file in chat')}</DialogTitle>
+     <DialogDescription>{data.studentName}</DialogDescription></DialogHeader>
+    <TeacherClassMaterials lang={lang} target={{studentId:data.studentId}} onChange={()=>{}} onCancel={closeLibrary} onChatShare={share}/>
+   </DialogContent>
+  </Dialog>}
+ </div>;
 }
-function MessageComposer({storageKey,lang,onSend}:{storageKey:string;lang:string;onSend:(id:string,text:string)=>Promise<void>}){
- const [text,setText]=useState(''),[sending,setSending]=useState(false),[error,setError]=useState('');const pending=useRef<{id:string;text:string}|null>(null),latest=useRef('');latest.current=text;const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+
+function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;onSave:(text:string)=>Promise<void>;onCancel:()=>void}){
+ const [text,setText]=useState(initial),[saving,setSaving]=useState(false),[error,setError]=useState('');
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ return <form className="chat-inline-editor" onSubmit={async event=>{
+  event.preventDefault();
+  if(saving||!text.trim()||text.trim()===initial)return;
+  setSaving(true);setError('');
+  try{await onSave(text.trim())}catch(e){setError((e as Error).message)}finally{setSaving(false)}
+ }}>
+  <RichTextEditor lang={lang} value={text} onChange={setText} maxLength={4000} compact emoji disabled={saving} label={t('متن پیام','Message text')}/>
+  {error&&<p className="chat-error" role="alert">{error}</p>}
+  <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!text.trim()||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
+   <button type="button" className="btn compact" disabled={saving} onClick={onCancel}>{t('انصراف','Cancel')}</button></div>
+ </form>;
+}
+
+function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;lang:Lang;onSend:(id:string,text:string)=>Promise<void>;onAttach?:()=>void}){
+ const [text,setText]=useState(''),[sending,setSending]=useState(false),[error,setError]=useState('');
+ const pending=useRef<{id:string;text:string}|null>(null),latest=useRef('');latest.current=text;
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  useEffect(()=>{try{setText(sessionStorage.getItem(storageKey)??'')}catch{}return()=>{try{if(latest.current)sessionStorage.setItem(storageKey,latest.current);else sessionStorage.removeItem(storageKey)}catch{}}},[storageKey]);
- function update(value:string){setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
- async function submit(e:React.FormEvent){e.preventDefault();if(sending||!text.trim())return;const value=text.trim();if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};setSending(true);setError('');try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}}
- return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}><RichTextEditor lang={lang} value={text} onChange={update} maxLength={4000} compact disabled={sending} placeholder={t('پیامتان را بنویسید…','Write a message…')}/>{error&&<p className="chat-error" role="alert">{error}</p>}<div className="direct-composer-actions"><small>{t('Ctrl + Enter برای ارسال','Ctrl + Enter to send')}</small><button className="btn primary" type="submit" disabled={sending||!text.trim()} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button></div></form>;
+ function update(value:string){latest.current=value;setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
+ async function submit(e:React.FormEvent){
+  e.preventDefault();if(sending||!text.trim())return;
+  const value=text.trim();if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};
+  setSending(true);setError('');
+  try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}
+ }
+ return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}>
+  <RichTextEditor lang={lang} value={text} onChange={update} maxLength={4000} compact emoji disabled={sending} placeholder={t('پیامتان را بنویسید…','Write a message…')}/>
+  {error&&<p className="chat-error" role="alert">{error}</p>}
+  <div className="direct-composer-actions">
+   {onAttach?<button className="btn" type="button" disabled={sending} onClick={onAttach}><Paperclip size={16}/>{t('ارسال فایل','Attach files')}</button>:
+    <small>{t('Ctrl + Enter برای ارسال','Ctrl + Enter to send')}</small>}
+   <button className="btn primary" type="submit" disabled={sending||!text.trim()} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button>
+  </div>
+ </form>;
 }
-export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,lang='fa'}:{students:Pick<Student,'id'|'name'>[];initialStudentId?:string;legacy?:Message[];teacherId?:string;lang?:'fa'|'en'}){
- const [active,setActive]=useState(initialStudentId??students[0]?.id??''),[counts,setCounts]=useState<Record<string,{unread:number;available:boolean}>>({});const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- async function refresh(){try{const r=await fetch('/api/messages'+(teacherId?'?teacherId='+encodeURIComponent(teacherId):''),{cache:'no-store'}),j=await readJson(r,conversationsResponse);setCounts(Object.fromEntries(j.conversations.map((c:{id:string;unread:number;available:boolean})=>[c.id,c])))}catch{}}
- useEffect(()=>{void refresh();const timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},15000);return()=>clearInterval(timer)},[teacherId]);
- if(!students.length)return <section className="panel"><p className="chat-empty">{t('ابتدا یک زبان‌آموز به فهرست اضافه کنید.','Add a student first.')}</p></section>;
- return <div className="direct-messaging-layout">{!initialStudentId&&<aside className="direct-conversations" aria-label={t('فهرست گفتگوها','Conversations')}><h3>{t('گفتگوها','Conversations')}</h3>{students.map(s=><button type="button" key={s.id} className={active===s.id?'active':''} onClick={()=>setActive(s.id)}><span className="direct-person-initial">{s.name.slice(0,1)}</span><span><strong>{s.name}</strong><small>{counts[s.id]?.available?t('پیام مستقیم','Direct messaging'):t('نیازمند حساب زبان‌آموز','Learner account needed')}</small></span>{!!counts[s.id]?.unread&&<b>{counts[s.id].unread.toLocaleString(lang==='fa'?'fa-IR':'en-GB')}</b>}</button>)}</aside>}<section className="direct-conversation-panel"><DirectConversation key={(teacherId??'own')+':'+active} studentId={active} teacherId={teacherId} lang={lang} onActivity={refresh}/>{legacy.some(m=>m.studentId===active)&&<details className="legacy-message-notes"><summary>{t('یادداشت‌ها و پیش‌نویس‌های قبلی — ارسال نشده‌اند','Previous notes & drafts — not sent')}</summary>{legacy.filter(m=>m.studentId===active).map(m=><article key={m.id}><BlogContent content={m.text}/><time>{displayDate(m.date,lang,{day:'numeric',month:'short',year:'numeric'})}</time></article>)}</details>}</section></div>;
+
+const searchName=(name:string)=>name.toLowerCase().trim().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\s\u200c\u200d]+/g,' ');
+
+export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,lang='fa',onWorkspaceChange}:{
+ students:Pick<Student,'id'|'name'>[];initialStudentId?:string;legacy?:Message[];teacherId?:string;lang?:Lang;onWorkspaceChange?:()=>void;
+}){
+ const [selected,setSelected]=useState(initialStudentId??''),[query,setQuery]=useState('');
+ const active=students.some(student=>student.id===selected)?selected:students[0]?.id;
+ const [counts,setCounts]=useState<Record<string,{unread:number;available:boolean}>>({});
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ async function refresh(){
+  try{
+   const r=await fetch('/api/messages'+(teacherId?'?teacherId='+encodeURIComponent(teacherId):''),{cache:'no-store'});
+   const j=await readJson(r,conversationsResponse);
+   setCounts(Object.fromEntries(j.conversations.map(c=>[c.id,c])));
+  }catch{}
+ }
+ useEffect(()=>{
+  const update=()=>{if(document.visibilityState==='visible')void refresh()};
+  update();const timer=setInterval(update,10000);
+  document.addEventListener('visibilitychange',update);
+  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update)};
+ },[teacherId]);
+ if(!active)return <section className="panel"><p className="chat-empty">{t('ابتدا یک زبان‌آموز به فهرست اضافه کنید.','Add a student first.')}</p></section>;
+ const visible=students.filter(student=>searchName(student.name).includes(searchName(query)));
+ return <div className="direct-messaging-layout" dir={lang==='fa'?'rtl':'ltr'}>
+  {!initialStudentId&&<aside className="direct-conversations" aria-label={t('فهرست گفتگوها','Conversations')}>
+   <div className="chat-list-header"><h3>{t('زبان‌آموزان','Students')}</h3>
+    <label className="chat-search"><Search size={16} aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+     aria-label={t('جست‌وجوی نام شاگرد','Search students by name')} placeholder={t('جست‌وجوی نام شاگرد','Search students by name')}/></label></div>
+   <div className="chat-student-list">
+    {visible.map(s=><button type="button" key={s.id} aria-pressed={active===s.id} className={active===s.id?'active':''} onClick={()=>setSelected(s.id)}>
+     <span className="direct-person-initial">{[...s.name][0]}</span><span><strong>{s.name}</strong>
+      {counts[s.id]&&!counts[s.id].available&&<small>{t('نیازمند حساب زبان‌آموز','Learner account needed')}</small>}</span>
+     {!!counts[s.id]?.unread&&<b aria-label={t('پیام‌های خوانده‌نشده','Unread messages')}>{counts[s.id].unread.toLocaleString(lang==='fa'?'fa-IR':'en-GB')}</b>}
+    </button>)}
+    {!visible.length&&<p className="chat-empty">{t('شاگردی با این نام پیدا نشد.','No student matches this name.')}</p>}
+   </div>
+  </aside>}
+  <section className="direct-conversation-panel">
+   <DirectConversation key={(teacherId??'own')+':'+active} studentId={active} teacherId={teacherId} lang={lang} onActivity={refresh} onWorkspaceChange={onWorkspaceChange}/>
+   {legacy.some(m=>m.studentId===active)&&<details className="legacy-message-notes">
+    <summary>{t('یادداشت‌ها و پیش‌نویس‌های قبلی — ارسال نشده‌اند','Previous notes & drafts — not sent')}</summary>
+    {legacy.filter(m=>m.studentId===active).map(m=><article key={m.id}><BlogContent content={m.text}/><time>{displayDate(m.date,lang,{day:'numeric',month:'short',year:'numeric'})}</time></article>)}
+   </details>}
+  </section>
+ </div>;
 }

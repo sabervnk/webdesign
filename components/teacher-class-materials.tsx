@@ -22,8 +22,8 @@ const kind=(file:FileEntry)=>file.type==='application/pdf'?'pdf':file.type.start
 const searchKey=(value:string)=>value.normalize('NFKC').toLowerCase().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\u200c\u200d]/g,' ').trim();
 const toggle=(values:string[],id:string)=>values.includes(id)?values.filter(value=>value!==id):[...values,id];
 
-export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:{
- workspace?:Workspace;lang:'fa'|'en';target?:{studentId:string;sessionId?:string};onChange:()=>void;onCancel?:()=>void;
+export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,onChatShare}:{
+ workspace?:Workspace;lang:'fa'|'en';target?:{studentId:string;sessionId?:string};onChange:()=>void;onCancel?:()=>void;onChatShare?:(ids:string[])=>Promise<void>;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const [data,setData]=useState<Library>();
@@ -72,8 +72,15 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
   finally{setBusy(false)}
  }
 
- function send(){
-  if(!selected.length||(!target&&!recipients.length))return;
+ async function send(){
+  if(busy||!selected.length||(!target&&!recipients.length))return;
+  if(onChatShare){
+   setBusy(true);setError('');setStatus('');
+   try{await onChatShare(selected);setSelected([])}
+   catch(error){setError((error as Error).message)}
+   finally{setBusy(false)}
+   return;
+  }
   const studentIds=target?[target.studentId]:recipients;
   void mutate(libraryUrl,{headers:{'Content-Type':'application/json'},body:JSON.stringify({
    action:'assign',ids:selected,studentIds,sessionId:target?.sessionId,
@@ -167,7 +174,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
    <div className="classroom-file-list library-file-grid">
     {filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize).map(file=>{
      const isSelected=selected.includes(file.id);
-     const sent=target&&file.recipients.some(recipient=>recipient.studentId===target.studentId&&recipient.sessionId===target.sessionId&&!recipient.hidden);
+     const sent=!onChatShare&&target&&file.recipients.some(recipient=>recipient.studentId===target.studentId&&recipient.sessionId===target.sessionId&&!recipient.hidden);
      const recipientCount=new Set(file.recipients.map(item=>item.studentId)).size;
      return <ClassroomFileCard key={file.id} file={file} url={libraryUrl+'&file='+file.id} lang={lang} playing={playing===file.id}
       onPreview={()=>setPlaying(playing===file.id?'':file.id)} onError={setError} disabled={busy}
@@ -217,7 +224,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
     <div className="actions">
      <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t('بازگشت','Back')}</button>
      <button type="button" className="btn primary" disabled={busy||!data.enabled||!selected.length}
-      onClick={send}><Send size={16} aria-hidden="true"/>{(target.sessionId?t('ارسال به جلسه','Send to class'):t('ارسال به شاگرد','Send to student'))}</button>
+      onClick={send}><Send size={16} aria-hidden="true"/>{(onChatShare?t('ارسال در گفتگو','Send in conversation'):target.sessionId?t('ارسال به جلسه','Send to class'):t('ارسال به شاگرد','Send to student'))}</button>
     </div>
    </footer>}
   </>}
