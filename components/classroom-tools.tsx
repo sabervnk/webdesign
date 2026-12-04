@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState} from 'react';
-import {Download,FileText,Image,Music,Video,Upload,CalendarPlus} from 'lucide-react';
+import {FileText,CalendarPlus} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
 import {lastClassroomResponse} from '@/lib/classroom';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
@@ -10,7 +10,7 @@ import {ClassFormatFields,ClassTimeFields} from './class-schedule-fields';
 import type {classroomData,classroomActionSchema} from '@/lib/classroom';
 import type {ClassroomSettings} from '@/lib/classroom-settings';
 import {formatMoney} from '@/lib/model';
-import {maxClassFileBytes} from '@/lib/classroom-file';
+import {ClassroomMaterials} from './classroom-materials';
 import {displayDate} from '@/lib/date-display';
 import {sessionEndTimestamp,tehranDay} from '@/lib/session-policy';
 import {parseTimeParts} from '@/lib/class-form';
@@ -39,7 +39,6 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const [draft,setDraft]=useState<{id:string;revision?:string;date:string;hour:string;minute:string;dh:string;dm:string;type:'online'|'in-person';note:string}|null>(null);
  const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
  const [proposalReady,setProposalReady]=useState(false);
- const [playing,setPlaying]=useState('');
  const [removing,setRemoving]=useState('');
  const [cancelling,setCancelling]=useState('');
  useEffect(()=>{
@@ -59,18 +58,6 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
    setData(body);onChange?.();return true;
   }catch(e){setError((e as Error).message);return false}
   finally{setBusy(false)}
- }
- async function download(url:string,name:string){
-  if(busy)return;
-  setBusy(true);setError('');
-  try{
-   const response=await fetch(url+'&download=1',{cache:'no-store'});
-   if(!response.ok)throw Error(t('دریافت فایل انجام نشد.','Could not download the file.'));
-   const href=URL.createObjectURL(await response.blob()),link=document.createElement('a');
-   link.href=href;link.download=name;
-   document.body.appendChild(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(href),30000);
-  }catch(error){setError((error as Error).message)}finally{setBusy(false)}
  }
  const act=(action:Action)=>post(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify(action)});
  const date=(value:string)=>displayDate(value,lang,{day:'numeric',month:'long',year:'numeric'});
@@ -103,8 +90,8 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
     <button className="btn compact" type="button" aria-pressed={tab==='requests'} onClick={()=>setTab('requests')}><CalendarPlus size={16}/>{t('درخواست کلاس اضافه','Extra class requests')}</button>
     <button className="btn compact" type="button" aria-pressed={tab==='files'} onClick={()=>setTab('files')}><FileText size={16}/>{t('فایل‌های آموزشی','Materials')}</button>
    </div>}
-   {error&&<p className="form-error" role="alert">{error}</p>}
-   {!data&&!error&&<p role="status">{t('در حال دریافت…','Loading…')}</p>}
+   {tab==='requests'&&error&&<p className="form-error" role="alert">{error}</p>}
+   {tab==='requests'&&!data&&!error&&<p role="status">{t('در حال دریافت…','Loading…')}</p>}
    {data&&tab==='requests'&&<>
     {role==='student'&&!draft&&<button className="btn primary" type="button" disabled={data.paused||!data.settings.requests} onClick={()=>edit()}><CalendarPlus size={16}/>{t('درخواست جلسهٔ جدید','Request a class')}</button>}
     {!data.settings.requests&&role!=='admin'&&<p className="status-help">{t('ثبت و بررسی درخواست جلسه موقتاً غیرفعال است.','New requests and reviews are temporarily disabled.')}</p>}
@@ -198,31 +185,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      </form>}
     </article>})}
    </>}
-   {data&&tab==='files'&&<>
-    {!data.settings.files&&role!=='admin'&&<p className="status-help">{t('ارسال فایل و دسترسی زبان‌آموز به فایل‌ها موقتاً غیرفعال است.','Uploads and student access are temporarily disabled.')}</p>}
-    {role!=='student'&&(role==='admin'||data.settings.files)&&<label className="classroom-upload"><Upload size={19}/><span><strong>{t('بارگذاری فایل آموزشی','Upload material')}</strong><small>{t('تصویر، PDF، صدا، ویدئو و آفیس بدون ماکرو · حداکثر ۵۰ مگابایت','Images, PDF, audio, video and macro-free Office · up to 50 MB')}</small></span><input type="file" disabled={busy} accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.docx,.xlsx,.pptx" onChange={event=>{
-     const file=event.target.files?.[0];event.target.value='';
-     if(!file)return;
-     if(file.size>maxClassFileBytes){setError(t('حداکثر حجم ۵۰ مگابایت است.','The file limit is 50 MB.'));return}
-     void post(base+'&upload=1',{headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file});
-    }}/></label>}
-    {!data.files.length&&<p className="small muted">{t('فایلی بارگذاری نشده است.','No files yet.')}</p>}
-    {data.files.map(file=>{
-     const url=base+'&file='+encodeURIComponent(file.id);
-     const kind=file.type.split('/')[0],Icon=kind==='image'?Image:kind==='audio'?Music:kind==='video'?Video:FileText;
-     return <article className="classroom-item classroom-file" data-kind={kind} data-format={file.name.split('.').at(-1)?.toLowerCase()} key={file.id}>
-      <header><span className="file-kind-icon"><Icon size={18}/></span><strong dir="auto">{file.name}</strong><span className="badge">{(file.size/1048576).toFixed(2)} MB</span>{file.hidden&&<span className="badge">{t('پنهان','Hidden')}</span>}</header>
-      <div className="actions">
-       {kind!=='application'&&<button className="btn compact file-preview-btn" type="button" aria-expanded={playing===file.id} onClick={()=>setPlaying(playing===file.id?'':file.id)}><Icon size={16}/>{kind==='image'?t('نمایش تصویر','View image'):t('پخش','Play')}</button>}
-       <button className="btn compact" type="button" disabled={busy} onClick={()=>void download(url,file.name)}><Download size={16}/>{t('دانلود','Download')}</button>
-       {role!=='student'&&<><button className="btn compact" type="button" disabled={busy} onClick={()=>void act({action:'fileVisibility',id:file.id,hidden:!file.hidden})}>{file.hidden?t('نمایش','Show'):t('پنهان‌کردن','Hide')}</button>
-        <button className="btn compact" type="button" onClick={()=>setRemoving(file.id)}>{t('حذف فایل','Delete file')}</button></>}
-      </div>
-      {removing===file.id&&<div className="actions"><button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await act({action:'removeFile',id:file.id}))setRemoving('')}}>{t('تأیید حذف','Confirm deletion')}</button><button className="btn compact" type="button" onClick={()=>setRemoving('')}>{t('انصراف','Cancel')}</button></div>}
-      {playing===file.id&&(kind==='image'?<img src={url} alt={file.name}/>:kind==='audio'?<audio src={url} controls preload="metadata"/>:<video src={url} controls playsInline preload="metadata"/>)}
-     </article>;
-    })}
-   </>}
+   {tab==='files'&&<ClassroomMaterials role={role} owner={owner} student={student} lang={lang} onChange={onChange}/>}
   </div>
  </section>;
 }

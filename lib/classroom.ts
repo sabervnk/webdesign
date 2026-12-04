@@ -37,6 +37,17 @@ type TrackedRequest=ClassRequest&{
  session?:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'paid'|'rate'|'currency'>&{paused:boolean};
 };
 
+export function classroomFiles(w:Workspace,studentId:string,role:Actor,sessionId?:string){
+ return (w.classFiles??[]).filter(file=>file.studentId===studentId&&
+  (role!=='student'||!file.hidden)&&(sessionId===undefined||file.sessionId===sessionId));
+}
+
+export function classroomFileSessions(w:Workspace,studentId:string,role:Actor){
+ const linked=new Set(classroomFiles(w,studentId,role).map(file=>file.sessionId));
+ return w.sessions.filter(session=>session.studentId===studentId&&linked.has(session.id))
+  .map(({id,date,time})=>({id,date,time}));
+}
+
 export function classroomData(w:Workspace,studentId:string,role:Actor){
  const visible=(item:{studentId:string;hidden?:boolean})=>item.studentId===studentId&&(role!=='student'||!item.hidden);
  const student=w.students.find(s=>s.id===studentId);
@@ -58,7 +69,7 @@ export function classroomData(w:Workspace,studentId:string,role:Actor){
   return role!=='student'&&session&&editableApprovedSession(request,session,now)
    ?[[request.id,{rate:session.rate,currency:session.currency}]]:[];
  }));
- return {requests,editableFees,files:(w.classFiles??[]).filter(visible),paused:!!student?.suspended};
+ return {requests,editableFees,files:classroomFiles(w,studentId,role),paused:!!student?.suspended};
 }
 
 export function lastClassroomResponse(request:ClassRequest){

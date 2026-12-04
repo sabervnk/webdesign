@@ -1,5 +1,6 @@
+import {byteRange} from '../../lib/byte-range';
 import {classroomProposalDay} from '../../lib/classroom-conflicts';
-import {classroomActionSchema,classroomData,updateClassroom} from '../../lib/classroom';
+import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '../../lib/classroom';
 import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/classroom-file';
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
 import {extendCourses} from '../../lib/open-courses';
@@ -88,9 +89,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   const teacherId=a.role==='student'?a.teacher_id:a.role==='admin'?url.searchParams.get('owner'):a.id;
   const doc=requireValue(s.workspaces[teacherId??'']);
   const student=requireValue(doc.data.students.find(x=>x.id===studentId));
+  const sessionId=url.searchParams.get('session')??undefined;
+  const files=()=>a.role==='student'&&!settings.files?[]:classroomFiles(doc.data,student.id,a.role,sessionId);
   const report=()=>{
-   const data=classroomData(doc.data,student.id,a.role);
-   return {...data,files:a.role==='student'&&!settings.files?[]:data.files,
+   if(url.searchParams.has('materials'))return {files:files(),settings,fileSessions:a.role==='student'&&!settings.files?[]:classroomFileSessions(doc.data,student.id,a.role)};
+   return {...classroomData(doc.data,student.id,a.role),files:files(),
     settings,currency:student.currency,duration:student.duration,calendar:doc.data.profile.calendar};
   };
   const result=()=>json(report());
@@ -104,12 +107,24 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    }
    const fileId=url.searchParams.get('file');
    if(!fileId)return result();
-   const file=requireValue(report().files.find(item=>item.id===fileId));
+   const file=requireValue(files().find(item=>item.id===fileId));
    const blob=requireValue(await blobs.get('classroom:'+teacherId+':'+student.id+':'+file.id));
-   return new Response(blob,{headers:classFileHeaders(file.name,file.type,url.searchParams.has('download'))});
+   const headers=new Headers(classFileHeaders(file.name,file.type,url.searchParams.has('download'),url.searchParams.has('preview')));
+   headers.set('Accept-Ranges','bytes');
+   const range=byteRange(request.headers.get('range'),blob.size);
+   if(range===null){
+    headers.set('Content-Range','bytes */'+blob.size);
+    return new Response(null,{status:416,headers});
+   }
+   headers.set('Content-Length',String(range?.length??blob.size));
+   if(range)headers.set('Content-Range',`bytes ${range.offset}-${range.offset+range.length-1}/${blob.size}`);
+   return new Response(range?blob.slice(range.offset,range.offset+range.length):blob,{status:range?206:200,headers});
   }
   if(url.searchParams.has('upload')){
    if(a.role==='student'||(a.role!=='admin'&&!settings.files))throw new DemoError('دسترسی ندارید.',403);
+   if(sessionId!==undefined&&!doc.data.sessions.some(session=>session.id===sessionId&&session.studentId===student.id)){
+    throw new DemoError('این جلسه در پروندهٔ شاگرد پیدا نشد.',404);
+   }
    if((doc.data.classFiles?.length??0)>=500)throw new DemoError('ظرفیت فایل‌ها تکمیل شده است.',409);
    if(Number(request.headers.get('content-length'))>maxClassFileBytes)throw new DemoError('حداکثر حجم ۵۰ مگابایت است.',413);
    const blob=await request.blob();
@@ -122,12 +137,14 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    }
    const fileId=crypto.randomUUID();
    await blobs.put('classroom:'+teacherId+':'+student.id+':'+fileId,blob);
-   doc.data={...doc.data,classFiles:[...(doc.data.classFiles??[]),{name:file.name,type:file.type,id:fileId,studentId:student.id,at:now(),size:blob.size}]};
+   doc.data={...doc.data,classFiles:[...(doc.data.classFiles??[]),{name:file.name,type:file.type,id:fileId,studentId:student.id,sessionId,at:now(),size:blob.size}]};
   }else{
    const action=classroomActionSchema.parse(b);
    if(a.role!=='admin'&&!settings.requests&&['request','approve','reject'].includes(action.action)){
     throw new DemoError('درخواست جلسه فعلاً غیرفعال است.',403);
    }
+   if(sessionId!==undefined&&(action.action==='removeFile'||action.action==='fileVisibility')&&
+      !files().some(file=>file.id===action.id))throw new DemoError('فایل این جلسه پیدا نشد.',404);
    const next=workspaceSchema.parse(updateClassroom(extendCourses(doc.data,today()),student.id,a.role,action,today(),now()));
    if(action.action==='removeFile'&&doc.data.classFiles?.some(f=>f.id===action.id&&f.studentId===student.id))await blobs.remove('classroom:'+teacherId+':'+student.id+':'+action.id);
    doc.data=next;

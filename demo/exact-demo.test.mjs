@@ -320,3 +320,47 @@ test('a structured alternative uses the teacher schedule, survives edits and can
  assert.equal(updated.time,'21:30');
  assert.equal(updated.duration,45);
 });
+
+test('per-session materials retain legacy files, restrict access and support ranged playback',async()=>{
+ const state=createState();
+ const pupil=state.accounts.find(account=>account.role==='student');
+ const {data}=state.workspaces[pupil.teacher_id];
+ const session=data.sessions.find(item=>item.studentId===pupil.student_id);
+ const different=data.sessions.find(item=>item.studentId!==pupil.student_id);
+ const base='/api/classroom?materials=1&student='+pupil.student_id;
+ const exact=base+'&session='+encodeURIComponent(session.id);
+ const wrong=base+'&session='+encodeURIComponent(different.id);
+ const upload=(query,name,body)=>handle(new Request('https://demo.example'+query+'&upload=1',{
+  method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':name},body,
+ }),state,blobs);
+ state.currentAccount=pupil.teacher_id;
+ assert.equal((await upload(base,'general.pdf','%PDF-1.7 legacy')).status,200);
+ assert.equal((await upload(wrong,'audio.mp3','ID3audio')).status,404);
+ const uploaded=await upload(exact,'audio.mp3','ID3audio');
+ assert.equal(uploaded.status,200);
+ const metadata=await uploaded.json();
+ assert.equal(metadata.files[0].sessionId,session.id);
+ assert.deepEqual(metadata.fileSessions,[{id:session.id,date:session.date,time:session.time}]);
+ const id=metadata.files[0].id;
+ assert.equal((await call(state,wrong,'POST',{action:'removeFile',id})).status,404);
+ state.currentAccount=pupil.id;
+ const all=await (await call(state,base)).json();
+ assert.equal(all.files.length,2);
+ const pdf=all.files.find(item=>item.name==='general.pdf');
+ const preview=await call(state,base+'&file='+pdf.id+'&preview=1');
+ assert.equal(preview.headers.get('Content-Type'),'application/pdf');
+ assert.match(preview.headers.get('Content-Disposition'),/^inline/);
+ assert.equal((await call(state,wrong+'&file='+id)).status,404);
+ assert.deepEqual((await (await call(state,wrong)).json()).files,[]);
+ const range=await handle(new Request('https://demo.example'+exact+'&file='+id,{headers:{Range:'bytes=0-2'}}),state,blobs);
+ assert.equal(range.status,206);
+ assert.equal(range.headers.get('Content-Range'),'bytes 0-2/8');
+ assert.equal(await range.text(),'ID3');
+ state.currentAccount=pupil.teacher_id;
+ assert.equal((await call(state,exact,'POST',{action:'fileVisibility',id,hidden:true})).status,200);
+ state.currentAccount=pupil.id;
+ assert.equal((await call(state,exact+'&file='+id)).status,404);
+ state.currentAccount=pupil.teacher_id;
+ assert.equal((await call(state,exact,'POST',{action:'removeFile',id})).status,200);
+ assert.deepEqual((await (await call(state,exact)).json()).files,[]);
+});

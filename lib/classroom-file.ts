@@ -60,8 +60,8 @@ export function classFileFormat(name:string){
   verify:async (size:number,read:ReadRange)=>signature(await read(0,Math.min(size,4)),0,'PK\x03\x04')&&simpleOfficeZip(size,read,document[0])};
  return null;
 }
-export function classFileHeaders(name:string,type:string,download:boolean){
- const inline=!download&&/^(image|audio|video)\//.test(type);
+export function classFileHeaders(name:string,type:string,download:boolean,preview=false){
+ const inline=!download&&(/^(image|audio|video)\//.test(type)||(preview&&type==='application/pdf'));
  return {'Content-Type':inline?type:'application/octet-stream',
   'Content-Disposition':(inline?'inline':'attachment')+"; filename*=UTF-8''"+encodeURIComponent(name).replace(/['()*]/g,c=>'%'+c.charCodeAt(0).toString(16)),
   'Cross-Origin-Resource-Policy':'same-origin','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"};

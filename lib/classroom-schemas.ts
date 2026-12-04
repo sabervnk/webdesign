@@ -13,7 +13,7 @@ export const classRequestSchema=classroomScheduleSchema.extend({
  events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),proposal:classroomProposalSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
 });
 export const classFileSchema=z.object({
- id:z.string().uuid(),studentId:z.string().min(1).max(80),name:z.string().max(180),
+ id:z.string().uuid(),studentId:z.string().min(1).max(80),sessionId:z.string().min(1).max(80).optional(),name:z.string().max(180),
  type:z.string().max(120),size:z.number().int().positive().max(50*1024*1024),
  hidden:z.boolean().optional(),at:z.string(),
 });

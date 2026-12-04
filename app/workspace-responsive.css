@@ -79,3 +79,33 @@
 @media(max-width:800px){
  .classroom-proposal-fields{grid-template-columns:minmax(0,1fr)}
 }
+
+.workspace .session-row{padding-inline:clamp(12px,1.8vw,20px)}
+.workspace .session-row-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;flex-shrink:0}
+.workspace .session-row-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding-inline:12px;border-radius:9px}
+.workspace .session-row-actions .session-row-files{background:var(--card)}
+.workspace .session-row .session-info{overflow-wrap:anywhere}
+.session-material-dialog{max-width:min(42rem,calc(100% - 1.5rem));max-height:calc(100dvh - 2rem);overflow-y:auto}
+.session-material-dialog [data-slot="dialog-header"]{text-align:start}
+.classroom-materials .classroom-upload{margin-block-end:14px;overflow-wrap:anywhere}
+.classroom-materials .classroom-upload input{min-inline-size:0}
+.classroom-material-filter{margin-block:12px}
+.classroom-file-list{display:grid;gap:8px}
+.classroom-file-list .classroom-file{margin:0;min-inline-size:0}
+.classroom-file-list audio{inline-size:100%}
+.teacher-materials-grid{display:grid;grid-template-columns:minmax(12rem,17rem) minmax(0,1fr);gap:16px;align-items:start}
+.teacher-material-students ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.teacher-material-students li>.btn{inline-size:100%;justify-content:space-between;gap:10px;overflow-wrap:anywhere}
+.teacher-material-students [aria-pressed="true"]{border-color:var(--primary);background:var(--accent)}
+.teacher-material-empty{padding:22px;display:flex;gap:12px;align-items:center;color:var(--muted-foreground)}
+.teacher-material-empty svg{flex:none}
+@media(max-width:960px){
+ .workspace .session-row{flex-wrap:wrap}
+ .workspace .session-row-actions{margin-inline-start:auto}
+ .workspace .session-row .session-review-hint{order:initial}
+}
+@container workspace-main (max-width:600px){
+ .workspace .session-row-actions{flex-basis:100%;padding-block-start:5px;border-block-start:1px solid var(--border)}
+ .workspace .session-row-actions .btn{min-height:42px}
+ .teacher-materials-grid{grid-template-columns:minmax(0,1fr)}
+}

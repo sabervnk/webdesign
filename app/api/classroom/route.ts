@@ -2,7 +2,7 @@ import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {database,bucket,deleteVideo,readVideo} from '@/db/storage';
 import {identity,validOrigin,payload,json} from '@/lib/server/access';
 import {RequestError,requestFailure} from '@/lib/server/http';
-import {classroomActionSchema,classroomData,updateClassroom} from '@/lib/classroom';
+import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '@/lib/classroom';
 import {classFileHeaders,classFileFormat,maxClassFileBytes} from '@/lib/classroom-file';
 import {financialWorkspace} from '@/lib/server/finance';
 import {normalizeFinance} from '@/lib/finance';
@@ -32,9 +32,12 @@ async function scope(r:Request){
 }
 const key=(owner:string,student:string,id:string)=>'classroom/'+encodeURIComponent(owner)+'/'+encodeURIComponent(student)+'/'+id;
 type Scope=Awaited<ReturnType<typeof scope>>;
-function report({data,actor,studentId,student,settings}:Scope){
- const items=classroomData(data,studentId,actor.role);
- return {...items,files:actor.role==='student'&&!settings.files?[]:items.files,
+function report({data,actor,studentId,student,settings,url}:Scope){
+ const sessionId=url.searchParams.get('session')??undefined;
+ const filesEnabled=actor.role!=='student'||settings.files;
+ const files=filesEnabled?classroomFiles(data,studentId,actor.role,sessionId):[];
+ if(url.searchParams.has('materials'))return {files,fileSessions:filesEnabled?classroomFileSessions(data,studentId,actor.role):[],settings};
+ return {...classroomData(data,studentId,actor.role),files,
   currency:student.currency,duration:student.duration,calendar:data.profile.calendar,settings};
 }
 export async function GET(r:Request){
@@ -49,9 +52,9 @@ export async function GET(r:Request){
   const id=url.searchParams.get('file');
   if(!id)return json(report(context));
   if(actor.role==='student'&&!settings.files)return json({},404);
-  const file=classroomData(context.data,studentId,actor.role).files.find(item=>item.id===id);
+  const file=classroomFiles(context.data,studentId,actor.role,url.searchParams.get('session')??undefined).find(item=>item.id===id);
   if(!file)return json({},404);
-  const headers=new Headers(classFileHeaders(file.name,file.type,url.searchParams.has('download')));
+  const headers=new Headers(classFileHeaders(file.name,file.type,url.searchParams.has('download'),url.searchParams.has('preview')));
   headers.set('Accept-Ranges','bytes');
   const range=videoRange(r.headers.get('range'),file.size);
   if(range===null){
@@ -78,8 +81,12 @@ export async function POST(r:Request){
   const context=await scope(r),{actor,ownerId,studentId,url,db,data,version,policy,settings}=context;
   let next=data,removed:string|undefined,feature:ClassroomFeature|undefined;
   const now=new Date().toISOString();
+  const sessionId=url.searchParams.get('session')??undefined;
   if(url.searchParams.has('upload')){
    if(actor.role==='student'||(!actor.isAdmin&&!settings.files))return json({error:'بارگذاری فایل در دسترس نیست.'},403);
+   if(sessionId!==undefined&&!data.sessions.some(session=>session.id===sessionId&&session.studentId===studentId)){
+    return json({error:'این جلسه در پروندهٔ شاگرد پیدا نشد.'},404);
+   }
    if((data.classFiles?.length??0)>=500)return json({error:'ظرفیت تعداد فایل‌های کلاس تکمیل شده است.'},409);
    let name:string;try{name=decodeURIComponent(r.headers.get('x-file-name')??'')}catch{return json({},400)}
    const format=classFileFormat(name);
@@ -96,13 +103,15 @@ export async function POST(r:Request){
     return object?new Uint8Array(await object.arrayBuffer()):new Uint8Array();
    });
    if(!verified)return json({error:'محتوای فایل با فرمت مجاز مطابقت ندارد.'},415);
-   next={...data,classFiles:[...(data.classFiles??[]),{name:format.name,type:format.type,id,studentId,size,at:now}]};
+   next={...data,classFiles:[...(data.classFiles??[]),{name:format.name,type:format.type,id,studentId,sessionId,size,at:now}]};
   }else{
    const action=classroomActionSchema.safeParse(await payload(r,10000));
    if(!action.success)return json({error:'اطلاعات درخواست معتبر نیست.'},400);
    const command=action.data;
    if(command.action==='request'||command.action==='approve'||command.action==='reject')feature='requests';
    if(feature&&!actor.isAdmin&&!settings[feature])return json({error:'درخواست جلسه فعلاً غیرفعال است.'},403);
+   if(sessionId!==undefined&&(command.action==='removeFile'||command.action==='fileVisibility')&&
+      !classroomFiles(data,studentId,actor.role,sessionId).some(file=>file.id===command.id))return json({},404);
    try{
     next=updateClassroom(data,studentId,actor.role,command,tehranDay(),now);
     if(command.action==='removeFile'&&data.classFiles?.some(f=>f.id===command.id&&f.studentId===studentId))removed=key(ownerId,studentId,command.id);
