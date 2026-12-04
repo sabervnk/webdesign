@@ -8,7 +8,7 @@ import type {ClassroomSettings} from '@/lib/classroom-settings';
 import {formatMoney} from '@/lib/model';
 import {maxClassFileBytes} from '@/lib/classroom-file';
 import {displayDate} from '@/lib/date-display';
-import {tehranDay} from '@/lib/session-policy';
+import {sessionEndTimestamp,tehranDay} from '@/lib/session-policy';
 import {parseTimeParts} from '@/lib/class-form';
 import type {z} from 'zod';
 
@@ -18,19 +18,20 @@ const labels={pending:'در انتظار بررسی',approved:'تأییدشده'
 const english={pending:'Pending',approved:'Approved',rejected:'Declined',cancelled:'Cancelled'};
 const actions={requested:'ثبت درخواست',resubmitted:'ارسال مجدد',approved:'تأیید',rejected:'رد درخواست',cancelled:'لغو درخواست'} as const;
 
-export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
- role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;
+export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests'}:{
+ role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const base='/api/classroom?'+new URLSearchParams({...(owner?{owner}:{}),...(student?{student}:{})});
  const [data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [requestView,setRequestView]=useState<'pending'|'archive'>('pending');
- const [tab,setTab]=useState<'requests'|'files'>('requests');
+ const [tab,setTab]=useState<'requests'|'files'>(initialTab);
  const [today]=useState(tehranDay);
  const [draft,setDraft]=useState<{id:string;date:string;hour:string;minute:string;dh:string;dm:string;type:'online'|'in-person';note:string}|null>(null);
  const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string}|null>(null);
  const [playing,setPlaying]=useState('');
  const [removing,setRemoving]=useState('');
+ const [cancelling,setCancelling]=useState('');
  useEffect(()=>{
   let active=true;setData(null);setError('');setDraft(null);setReview(null);
   fetch(base,{cache:'no-store'}).then(async response=>{
@@ -71,7 +72,10 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
    dh:String(Math.floor(duration/60)).padStart(2,'0'),dm:String(duration%60).padStart(2,'0'),
    type:item?.type??'online',note:item?.note??''});
  }
- const visibleRequests=[...(data?.requests??[])].reverse().filter(item=>(item.status==='pending')===(requestView==='pending'));
+ const visibleRequests=[...(data?.requests??[])].reverse().filter(item=>{
+  const active=item.status==='pending'||(trackSession&&(item.status==='rejected'||item.session?.status==='scheduled'));
+  return active===(requestView==='pending');
+ });
  return <section className="panel classroom-tools">
   <div className="panel-head"><h2>{t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials')}</h2></div>
   <div className="panel-body">
@@ -99,16 +103,21 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
      <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests}>{t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
     </form>}
     <div className="actions classroom-tabs classroom-request-group" role="group" aria-label={t('وضعیت درخواست‌ها','Request status')}>
-     <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{t('در انتظار بررسی','Pending')}</button>
+     <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{trackSession?t('در جریان','In progress'):t('در انتظار بررسی','Pending')}</button>
      <button type="button" className="btn compact" aria-pressed={requestView==='archive'} onClick={()=>setRequestView('archive')}>{t('آرشیو درخواست‌ها','Request archive')}</button>
     </div>
     {!visibleRequests.length&&<p className="small muted">{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}
-    {visibleRequests.map(item=><article className="classroom-item" key={item.id}>
-     <header><strong>{date(item.date)} · <bdi>{item.time}</bdi></strong><span className="badge">{(lang==='fa'?labels:english)[item.status]}{item.hidden?' · '+t('پنهان','Hidden'):''}</span></header>
-     <p>{item.duration} {t('دقیقه','minutes')} · {item.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</p>
+    {visibleRequests.map(item=>{
+     const session=trackSession?item.session:undefined;
+     const schedule=session??item;
+     const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):(lang==='fa'?labels:english)[item.status];
+     const canCancelSession=session?.status==='scheduled'&&!session.paid&&sessionEndTimestamp(session)-session.duration*60000>Date.now();
+     return <article className="classroom-item" key={item.id}>
+     <header><strong>{date(schedule.date)} · <bdi>{schedule.time}</bdi></strong><span className="badge">{status}{item.hidden?' · '+t('پنهان','Hidden'):''}</span></header>
+     <p>{schedule.duration} {t('دقیقه','minutes')} · {schedule.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</p>
      {item.note&&<p dir="auto">{item.note}</p>}
      {item.status==='rejected'&&<p className="status-help" dir="auto">{t('پاسخ معلم','Teacher response')} · {item.events.findLast(event=>event.action==='rejected')?.note}</p>}
-     {item.status==='approved'&&item.events.findLast(event=>event.action==='approved')?.fee&&<p>{t('شهریهٔ تأییدشده','Approved fee')} · {(()=>{const fee=item.events.findLast(event=>event.action==='approved')!.fee!;return formatMoney(fee.rate,fee.currency,lang)})()}</p>}
+     {session?<p>{t('شهریهٔ جلسه','Class fee')} · {formatMoney(session.rate,session.currency,lang)}</p>:item.status==='approved'&&item.events.findLast(event=>event.action==='approved')?.fee&&<p>{t('شهریهٔ تأییدشده','Approved fee')} · {(()=>{const fee=item.events.findLast(event=>event.action==='approved')!.fee!;return formatMoney(fee.rate,fee.currency,lang)})()}</p>}
      <details><summary>{t('تاریخچه','History')}</summary><ul>{item.events.map((event,i)=><li key={i}>
       {(lang==='fa'?actions[event.action as keyof typeof actions]:event.action)??event.action} · {date(event.at)}
       {event.action==='rejected'&&<p dir="auto">{event.note}</p>}
@@ -117,6 +126,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
      <div className="actions">
       {role==='student'&&item.status==='rejected'&&<button type="button" className="btn compact" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item)}>{t('ویرایش و ارسال دوباره','Edit and resubmit')}</button>}
       {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'cancel',id:item.id})}>{t('لغو درخواست','Cancel request')}</button>}
+      {role==='student'&&canCancelSession&&<button type="button" className="btn compact student-cancel-session" disabled={busy} onClick={()=>setCancelling(item.id)}>{t('لغو جلسه','Cancel class')}</button>}
       {role!=='student'&&item.status==='pending'&&<>
        <button type="button" className="btn compact primary" disabled={busy||data.paused||(role!=='admin'&&!data.settings.requests)} onClick={()=>setReview({id:item.id,type:'approve',value:''})}>{t('تعیین هزینه و تأیید','Set fee and approve')}</button>
        <button type="button" className="btn compact" disabled={busy||(role!=='admin'&&!data.settings.requests)} onClick={()=>setReview({id:item.id,type:'reject',value:''})}>{t('رد با دلیل','Decline with reason')}</button>
@@ -126,6 +136,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
        <button type="button" className="btn compact" disabled={busy} onClick={()=>setRemoving(item.id)}>{t('حذف درخواست','Delete request')}</button>
       </>}
      </div>
+     {cancelling===item.id&&<div className="actions"><button type="button" className="btn compact student-cancel-session" disabled={busy} onClick={async()=>{if(await act({action:'cancelSession',id:item.id})){setCancelling('');setRequestView('archive')}}}>{t('تأیید لغو جلسه','Confirm cancellation')}</button><button type="button" className="btn compact" onClick={()=>setCancelling('')}>{t('بازگشت','Back')}</button></div>}
      {removing===item.id&&<div className="actions"><button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await act({action:'removeRequest',id:item.id}))setRemoving('')}}>{t('تأیید حذف','Confirm deletion')}</button><button className="btn compact" type="button" onClick={()=>setRemoving('')}>{t('انصراف','Cancel')}</button></div>}
      {review?.id===item.id&&<form className="classroom-request-form" onSubmit={async event=>{
       event.preventDefault();
@@ -137,7 +148,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange}:{
        <label className="field">{t('دلیل رد و زمان پیشنهادی','Reason and suggested time')}<textarea required maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/></label>}
       <div className="actions"><button className="btn primary" type="submit" disabled={busy}>{t('ثبت پاسخ','Save response')}</button><button className="btn" type="button" onClick={()=>setReview(null)}>{t('انصراف','Cancel')}</button></div>
      </form>}
-    </article>)}
+    </article>})}
    </>}
    {data&&tab==='files'&&<>
     {!data.settings.files&&role!=='admin'&&<p className="status-help">{t('ارسال فایل و دسترسی زبان‌آموز به فایل‌ها موقتاً غیرفعال است.','Uploads and student access are temporarily disabled.')}</p>}

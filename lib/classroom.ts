@@ -1,13 +1,15 @@
 import {z} from 'zod';
 import {classroomScheduleSchema as schedule} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
-import {sessionEndTimestamp} from './session-policy.ts';
+import {changeSessionStatus,sessionEndTimestamp} from './session-policy.ts';
+import {classIsPaused} from './class-suspension.ts';
 import {extendCourses} from './open-courses.ts';
 import {validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('request'),id:z.string().uuid(),schedule}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
+ z.object({action:z.literal('cancelSession'),id:z.string().uuid()}),
  z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
  z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().min(1).max(2000),revision:z.string()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
@@ -20,7 +22,15 @@ type Action=z.infer<typeof classroomActionSchema>;
 
 export function classroomData(w:Workspace,studentId:string,role:Actor){
  const visible=(item:{studentId:string;hidden?:boolean})=>item.studentId===studentId&&(role!=='student'||!item.hidden);
- return {requests:(w.classRequests??[]).filter(visible),files:(w.classFiles??[]).filter(visible),paused:!!w.students.find(s=>s.id===studentId)?.suspended};
+ const student=w.students.find(s=>s.id===studentId);
+ const sessions=new Map(w.sessions.filter(session=>session.studentId===studentId).map(session=>[session.id,session]));
+ const requests=(w.classRequests??[]).filter(visible).map(request=>{
+  const session=request.sessionId?sessions.get(request.sessionId):undefined;
+  if(!session)return request;
+  const {date,time,duration,type,status,paid,rate,currency}=session;
+  return {...request,session:{date,time,duration,type,status,paid,rate,currency,paused:classIsPaused(session,student)}};
+ });
+ return {requests,files:(w.classFiles??[]).filter(visible),paused:!!student?.suspended};
 }
 
 export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:Action,today:string,now:string):Workspace{
@@ -46,10 +56,15 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
   return {...w,classRequests:action.action==='removeRequest'?requests.filter(item=>item!==row):
    requests.map(item=>item===row?{...row,hidden:action.hidden}:item)};
  }
- if(action.action==='cancel'){
+ let sessions=w.sessions;
+ if(action.action==='cancelSession'){
+  const session=sessions.find(session=>session.id===row.sessionId&&session.studentId===studentId);
+  if(role!=='student'||row.status!=='approved'||!session||session.status!=='scheduled'||session.paid||sessionEndTimestamp(session)-session.duration*60000<=Date.parse(now))throw Error('امکان لغو این جلسه وجود ندارد.');
+  const cancelled=changeSessionStatus({...session,cancelReason:'student',charge:false},'cancelled',now);
+  sessions=sessions.map(item=>item===session?cancelled:item);
+ }else if(action.action==='cancel'){
   if(role!=='student'||!['pending','rejected'].includes(row.status))throw Error('امکان لغو این درخواست وجود ندارد.');
  }else if(role==='student'||row.status!=='pending')throw Error('درخواست در انتظار بررسی نیست.');
- let sessions=w.sessions;
  let openCourses=w.openCourses;
  let sessionId=row.sessionId;
  if((action.action==='approve'||action.action==='reject')&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');

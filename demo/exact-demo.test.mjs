@@ -82,6 +82,29 @@ test('extra class requests can be rejected, revised, approved and stored with th
  const workspace=await(await call(state,'/api/workspace')).json();
  assert.equal(workspace.data.sessions.find(session=>session.sourceRequestId===id)?.time,'22:00');
  assert.equal((await call(state,query,'POST',{action:'approve',id,rate:200000,revision})).status,400);
+ assert.equal(result.requests[0].session.status,'scheduled');
+ const heldSession=result.requests[0].sessionId;
+ const heldWorkspace={...workspace.data,sessions:workspace.data.sessions.map(session=>session.id===heldSession?{...session,status:'held'}:session)};
+ assert.equal((await call(state,'/api/workspace','PUT',{version:workspace.version,data:heldWorkspace})).status,200);
+ state.currentAccount=student.id;
+ let tracked=await (await call(state,query)).json();
+ assert.equal(tracked.requests.find(item=>item.id===id).session.status,'held');
+ assert.equal((await call(state,query,'POST',{action:'cancelSession',id})).status,400);
+ const secondId=crypto.randomUUID();
+ const secondDraft={...draft,id:secondId,schedule:{...draft.schedule,time:'23:00'}};
+ const secondRequest=await (await call(state,query,'POST',secondDraft)).json();
+ const secondRevision=secondRequest.requests.find(item=>item.id===secondId).events.at(-1).at;
+ state.currentAccount=student.teacher_id;
+ assert.equal((await call(state,query,'POST',{action:'approve',id:secondId,rate:200000,revision:secondRevision})).status,200);
+ state.currentAccount=student.id;
+ const cancelled=await call(state,query,'POST',{action:'cancelSession',id:secondId});
+ assert.equal(cancelled.status,200);
+ tracked=(await cancelled.json()).requests.find(item=>item.id===secondId);
+ assert.equal(tracked.session.status,'cancelled');
+ assert.deepEqual(tracked.events.map(event=>event.action),['requested','approved','cancelled']);
+ state.currentAccount=student.teacher_id;
+ const finalWorkspace=await (await call(state,'/api/workspace')).json();
+ assert.equal(finalWorkspace.data.sessions.find(session=>session.sourceRequestId===secondId).status,'cancelled');
 });
 
 test('class files use private student scope and reject executable formats',async()=>{
