@@ -19,12 +19,15 @@ export const classroomActionSchema=z.discriminatedUnion('action',[
 ]);
 type Actor='student'|'teacher'|'admin';
 type Action=z.infer<typeof classroomActionSchema>;
+type TrackedRequest=NonNullable<Workspace['classRequests']>[number]&{
+ session?:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'paid'|'rate'|'currency'>&{paused:boolean};
+};
 
 export function classroomData(w:Workspace,studentId:string,role:Actor){
  const visible=(item:{studentId:string;hidden?:boolean})=>item.studentId===studentId&&(role!=='student'||!item.hidden);
  const student=w.students.find(s=>s.id===studentId);
  const sessions=new Map(w.sessions.filter(session=>session.studentId===studentId).map(session=>[session.id,session]));
- const requests=(w.classRequests??[]).filter(visible).map(request=>{
+ const requests=(w.classRequests??[]).filter(visible).map<TrackedRequest>(request=>{
   const session=request.sessionId?sessions.get(request.sessionId):undefined;
   if(!session)return request;
   const {date,time,duration,type,status,paid,rate,currency}=session;
