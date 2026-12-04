@@ -1,17 +1,19 @@
-import React,{useEffect,useLayoutEffect,useRef,useState} from 'react';
+import React,{lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import PublicSite from '../../app/public-site';
-import TeacherWorkspace from '../../app/workspace';
-import AdminPanel from '../../app/admin/panel';
-import StudentPanel,{type StudentView} from '../../app/student/student-panel';
+import type {StudentView} from '../../app/student/student-panel';
 import Link from './next-link';
-import LocalLogin from '../../components/local-login';
-import {ContentWorkbench} from '../../components/content-workbench';
 import {SiteCopyProvider} from '../../components/site-copy-provider';
 import {AutomaticTranslation} from '../../components/automatic-translation';
 import {useLocation,navigate} from './navigation';
 import {classerProductionUrl,classerSitesUrl} from '../../lib/classer-origins';
 import type {Catalogue} from '../../lib/catalogue';
+const TeacherWorkspace = lazy(() => import('../../app/workspace'));
+const AdminPanel = lazy(() => import('../../app/admin/panel'));
+const StudentPanel = lazy(() => import('../../app/student/student-panel'));
+const LocalLogin = lazy(() => import('../../components/local-login'));
+const ContentWorkbench = lazy(async () => ({default:(await import('../../components/content-workbench')).ContentWorkbench}));
+
 function DemoNotice({children}:{children:React.ReactNode}){
  const ref=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{const element=ref.current;if(!element)return;const update=()=>document.documentElement.style.setProperty('--classer-demo-notice-height',element.getBoundingClientRect().height+'px');update();const observer=new ResizeObserver(update);observer.observe(element);return()=>{observer.disconnect();document.documentElement.style.removeProperty('--classer-demo-notice-height')}},[]);
@@ -75,6 +77,6 @@ function Application(){
  else if(section==='blog')page=<PublicSite view={id?'article':'blog'} initialCatalogue={catalogue} recordId={id}/>;
  else if(section==='contact')page=<PublicSite view="contact" initialCatalogue={catalogue}/>;
  else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><a href="/">صفحهٔ اصلی</a></main>;
- return <SiteCopyProvider values={data.values}><DemoNavigation/>{page}<AutomaticTranslation/></SiteCopyProvider>;
+ return <SiteCopyProvider values={data.values}><DemoNavigation/><Suspense fallback={<main className="classer-console" role="status">در حال بارگذاری…</main>}>{page}</Suspense><AutomaticTranslation/></SiteCopyProvider>;
 }
 createRoot(document.getElementById('app')!).render(<Application/>);

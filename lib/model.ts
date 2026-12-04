@@ -39,7 +39,7 @@ export function addDays(s:string,n:number){const d=dateFrom(s);d.setDate(d.getDa
 export function weekStart(s:string){const d=dateFrom(s);return addDays(s,-((d.getDay()+1)%7))}
 export function timeNumber(t:string){const [h,m]=t.split(':').map(Number);return h*60+m}
 export function endTime(s:Pick<Session,'time'|'duration'>){const t=timeNumber(s.time)+s.duration;return `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`}
-export function billable(s:Session){return s.status==='held'||(s.status==='cancelled'&&s.cancelReason!=='teacher'&&s.charge)}
+export function billable(s:Pick<Session,'status'|'cancelReason'|'charge'>){return s.status==='held'||(s.status==='cancelled'&&s.cancelReason!=='teacher'&&s.charge)}
 export function average(s:Skills){return Math.round((s.listening+s.speaking+s.reading+s.writing)/4*10)/10}
 export function validateWorkspace(next:Workspace,previous?:Workspace){
  if(previous)previous=workspaceSchema.parse(previous);

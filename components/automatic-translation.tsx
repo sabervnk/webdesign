@@ -1,4 +1,6 @@
 'use client';
+import {readJson} from '@/lib/client-json';
+import {z} from 'zod';
 import {useEffect,useState} from 'react';
 import dictionary from '@/lib/translation-dictionary.json';
 import {hasPersianText,translationChunks} from '@/lib/translation';
@@ -23,7 +25,7 @@ export function AutomaticTranslation(){
     const chunks=translationChunks(original);pending.push({node,original,chunks});
    }
    const missing=[...new Set(pending.flatMap(x=>x.chunks).filter(x=>hasPersianText(x)&&!cache.has(lang+'\0'+x)&&!failed.has(lang+'\0'+x)))];
-   for(let i=0;i<missing.length&&!cancelled;i+=4){if(document.documentElement.lang.split('-')[0]!==lang)break;try{const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:lang,texts:missing.slice(i,i+4)})}),j=await r.json();if(!r.ok)throw Error();for(const text of missing.slice(i,i+4)){const result=j.translations?.[text];if(result)cache.set(lang+'\0'+text,result);else failed.add(lang+'\0'+text)}if(j.unavailable)setUnavailable(true)}catch{for(const text of missing.slice(i,i+4))failed.add(lang+'\0'+text);setUnavailable(true)}
+   for(let i=0;i<missing.length&&!cancelled;i+=4){if(document.documentElement.lang.split('-')[0]!==lang)break;try{const r=await fetch('/api/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:lang,texts:missing.slice(i,i+4)})}),j=await readJson(r,z.object({translations:z.record(z.string(),z.string()),unavailable:z.boolean().optional()}));for(const text of missing.slice(i,i+4)){const result=j.translations?.[text];if(result)cache.set(lang+'\0'+text,result);else failed.add(lang+'\0'+text)}if(j.unavailable)setUnavailable(true)}catch{for(const text of missing.slice(i,i+4))failed.add(lang+'\0'+text);setUnavailable(true)}
     if(document.documentElement.lang.split('-')[0]!==lang)break;
     for(const item of pending){if(!item.node.isConnected)continue;const value=item.node.nodeValue??'',old=sourceNodes.get(item.node);if(value!==item.original&&value!==old?.rendered)continue;const rendered=item.chunks.map(c=>cache.get(lang+'\0'+c)??c).join('');if(rendered!==item.original){sourceNodes.set(item.node,{original:item.original,rendered});item.node.nodeValue=rendered}}
    }

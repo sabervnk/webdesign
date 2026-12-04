@@ -1,4 +1,5 @@
 'use client';
+import {responseError} from '@/lib/client-json';
 import {useRef,useState} from 'react';
 import {Check, FileText, MessageSquare, Send} from 'lucide-react';
 import {useSiteText} from './site-copy-provider';
@@ -62,8 +63,7 @@ export function PaymentRequestDialog({open,lang,drafts,onChange,onOpenChange,onS
     const response=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},
      body:JSON.stringify({action:'send', id:draft.id, studentId:draft.studentId, text:draft.text.trim()})});
     if(!response.ok){
-     const result=await response.json().catch(()=>({}));
-     throw Error(result.error||t('ارسال ممکن نشد.','Could not send this message.'));
+     throw await responseError(response,t('ارسال ممکن نشد.','Could not send this message.'));
     }
     current=current.map(item=>item.id===draft.id?{...item,sent:true}:item);
     onChange(current);

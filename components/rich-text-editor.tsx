@@ -16,7 +16,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  Quill.register({'formats/lessonImage':LessonImage,'formats/lessonVideo':LessonVideo},true);
  const icons=Quill.import('ui/icons') as Record<string,unknown>;icons.lessonImage=icons.image;icons.lessonVideo=icons.video;
  }
- wrapper.replaceChildren();const editor=document.createElement('div');wrapper.append(editor);
+ wrapper.replaceChildren();const editor=document.createElement('div');wrapper.appendChild(editor);
  const toolbar=[['bold','italic'],[{header:[2,false]}],[{list:'ordered'},{list:'bullet'}],['blockquote','link'],['clean'],...(media.current?[['lessonImage','lessonVideo']]:[])];
  const q=new Quill(editor,{theme:'snow',bounds:wrapper,readOnly:disabled,placeholder:placeholder??t('اینجا بنویسید…','Write here…'),formats:['bold','italic','header','list','blockquote','link','lessonImage','lessonVideo'],modules:{toolbar:{container:toolbar,handlers:{lessonImage:()=>media.current?.(),lessonVideo:()=>media.current?.()}},history:{userOnly:true}}});
  quill.current=q;q.root.dir='auto';q.root.setAttribute('aria-label',label??t('ویرایشگر متن','Text editor'));q.root.setAttribute('aria-required',String(required));if(id)q.root.id=id;

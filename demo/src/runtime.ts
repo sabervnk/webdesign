@@ -4,7 +4,7 @@ import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
 import {classIsPaused} from '../../lib/class-suspension';
-import {sampleWorkspace,validateWorkspace,workspaceSchema} from '../../lib/model';
+import {sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
 import {sampleTeachers,sampleArticles,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
@@ -14,10 +14,11 @@ export const DATABASE_NAME='classer-original-ui-demo-v1';
 export const clone=<T>(value:T):T=>structuredClone(value);
 export function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k)!.value).join('-')}
 const now=()=>new Date().toISOString();
+type DemoAccount = {id:string;username:string;name:string;email:string;phone:string;role:'teacher'|'student'|'admin';active:number;teacher_id:string|null;student_id:string|null;must_change:number};
 export function createState(){
  const teachers=clone(sampleTeachers);
  const day=today();
- const workspaces=Object.fromEntries(teachers.map((teacher,index)=>{
+ const workspaces:Record<string,{data:Workspace;version:number}>=Object.fromEntries(teachers.map((teacher,index)=>{
   const workspace=sampleWorkspace(day);
   workspace.profile={...workspace.profile,name:teacher.name,nameFa:teacher.name,nameEn:['Sara Mehr','Arman Rad','Leila Navid'][index],email:['teacher','arman','leila'][index]+'@example.com',phone:'+98912000000'+index};
   const date=shiftDay(day,7);
@@ -25,17 +26,17 @@ export function createState(){
   workspace.openCourses=[{id:template.id,template,weekdays:[new Date(date+'T12:00:00Z').getUTCDay()],generatedThrough:shiftDay(date,-1)}];
   return [teacher.id,{data:extendCourses(workspace,day),version:1}];
  }));
- const accounts=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher',active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
+ const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
  return {schema:1,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
 }
 export type DemoState=ReturnType<typeof createState>;
 export interface BlobStore{get(key:string):Promise<Blob|undefined>;put(key:string,blob:Blob):Promise<void>;remove(key:string):Promise<void>}
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Classer-Demo':'browser-local'}});
 class DemoError extends Error{constructor(message:string,public status=400){super(message)}}
-const requireValue=(value:any,message='این رکورد نمونه پیدا نشد. / Sample record not found.')=>{if(!value)throw new DemoError(message,404);return value};
+const requireValue=<T>(value:T|null|undefined,message='این رکورد نمونه پیدا نشد. / Sample record not found.')=>{if(!value)throw new DemoError(message,404);return value};
 const versionCheck=(sent:unknown,actual:number)=>{if(sent!==undefined&&Number(sent)!==actual)throw new DemoError('نسخهٔ اطلاعات تغییر کرده است؛ صفحه را تازه کنید. / Refresh the changed record.',409)};
 function account(s:DemoState){return s.accounts.find(a=>a.id===s.currentAccount)||null}
-function owner(s:DemoState,url:URL,body:any={}){const a=account(s);const requested=body.ownerId||body.teacherId||body.id&&url.pathname==='/api/admin/teachers'&&body.id||url.searchParams.get('ownerId')||url.searchParams.get('owner')||url.searchParams.get('teacherId')||url.searchParams.get('id')&&url.pathname==='/api/admin/teachers'&&url.searchParams.get('id');return requested||((a?.role==='teacher'&&s.workspaces[a.id])?a.id:a?.teacher_id)||s.teachers[0].id}
+function owner(s:DemoState,url:URL,body:any={}):string{const a=account(s);const requested=body.ownerId||body.teacherId||body.id&&url.pathname==='/api/admin/teachers'&&body.id||url.searchParams.get('ownerId')||url.searchParams.get('owner')||url.searchParams.get('teacherId')||url.searchParams.get('id')&&url.pathname==='/api/admin/teachers'&&url.searchParams.get('id');return requested||((a?.role==='teacher'&&s.workspaces[a.id])?a.id:a?.teacher_id)||s.teachers[0].id}
 function publicData(s:DemoState){return {teachers:s.teachers.filter(t=>t.published),articles:s.articles.filter(a=>a.status==='published'&&s.teachers.some(t=>t.id===a.teacherId&&t.published)),isAdmin:account(s)?.role==='admin'}}
 function policies(s:DemoState,id:string){return s.policies[id]??(s.policies[id]={percent:20,students:{},sessions:{},version:1})}
 function teacherDetail(s:DemoState,id:string){const p=s.teachers.find(t=>t.id===id);return {workspace:s.workspaces[id]||null,profile:p?{id:p.id,version:p.version,data:p}:null,articles:s.articles.filter(a=>a.teacherId===id)}}
@@ -66,7 +67,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(action==='logout'){s.currentAccount=null;return json({ok:true})}
   if(action==='recovery-request')return json({challenge:'demo-challenge',resendAfter:1,message:'این نسخه نمایشی است؛ ایمیلی ارسال نمی‌شود. کد نمونه: 123456'});
   if(action==='recovery-verify'){if(b.code!=='123456')throw new DemoError('کد نمونه 123456 است.');return json({grant:'demo-grant'})}
-  if(['change','reset','recovery-reset'].includes(action))return json({reset:true,message:'بازیابی فقط نمایشی است؛ رمز ورود نمونه همچنان demo1234 است.'});
+  if(['change','reset','recovery-reset'].includes(action??''))return json({reset:true,message:'بازیابی فقط نمایشی است؛ رمز ورود نمونه همچنان demo1234 است.'});
   throw new DemoError('این عملیات در نسخهٔ نمایشی به سرویس واقعی متصل نیست.');
  }
  if(p==='/api/catalogue')return json(publicData(s));
@@ -152,11 +153,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   return json({categories:s.categories.map(name=>({name})),name:b.name});
  }
  if(p==='/api/studio/media'){
-  if(method==='GET')return json({media:s.media.filter(x=>x.ownerId===id)});
+  if(method==='GET')return json({media:s.media.filter(x=>x.ownerId===id).map(file=>({...file,size:file.size??file.bytes,type:file.mime??file.type}))});
   if(method==='DELETE'){s.media=s.media.filter(x=>x.id!==b.id);await blobs.remove('media:'+b.id);return json({ok:true})}
   const blob=await request.blob();if(blob.size>20*1024*1024)throw new DemoError('فایل نمونه حداکثر ۲۰ مگابایت باشد.');
-  const mediaId=crypto.randomUUID(),type=blob.type.startsWith('video/')?'video':'image';await blobs.put('media:'+mediaId,blob);
-  const media={id:mediaId,ownerId:id,url:'/api/blog-media/'+mediaId,type,mime:blob.type,name:decodeURIComponent(request.headers.get('X-File-Name')||'demo-file'),bytes:blob.size,createdAt:now()};s.media.unshift(media);return json(media);
+  const mediaId=crypto.randomUUID();await blobs.put('media:'+mediaId,blob);
+  const media={id:mediaId,ownerId:id,url:'/api/blog-media/'+mediaId,type:blob.type,name:decodeURIComponent(request.headers.get('X-File-Name')||'demo-file'),size:blob.size,createdAt:now()};s.media.unshift(media);return json(media);
  }
  if(p.startsWith('/api/blog-media/')){const blob=await blobs.get('media:'+p.split('/').at(-1));return blob?new Response(blob,{headers:{'Content-Type':blob.type}}):new Response(null,{status:404})}
  if(p==='/api/photo'||p.startsWith('/api/public-photo/')){
@@ -212,12 +213,12 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   const teachers=s.teachers.filter(t=>!ownerId||t.id===ownerId).map(t=>{
    const policy=policies(s,t.id);
    const sessions=(s.workspaces[t.id]?.data.sessions||[]).map(x=>({...x,commissionPercent:(policy.sessions as any)[x.id]??(policy.students as any)[x.studentId]??policy.percent}));
-   return {id:t.id,name:t.name,policy,students:s.workspaces[t.id]?.data.students||[],sessions};
+   return {id:t.id,name:t.name,policy,students:(s.workspaces[t.id]?.data.students??[]).map(student=>({...student,commissionPercent:(policy.students as Record<string,number>)[student.id]??policy.percent})),sessions};
   });
   return json({teachers});
  }
  if(p==='/api/admin/requests'){
-  if(method==='PUT'){const item=requireValue(s.requests.find(x=>x.id===b.id));versionCheck(b.version,item.version);item.status=b.status??item.status;item.adminNote=b.adminNote??item.adminNote;item.version++;item.updatedAt=now();if(b.action==='forward'){item.teacherOwnerId=item.teacherId;item.forwardedAt=now()}return json({request:item,...item})}
+  if(method==='PUT'){const item=requireValue(s.requests.find(x=>x.id===b.id));versionCheck(b.version,item.version);item.status=b.status??item.status;item.adminNote=b.adminNote??item.adminNote;item.version++;item.updatedAt=now();if(b.action==='forward'){item.teacherOwnerId=item.teacherId;item.forwardedAt=now();item.commissionPercent=Number(b.commissionPercent)}return json({request:item,...item})}
   return json({requests:s.requests});
  }
  if(p==='/api/referrals'){

@@ -1,4 +1,6 @@
 'use client';
+import {readJson} from '@/lib/client-json';
+import {z} from 'zod';
 import {NumberInput} from '@/components/number-input';
 import {InquiryDetail} from '@/components/inquiry-detail';
 import {proportionalFee} from '@/lib/session-policy';
@@ -79,7 +81,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,s
  if(loading)return <PageSkeleton compact label={t('در حال دریافت پرتفولیو و مقاله‌ها…','Loading your portfolio and articles…')}/>;
  if(!profile)return <div className="save-error"><span>{error}</span><button className="btn" onClick={load}>{t('تلاش دوباره','Retry')}</button></div>;
  if(section==='blog')return <div className="studio-layout standalone-blog"><TeacherBlog articles={articles} teacherId={profile.id} lang={lang} canPublish={profile.published} onReload={load}/></div>;
- async function saveAccountGender(gender:NonNullable<PublicProfileInput['gender']>){if(!profile)return false;if(profile.gender===gender)return true;try{const r=await fetch('/api/studio/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:profile.version,gender})}),j=await r.json();if(!r.ok)throw Error(j.error);setProfile(p=>p?{...p,gender,version:j.version}:p);return true}catch(e){toast.error((e as Error).message);return false}}
+ async function saveAccountGender(gender:NonNullable<PublicProfileInput['gender']>){if(!profile)return false;if(profile.gender===gender)return true;try{const r=await fetch('/api/studio/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({version:profile.version,gender})}),j=await readJson(r,z.object({version:z.number()}));setProfile(p=>p?{...p,gender,version:j.version}:p);return true}catch(e){toast.error((e as Error).message);return false}}
  const update=(key:keyof PublicProfileInput,value:unknown)=>setProfile({...profile,[key]:value});
  const source=profile.contentLocale??'fa',target=alternate(source,picked),translated=profile.translations?.[target]??{};
  const translate=(key:keyof ProfileTranslation,value:unknown)=>update('translations',{...profile.translations,[target]:{...translated,[key]:value}});

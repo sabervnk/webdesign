@@ -1,7 +1,7 @@
 import {safeLink} from './blog.ts';
 export type MediaValue={src:string;caption:string};
 export type RichOp={insert:string|Record<string,MediaValue>;attributes?:Record<string,unknown>};
-function inline(text:string):RichOp[]{return text.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g).filter(Boolean).flatMap(part=>{
+function inline(text:string):RichOp[]{return text.split(/(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\([^)]+\))/g).filter(Boolean).flatMap<RichOp>(part=>{
  if(part.startsWith('***'))return {insert:part.slice(3,-3),attributes:{bold:true,italic:true}};
  if(part.startsWith('**'))return {insert:part.slice(2,-2),attributes:{bold:true}};
  if(part.startsWith('*'))return {insert:part.slice(1,-1),attributes:{italic:true}};

@@ -36,6 +36,9 @@
 }
 @media(max-width:420px){
  .workspace .main-content{padding-inline:12px}
- .workspace .topbar{padding-inline:12px;gap:8px}
+ .workspace .topbar{height:auto;min-height:67px;padding:8px 12px;gap:6px;flex-wrap:wrap}
+ .workspace .topbar .crumb,.workspace .topbar .top-actions{inline-size:100%}
+ .workspace .top-actions .dashboard-clock{flex:1 1 auto;min-inline-size:0;gap:4px 8px}
+ .workspace .top-actions > :is(button,a){flex:none}
  .workspace .studio-tabs [data-slot=tabs-trigger] svg{display:none}
 }

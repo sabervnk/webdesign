@@ -181,3 +181,56 @@ test('direct student links require a student session before loading the learner 
  assert.equal(thread.role,'student');
  assert.ok(Array.isArray(thread.messages));
 });
+
+test('demo finance, inbox, messages, and blog media satisfy the client response schemas',async()=>{
+ const {financeResponse,inboxResponse,overviewResponse,threadResponse,mediaResponse,mediaListResponse}=await import('../lib/client-response-schemas.ts');
+ const state=createState();
+ state.currentAccount='demo-admin';
+ for(const [path,schema] of [['/api/admin/finance',financeResponse],['/api/admin/requests',inboxResponse],['/api/admin/overview',overviewResponse]]){
+  const response=await call(state,path);
+  assert.equal(response.status,200);
+  schema.parse(await response.json());
+ }
+ state.currentAccount='demo-student';
+ threadResponse.parse(await (await call(state,'/api/messages')).json());
+ state.currentAccount='sample-sara';
+ const uploaded=await handle(new Request('https://demo.example/api/studio/media',{
+  method:'POST',body:new Blob(['sample'],{type:'image/png'}),headers:{'X-File-Name':'lesson.png'},
+ }),state,blobs);
+ const media=mediaResponse.parse(await uploaded.json());
+ assert.equal(media.type,'image/png');
+ assert.equal(media.size,6);
+ state.media.push({id:'old-file',ownerId:'sample-sara',name:'old.png',type:'image',mime:'image/png',bytes:4});
+ const library=mediaListResponse.parse(await (await call(state,'/api/studio/media')).json());
+ assert.equal(library.media.find(file=>file.id==='old-file').size,4);
+});
+
+test('both roles can edit the same extra lesson without losing its history or creating duplicates',async()=>{
+ const state=createState();
+ const student=state.accounts.find(account=>account.role==='student');
+ const path='/api/classroom?student='+student.student_id;
+ const id=crypto.randomUUID();
+ const date=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+ const request={action:'request',id,schedule:{date,time:'23:00',duration:45,type:'online',note:'Original'}};
+ const act=async(account,action)=>{
+  state.currentAccount=account;
+  const response=await call(state,path,'POST',action);
+  assert.equal(response.status,200,await response.clone().text());
+  return (await response.json()).requests.find(row=>row.id===id);
+ };
+ let row=await act(student.id,request);
+ const revision=()=>row.events.at(-1).at;
+ row=await act(student.id,{...request,revision:revision(),schedule:{...request.schedule,note:'Corrected'}});
+ row=await act(student.teacher_id,{action:'reject',id,revision:revision(),reason:'Try later'});
+ row=await act(student.teacher_id,{action:'reject',id,revision:revision(),reason:'Ready to review'});
+ row=await act(student.id,{...request,revision:revision(),schedule:{...request.schedule,note:'Revised'}});
+ row=await act(student.teacher_id,{action:'approve',id,revision:revision(),rate:420000});
+ const sessionId=row.sessionId;
+ row=await act(student.teacher_id,{action:'approve',id,revision:revision(),rate:425000});
+ assert.equal(row.sessionId,sessionId);
+ assert.equal(row.session.rate,425000);
+ assert.deepEqual(row.events.map(event=>event.action),['requested','requestEdited','rejected','responseEdited','resubmitted','approved','feeEdited']);
+ assert.equal(state.workspaces[student.teacher_id].data.sessions.filter(session=>session.sourceRequestId===id).length,1);
+ row=await act(student.id,{action:'cancelSession',id});
+ assert.equal(row.session.status,'cancelled');
+});

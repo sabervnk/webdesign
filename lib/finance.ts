@@ -14,4 +14,4 @@ export function normalizeFinance(w:Workspace,policy?:CommissionPolicy):Workspace
   return {...s,pricing,rate:proportionalFee(pricing.baseRate,pricing.baseDuration,s.duration,pricing.currency),currency:pricing.currency,...(policy?{commissionPercent:policy.sessions?.[s.id]??commissionFor(student,policy)}:{})};
  })};
 }
-export function splitTotals(rows:Session[]){const result={TOMAN:{total:0,teacher:0,admin:0},USD:{total:0,teacher:0,admin:0}};for(const s of rows){const f=feeSplit(s);for(const k of ['total','teacher','admin'] as const)result[s.currency][k]+=Math.round(f[k]*(s.currency==='USD'?100:1))}for(const k of ['total','teacher','admin'] as const)result.USD[k]/=100;return result}
+export function splitTotals(rows:Pick<Session,'rate'|'currency'|'commissionPercent'>[]){const result={TOMAN:{total:0,teacher:0,admin:0},USD:{total:0,teacher:0,admin:0}};for(const s of rows){const f=feeSplit(s);for(const k of ['total','teacher','admin'] as const)result[s.currency][k]+=Math.round(f[k]*(s.currency==='USD'?100:1))}for(const k of ['total','teacher','admin'] as const)result.USD[k]/=100;return result}
