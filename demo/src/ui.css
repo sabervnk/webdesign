@@ -26,3 +26,12 @@
 .classer-demo-actions{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
 .classer-demo-notice button:disabled{opacity:.55;cursor:wait}
 .classer-demo-credentials{margin:12px auto;text-align:center;padding-inline:16px}
+
+.demo-student-overview{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.demo-student-metric{display:flex;align-items:center;gap:14px;padding:clamp(16px,2.4vw,24px)}
+.demo-student-metric svg{flex:none;color:var(--primary)}
+.demo-student-metric h2{margin:0;font-size:1rem}
+.demo-student-metric strong{display:block;font-size:1.55rem;line-height:1.35}
+[data-slot="sidebar-wrapper"] .classroom-tools .actions{gap:10px;margin-block-start:6px}
+[data-slot="sidebar-wrapper"] .classroom-tools .actions .btn{min-height:40px}
+@media (max-width:480px){.demo-student-overview{grid-template-columns:1fr}}
