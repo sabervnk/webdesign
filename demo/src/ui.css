@@ -35,3 +35,12 @@
 [data-slot="sidebar-wrapper"] .classroom-tools .actions{gap:10px;margin-block-start:6px}
 [data-slot="sidebar-wrapper"] .classroom-tools .actions .btn{min-height:40px}
 @media (max-width:480px){.demo-student-overview{grid-template-columns:1fr}}
+
+.demo-student-layout{width:min(100%,1440px);margin-inline:auto;padding:clamp(14px,3vw,38px);display:grid;grid-template-columns:220px minmax(0,1fr);align-items:start;gap:clamp(14px,2.5vw,28px)}
+.demo-student-layout>.classer-console{padding:0}
+.demo-student-sidebar{position:sticky;top:calc(var(--classer-demo-notice-height,0px) + 18px);padding:12px}
+.demo-student-sidebar nav{display:grid;gap:6px}
+.demo-student-sidebar a{display:block;color:var(--foreground);text-decoration:none;padding:9px 12px;border-radius:9px}
+.demo-student-sidebar a:is(:hover,:focus-visible){color:var(--primary);background:var(--accent)}
+.demo-student-panel [id^="student-"]{scroll-margin-block-start:calc(var(--classer-demo-notice-height,0px) + 14px)}
+@media (max-width:760px){.demo-student-layout{grid-template-columns:minmax(0,1fr)}.demo-student-sidebar{position:static}.demo-student-sidebar nav{display:flex;flex-wrap:wrap}}

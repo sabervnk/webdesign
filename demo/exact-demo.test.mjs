@@ -145,3 +145,16 @@ test('the sample teacher can end the provided open course while preserving sessi
  assert.ok(result.data.openCourses.find(item=>item.id===course.id).closedAt);
  assert.deepEqual(result.data.sessions.filter(session=>session.seriesId===course.id).map(session=>session.id),sessions.map(session=>session.id));
 });
+
+test('direct student links require a student session before loading the learner and thread',async()=>{
+ const state=createState();
+ assert.equal((await call(state,'/api/student')).status,403);
+ assert.equal((await call(state,'/api/messages')).status,401);
+ await call(state,'/__classer_demo__/role','POST',{role:'teacher'});
+ assert.equal((await call(state,'/api/student')).status,403);
+ await call(state,'/__classer_demo__/role','POST',{role:'student'});
+ assert.equal((await call(state,'/api/student')).status,200);
+ const thread=await (await call(state,'/api/messages')).json();
+ assert.equal(thread.role,'student');
+ assert.ok(Array.isArray(thread.messages));
+});

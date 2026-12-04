@@ -52,14 +52,25 @@ function Application(){
  if(path==='/signin'||path.startsWith('/signin-with-chatgpt'))page=<><p className="classer-demo-credentials">ورود نمونه <bdi>teacher / admin / student</bdi> · رمز <bdi>demo1234</bdi> · کد تصویر <bdi>123456</bdi></p><LocalLogin key={url} initial={params.get('mode')==='change'?'change':params.get('mode')==='reset'?'reset':'login'} forced={false}/></>;
  else if(path==='/admin/content')page=<main><ContentWorkbench/></main>;
  else if(section==='admin')page=<AdminPanel local me={data.account?.id||'demo-admin'} superAdmin displayName={data.account?.name||'مدیر نمونه'}/>;
- else if(section==='student')page=<StudentPanel demoOverview={({level,sessions,suspended})=>{
+ else if(section==='student')page=data.account?.role==='student'?<div className="demo-student-layout" dir="rtl">
+  <aside className="panel demo-student-sidebar">
+   <nav aria-label="منوی پنل شاگرد">
+    <a href="#student-overview">نمای کلی</a>
+    <a href="#student-classes">کلاس‌های من و شهریه</a>
+    <a href="#student-skills">سطح و مهارت‌ها</a>
+    <a href="#student-conversation">گفتگو با معلم</a>
+    <a href="#student-classroom">درخواست جلسه و فایل‌ها</a>
+   </nav>
+  </aside>
+  <StudentPanel demoOverview={({level,sessions,suspended})=>{
   const today=tehranDay();
   const upcoming=suspended?0:sessions.filter(session=>session.date>=today&&session.status==='scheduled'&&!session.suspended).length;
-  return <section className="demo-student-overview" aria-label="خلاصهٔ وضعیت آموزشی">
+  return <section id="student-overview" className="demo-student-overview" aria-label="خلاصهٔ وضعیت آموزشی">
    <div className="panel demo-student-metric"><BookOpen aria-hidden="true"/><div><h2>سطح زبان</h2><strong dir="auto">{level}</strong></div></div>
    <div className="panel demo-student-metric"><CalendarDays aria-hidden="true"/><div><h2>کلاس‌های پیش رو</h2><strong>{new Intl.NumberFormat('fa-IR').format(upcoming)}</strong></div></div>
   </section>;
- }}/>;
+ }}/>
+ </div>:<main className="classer-console"><h1>پنل شاگرد دمو</h1><p>برای مشاهدهٔ پروندهٔ نمونه، «پنل شاگرد» را از نوار بالای صفحه انتخاب کنید.</p></main>;
  else if(['dashboard','students','schedule','finance','messages','studio','journal'].includes(section))page=<TeacherWorkspace/>;
  else if(path==='/')page=<PublicSite view="home" initialCatalogue={catalogue}/>;
  else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;
