@@ -53,6 +53,29 @@ test('private materials, ranged playback and the request lifecycle honor classro
   assert.equal(await range.text(),'ID3');
   const download=await call('one',filePath+'&download=1');
   assert.match(download.headers.get('Content-Disposition'),/^attachment/);
+  const library='/api/classroom?library=1';
+  const blob='ID3one object';
+  const libraryUpload=await call('teacher',library+'&upload=1',{method:'POST',headers:{
+   'X-File-Name':'shared.mp3','Content-Type':'application/octet-stream','Content-Length':String(blob.length),
+  },body:blob});
+  assert.equal(libraryUpload.status,200,await libraryUpload.clone().text());
+  const libraryId=(await libraryUpload.json()).uploadedId;
+  assert.equal((await call('one',library)).status,403);
+  const send=await action('teacher',library,{action:'assign',ids:[libraryId],studentIds:['elena','daniel']});
+  assert.equal(send.status,200,await send.clone().text());
+  const shares=(await send.json()).files.find(entry=>entry.id===libraryId).recipients;
+  const elenaFile=shares.find(entry=>entry.studentId==='elena').id;
+  const danielFile=shares.find(entry=>entry.studentId==='daniel').id;
+  assert.equal(await (await call('one',learner+'&file='+elenaFile)).text(),blob);
+  assert.equal(await (await call('two',learner+'&file='+danielFile)).text(),blob);
+  assert.equal((await call('two',learner+'&file='+elenaFile)).status,404);
+  const bucket=await mf.getR2Bucket('BUCKET');
+  assert.equal((await bucket.list({prefix:'class-library/teacher-a/'})).objects.length,1);
+  assert.equal((await action('teacher',teacher,{action:'removeFile',id:elenaFile})).status,200);
+  assert.equal(await (await call('two',learner+'&file='+danielFile)).text(),blob);
+  assert.equal((await action('teacher',library,{action:'delete',id:libraryId})).status,200);
+  assert.equal((await bucket.list({prefix:'class-library/teacher-a/'})).objects.length,0);
+  assert.equal((await call('two',learner+'&file='+danielFile)).status,404);
   const maxBytes=50*1024*1024;
   const large=new Uint8Array(maxBytes);
   large.set(new TextEncoder().encode('%PDF-1.7'));

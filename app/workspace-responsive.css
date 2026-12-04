@@ -109,3 +109,34 @@
  .workspace .session-row-actions .btn{min-height:42px}
  .teacher-materials-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+.teacher-file-library{display:grid;gap:14px;min-width:0}
+.teacher-file-library .page-heading{margin-block-end:0}
+.library-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) repeat(2,minmax(0,.7fr));gap:10px}
+.library-filters .field{min-width:0;margin:0}
+.library-filters input,.library-filters select{min-width:0;width:100%}
+.library-upload{margin:0}
+.library-count{margin:0}
+.library-file-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));align-items:start}
+.library-file-meta,.library-check,.library-pagination{display:flex;align-items:center;gap:8px}
+.library-file-meta{justify-content:space-between;flex-wrap:wrap}
+.library-check{min-height:38px;cursor:pointer}
+.library-check input{width:17px;height:17px;accent-color:var(--primary);flex:none}
+.library-empty{display:grid;place-items:center;gap:8px;text-align:center;padding:25px;border:1px dashed var(--border);border-radius:12px}
+.library-empty p{margin:0}
+.library-recipients{display:grid;gap:6px;list-style:none;margin:0;padding:0}
+.library-recipients li{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border-block-start:1px solid var(--border);padding-block:7px}
+.library-recipients small{display:block}
+.library-confirm{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.library-confirm span{flex-basis:100%;font-size:.85em}
+.library-send{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;display:grid;gap:10px}
+.library-send fieldset{min-width:0;border:0;margin:0;padding:0;display:grid;gap:8px}
+.library-send legend{font-weight:700;margin-block-end:8px}
+.library-recipient-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:4px 12px;max-height:180px;overflow:auto}
+.library-send .actions{align-items:center}
+.library-pagination{justify-content:center}
+.session-material-dialog:has(.teacher-file-library){width:min(95vw,820px);max-width:min(95vw,820px)}
+.session-material-dialog .library-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:700px){
+ .library-filters,.session-material-dialog .library-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

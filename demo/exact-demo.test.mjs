@@ -364,3 +364,54 @@ test('per-session materials retain legacy files, restrict access and support ran
  assert.equal((await call(state,exact,'POST',{action:'removeFile',id})).status,200);
  assert.deepEqual((await (await call(state,exact)).json()).files,[]);
 });
+
+test('teacher library shares a single stored file with multiple students and reuses older uploads',async()=>{
+ const state=createState();
+ const pupil=state.accounts.find(account=>account.role==='student');
+ const teacher=pupil.teacher_id;
+ const workspace=state.workspaces[teacher].data;
+ const other=workspace.students.find(item=>item.id!==pupil.student_id);
+ const second={...pupil,id:'second-demo-student',student_id:other.id};
+ state.accounts.push(second);
+ const session=workspace.sessions.find(item=>item.studentId===pupil.student_id);
+ const library='/api/classroom?library=1';
+ const base='/api/classroom?materials=1';
+ const upload=(query,name,body)=>handle(new Request('https://demo.example'+query+'&upload=1',{
+  method:'POST',headers:{'Content-Type':'application/octet-stream','X-File-Name':name},body,
+ }),state,blobs);
+ const getFile=(query,id)=>call(state,query+'&file='+id);
+ const assign=(id,studentIds,sessionId)=>call(state,library,'POST',{action:'assign',ids:[id],studentIds,sessionId});
+ state.currentAccount=teacher;
+ const created=await (await upload(library,'shared.mp3','ID3library')).json();
+ const id=created.uploadedId;
+ assert.deepEqual(created.files.find(file=>file.id===id).recipients,[]);
+ assert.equal((await assign(id,[other.id],session.id)).status,400);
+ const both=await (await assign(id,[pupil.student_id,other.id,other.id])).json();
+ const recipients=both.files.find(file=>file.id===id).recipients;
+ assert.equal(recipients.length,2);
+ assert.equal((await (await assign(id,[pupil.student_id,other.id])).json()).files.find(file=>file.id===id).recipients.length,2);
+ const linked=await (await assign(id,[pupil.student_id],session.id)).json();
+ const forSession=linked.files.find(file=>file.id===id).recipients.find(item=>item.sessionId===session.id);
+ const one=recipients.find(item=>item.studentId===pupil.student_id);
+ const two=recipients.find(item=>item.studentId===other.id);
+ const legacy=await (await upload(base+'&student='+pupil.student_id,'old.pdf','%PDF-1.7 legacy')).json();
+ const oldId=legacy.files.find(file=>file.name==='old.pdf').id;
+ const oldShares=await (await assign(oldId,[other.id])).json();
+ const oldForSecond=oldShares.files.find(file=>file.id===oldId).recipients.find(item=>item.studentId===other.id);
+ state.currentAccount=pupil.id;
+ assert.equal((await call(state,library)).status,403);
+ assert.equal(await (await getFile(base,one.id)).text(),'ID3library');
+ assert.equal((await getFile(base,two.id)).status,404);
+ assert.equal(await (await getFile(base+'&session='+session.id,forSession.id)).text(),'ID3library');
+ assert.equal(await (await getFile(base,oldId)).text(),'%PDF-1.7 legacy');
+ state.currentAccount=second.id;
+ assert.equal(await (await getFile(base,two.id)).text(),'ID3library');
+ assert.equal(await (await getFile(base,oldForSecond.id)).text(),'%PDF-1.7 legacy');
+ state.currentAccount=teacher;
+ assert.equal((await call(state,base+'&student='+other.id,'POST',{action:'removeFile',id:two.id})).status,200);
+ assert.equal(await (await getFile(library,id)).text(),'ID3library');
+ assert.equal((await call(state,library,'POST',{action:'delete',id})).status,200);
+ state.currentAccount=pupil.id;
+ assert.equal((await getFile(base,one.id)).status,404);
+ assert.equal((await getFile(base,forSession.id)).status,404);
+});

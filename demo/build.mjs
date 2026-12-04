@@ -26,13 +26,13 @@ await writeFile(demoHtmlPath, homeHtml);
 // Recover visitors following the old permanent redirect using a normal static response.
 await writeFile(path.join(root, 'dist', 'classer-internal.html'), homeHtml);
 // Serve fixed routes as Pages static assets. Dynamic routes use the native SPA fallback.
-for (const route of ['teachers', 'blog', 'contact', 'signin', 'dashboard', 'students', 'schedule', 'finance', 'messages', 'studio', 'journal', 'admin', 'student']) {
+for (const route of ['teachers', 'blog', 'contact', 'signin', 'dashboard', 'students', 'schedule', 'class-materials', 'finance', 'messages', 'studio', 'journal', 'admin', 'student']) {
   await writeFile(path.join(root, 'dist', route + '.html'), addSourceNote(true));
 }
 await build({...common,build:{...common.build,emptyOutDir:false,lib:{entry:path.join(root,'src/worker.ts'),formats:['es'],fileName:()=> 'demo-worker.js'},rollupOptions:{output:{inlineDynamicImports:true}}}});
 await cp(path.join(repository,'public'),path.join(root,'dist'),{recursive:true,filter:p=>!p.endsWith('.base64')});
 await cp(path.join(root,'_headers'),path.join(root,'dist','_headers'));
-const originals=['app/public-site.tsx','app/workspace.tsx','app/studio.tsx','app/admin/panel.tsx','app/student/student-panel.tsx','components/public-header.tsx','components/local-login.tsx','app/globals.css','app/public.css','app/workspace-responsive.css','components/classroom-tools.tsx','lib/classroom.ts','components/teacher-class-requests.tsx','lib/classroom-conflicts.ts','components/classroom-proposal-fields.tsx','components/classroom-materials.tsx','components/teacher-class-materials.tsx','lib/classroom-schemas.ts'];
+const originals=['app/public-site.tsx','app/workspace.tsx','app/studio.tsx','app/admin/panel.tsx','app/student/student-panel.tsx','components/public-header.tsx','components/local-login.tsx','app/globals.css','app/public.css','app/workspace-responsive.css','components/classroom-tools.tsx','lib/classroom.ts','components/teacher-class-requests.tsx','lib/classroom-conflicts.ts','components/classroom-proposal-fields.tsx','components/classroom-materials.tsx','components/teacher-class-materials.tsx','lib/classroom-schemas.ts','components/classroom-file-card.tsx','lib/class-library.ts'];
 const sourceHashes=Object.fromEntries(await Promise.all(originals.map(async p=>[p,createHash('sha256').update(await readFile(path.join(repository,p))).digest('hex')])));
 await writeFile(path.join(root,'dist/demo-version.json'),JSON.stringify({version:pkg.version,ui:'original-components',sourceHashes},null,2));
 console.log('Classer demo built from original application components and CSS. No Worker hosting, D1 or R2 required.');

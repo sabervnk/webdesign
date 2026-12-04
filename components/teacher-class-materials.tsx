@@ -1,49 +1,217 @@
 'use client';
 
-import {useState} from 'react';
-import {FolderOpen,Search} from 'lucide-react';
-import {ClassroomMaterials} from './classroom-materials';
+import {useEffect,useMemo,useState} from 'react';
+import {FolderOpen,Send,Trash2,Upload} from 'lucide-react';
+import {ClassroomFileCard} from './classroom-file-card';
+import {displayDate} from '@/lib/date-display';
+import {maxClassFileBytes} from '@/lib/classroom-file';
+import type {libraryReport} from '@/lib/class-library';
 import type {Workspace} from '@/lib/model';
 
-export function TeacherClassMaterials({workspace,lang,onChange}:{
- workspace:Workspace;lang:'fa'|'en';onChange:()=>void;
-}){
- const [search,setSearch]=useState('');
- const [selected,setSelected]=useState('');
- const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
- const counts=new Map<string,number>();
- for(const file of workspace.classFiles??[])counts.set(file.studentId,(counts.get(file.studentId)??0)+1);
- const students=workspace.students.filter(student=>counts.has(student.id)&&student.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
- const active=students.find(student=>student.id===selected)??students[0];
+type Library=ReturnType<typeof libraryReport>;
+type FileEntry=Library['files'][number];
+const libraryUrl='/api/classroom?library=1';
+const formats=[
+ ['image','تصویر','Images'],['audio','صدا','Audio'],['video','ویدئو','Video'],['pdf','PDF','PDF'],['office','آفیس','Office'],
+] as const;
+const sortOptions=[
+ ['newest','تازه‌ترین','Newest'],['oldest','قدیمی‌ترین','Oldest'],['name','نام فایل','Name'],
+ ['type','نوع فایل','File type'],['size','بزرگ‌ترین','Largest'],
+] as const;
+const kind=(file:FileEntry)=>file.type==='application/pdf'?'pdf':file.type.startsWith('application/')?'office':file.type.split('/')[0];
+const searchKey=(value:string)=>value.normalize('NFKC').toLowerCase().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\u200c\u200d]/g,' ').trim();
+const toggle=(values:string[],id:string)=>values.includes(id)?values.filter(value=>value!==id):[...values,id];
 
- return <div>
-  <header className="page-heading">
-   <div><h1>{t('مدیریت فایل‌های آموزشی','Manage class materials')}</h1>
-    <p>{t('فایل‌های ارسالی را بر اساس شاگرد و جلسه پیدا، دانلود، پنهان یا حذف کنید.','Find, download, hide or delete sent files by student and class.')}</p></div>
-  </header>
-  <div className="teacher-materials-grid">
-   <section className="panel teacher-material-students" aria-label={t('شاگردان دارای فایل','Students with files')}>
-    <div className="panel-body">
-     <label className="field">
-      <span><Search size={15} aria-hidden="true"/> {t('جست‌وجوی شاگرد','Find a student')}</span>
-      <input type="search" value={search} onChange={event=>setSearch(event.target.value)}/>
-     </label>
-     <ul>{students.map(student=><li key={student.id}>
-      <button type="button" className="btn" aria-pressed={active?.id===student.id} onClick={()=>setSelected(student.id)}>
-       <span dir="auto">{student.name}</span><span className="badge">{number.format(counts.get(student.id)??0)}</span>
-      </button>
-     </li>)}</ul>
-     {!students.length&&<p className="small muted">{search.trim()?t('شاگردی با این نام پیدا نشد.','No matching student.'):t('هنوز فایلی ارسال نشده است.','No files have been sent yet.')}</p>}
+export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:{
+ workspace?:Workspace;lang:'fa'|'en';target?:{studentId:string;sessionId?:string};onChange:()=>void;onCancel?:()=>void;
+}){
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const [data,setData]=useState<Library>();
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState('');
+ const [status,setStatus]=useState('');
+ const [attempt,setAttempt]=useState(0);
+ const [query,setQuery]=useState('');
+ const [recipientQuery,setRecipientQuery]=useState('');
+ const [type,setType]=useState('');
+ const [sort,setSort]=useState('newest');
+ const [selected,setSelected]=useState<string[]>([]);
+ const [recipientSearch,setRecipientSearch]=useState('');
+ const [recipients,setRecipients]=useState<string[]>([]);
+ const [playing,setPlaying]=useState('');
+ const [expanded,setExpanded]=useState('');
+ const [deleting,setDeleting]=useState('');
+ const [revoking,setRevoking]=useState('');
+ const [page,setPage]=useState(0);
+ const names=useMemo(()=>new Map(workspace?.students.map(student=>[student.id,student.name])),[workspace?.students]);
+ const sessions=useMemo(()=>new Map(workspace?.sessions.map(session=>[session.id,session])),[workspace?.sessions]);
+ const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
+
+ useEffect(()=>{
+  const abort=new AbortController();
+  setError('');
+  fetch(libraryUrl,{cache:'no-store',signal:abort.signal}).then(async response=>{
+   if(!response.ok)throw Error(lang==='fa'?'دریافت کتابخانه انجام نشد.':'Could not load the library.');
+   const result=await response.json() as Library;
+   if(!abort.signal.aborted)setData(result);
+  }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
+  return()=>abort.abort();
+ },[attempt,lang]);
+
+ async function mutate(url:string,options:RequestInit,after:(uploadedId?:string)=>void){
+  if(busy)return;
+  setBusy(true);setError('');setStatus('');
+  try{
+   const response=await fetch(url,{...options,method:'POST'});
+   const result=await response.json() as Partial<Library>&{error?:string;uploadedId?:string};
+   if(!response.ok)throw Error(result.error||t('ذخیره انجام نشد.','Could not save.'));
+   if(result.files&&typeof result.enabled==='boolean')setData({files:result.files,enabled:result.enabled});
+   else setAttempt(value=>value+1);
+   after(result.uploadedId);
+  }catch(error){setError((error as Error).message)}
+  finally{setBusy(false)}
+ }
+
+ function send(){
+  if(!selected.length||(!target&&!recipients.length))return;
+  const studentIds=target?[target.studentId]:recipients;
+  void mutate(libraryUrl,{headers:{'Content-Type':'application/json'},body:JSON.stringify({
+   action:'assign',ids:selected,studentIds,sessionId:target?.sessionId,
+  })},()=>{
+   setSelected([]);setRecipients([]);
+   setStatus(t('دسترسی شاگردان به فایل‌ها ثبت شد.','Files shared with the selected students.'));
+   onChange();
+  });
+ }
+
+ function updateRecipient(recipient:FileEntry['recipients'][number],action:'removeFile'|'fileVisibility'){
+  void mutate('/api/classroom?'+new URLSearchParams({student:recipient.studentId,materials:'1'}),{
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id:recipient.id,hidden:!recipient.hidden}),
+  },()=>{setRevoking('');onChange()});
+ }
+
+ const filtered=(data?.files??[]).filter(file=>
+  (!type||kind(file)===type)&&searchKey(file.name).includes(searchKey(query))&&
+  (!recipientQuery.trim()||file.recipients.some(item=>searchKey(names.get(item.studentId)??'').includes(searchKey(recipientQuery))))
+ ).sort((a,b)=>{
+  if(sort==='name')return a.name.localeCompare(b.name,lang,{numeric:true});
+  if(sort==='type')return kind(a).localeCompare(kind(b))||a.name.localeCompare(b.name,lang,{numeric:true});
+  if(sort==='size')return b.size-a.size;
+  return sort==='oldest'?a.at.localeCompare(b.at):b.at.localeCompare(a.at);
+ });
+ const pageSize=16;
+ const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
+ const currentPage=Math.min(page,pages-1);
+ const students=(workspace?.students??[]).filter(student=>searchKey(student.name).includes(searchKey(recipientSearch)));
+
+ return <div className="teacher-file-library" aria-busy={busy}>
+  {!target&&<header className="page-heading"><div><h1>{t('مدیریت فایل‌های آموزشی','Manage class materials')}</h1>
+   <p>{t('فایل‌ها را در کتابخانه نگه دارید و به یک یا چند شاگرد اختصاص دهید.','Keep files in your library and share them with one or more students.')}</p></div></header>}
+  {error&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
+  {status&&<p className="status-help" role="status">{status}</p>}
+  {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading files…')}</p>}
+  {data&&<>
+   {!data.enabled&&<p className="status-help">{t('بارگذاری و ارسال فایل موقتاً غیرفعال است.','Uploading and sharing are temporarily disabled.')}</p>}
+   {data.enabled&&<label className="classroom-upload library-upload">
+    <Upload size={19} aria-hidden="true"/>
+    <span><strong>{t('بارگذاری فایل','Upload file')}</strong>
+     <small>{t('تصویر، PDF، صدا، ویدئو و آفیس بدون ماکرو · حداکثر ۵۰ مگابایت','Images, PDF, audio, video and macro-free Office · up to 50 MB')}</small>
+    </span>
+    <input type="file" disabled={busy} accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.docx,.xlsx,.pptx" onChange={event=>{
+     const file=event.target.files?.[0];event.target.value='';
+     if(!file)return;
+     if(file.size>maxClassFileBytes){setError(t('حداکثر حجم ۵۰ مگابایت است.','The file limit is 50 MB.'));return}
+     void mutate(libraryUrl+'&upload=1',{headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file},uploadedId=>{
+      if(uploadedId)setSelected(values=>values.length>=50?values:[...values,uploadedId]);
+      setQuery('');setRecipientQuery('');setType('');setSort('newest');setPage(0);
+      setStatus(t('فایل به کتابخانه اضافه شد و برای ارسال انتخاب شده است.','File uploaded and selected for sharing.'));
+     });
+    }}/>
+   </label>}
+   <div className="library-filters">
+    <label className="field"><span>{t('جست‌وجوی فایل','Find a file')}</span>
+     <input type="search" value={query} onChange={event=>{setQuery(event.target.value);setPage(0)}}/></label>
+    {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>
+     <input type="search" value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value);setPage(0)}}/></label>}
+    <label className="field"><span>{t('نوع فایل','File type')}</span>
+     <select aria-label={t('نوع فایل','File type')} value={type} onChange={event=>{setType(event.target.value);setPage(0)}}>
+      <option value="">{t('همهٔ انواع','All types')}</option>
+      {formats.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
+     </select></label>
+    <label className="field"><span>{t('مرتب‌سازی','Sort by')}</span>
+     <select aria-label={t('مرتب‌سازی','Sort by')} value={sort} onChange={event=>{setSort(event.target.value);setPage(0)}}>
+      {sortOptions.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
+     </select></label>
+   </div>
+   {(selected.length>0||target)&&<section className="library-send">
+    {!target&&selected.length>0&&<fieldset>
+     <legend>{t('گیرندگان فایل','File recipients')}</legend>
+     <label className="field"><span>{t('جست‌وجوی گیرنده','Find a recipient')}</span>
+      <input type="search" value={recipientSearch} onChange={event=>setRecipientSearch(event.target.value)}/></label>
+     <div className="library-recipient-options">{students.map(student=><label key={student.id} className="library-check">
+      <input type="checkbox" checked={recipients.includes(student.id)} disabled={busy} onChange={()=>setRecipients(values=>toggle(values,student.id))}/>{student.name}
+     </label>)}
+     {!students.length&&<p className="small muted">{t('شاگردی پیدا نشد.','No matching students.')}</p>}</div>
+    </fieldset>}
+    <div className="actions">
+     <span className="small muted">{number.format(selected.length)} {t('فایل انتخاب شده','files selected')}{!target&&' · '+number.format(recipients.length)+' '+t('گیرنده','recipients')}</span>
+     <button type="button" className="btn primary" disabled={busy||!data.enabled||!selected.length||(!target&&!recipients.length)}
+      onClick={send}><Send size={16}/>{t('ارسال فایل‌های انتخاب‌شده','Send selected files')}</button>
+     {target?<button type="button" className="btn" disabled={busy} onClick={onCancel}>{t('بازگشت به فایل‌های ارسالی','Back to sent files')}</button>:
+      <button type="button" className="btn compact" disabled={busy} onClick={()=>{setSelected([]);setRecipients([])}}>{t('پاک کردن انتخاب','Clear selection')}</button>}
     </div>
-   </section>
-   {active?<section className="panel teacher-material-record">
-    <div className="panel-head"><h2 dir="auto">{active.name}</h2></div>
-    <div className="panel-body"><ClassroomMaterials key={active.id} role="teacher" student={active.id} lang={lang} allowUpload={false} onChange={onChange}/></div>
-   </section>:<section className="panel teacher-material-empty">
-    <FolderOpen size={26} aria-hidden="true"/>
-    <p>{t('فایل مخصوص هر جلسه را از دکمهٔ «فایل‌ها» در برنامهٔ کلاس‌ها ارسال کنید.','Send files for a specific class from its Files button in the schedule.')}</p>
    </section>}
-  </div>
+   <p className="small muted library-count">{number.format(filtered.length)} {t('فایل','files')}</p>
+   {!filtered.length&&<div className="library-empty"><FolderOpen size={23} aria-hidden="true"/>
+    <p>{data.files.length?t('فایلی با این فیلترها پیدا نشد.','No files match these filters.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
+   <div className="classroom-file-list library-file-grid">
+    {filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize).map(file=>{
+     const isSelected=selected.includes(file.id);
+     const sent=target&&file.recipients.some(recipient=>recipient.studentId===target.studentId&&recipient.sessionId===target.sessionId&&!recipient.hidden);
+     const recipientCount=new Set(file.recipients.map(item=>item.studentId)).size;
+     return <ClassroomFileCard key={file.id} file={file} url={libraryUrl+'&file='+file.id} lang={lang} playing={playing===file.id}
+      onPreview={()=>setPlaying(playing===file.id?'':file.id)} onError={setError} disabled={busy}
+      actions={!target&&(deleting===file.id?<div className="library-confirm">
+       <span>{t('فایل از کتابخانه و دسترسی همهٔ شاگردان حذف می‌شود.','This removes the file and access for every student.')}</span>
+       <button type="button" className="btn compact" disabled={busy} onClick={()=>void mutate(libraryUrl,{
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:file.id}),
+       },()=>{setDeleting('');setSelected(values=>values.filter(id=>id!==file.id));onChange()})}>{t('تأیید حذف','Confirm deletion')}</button>
+       <button type="button" className="btn compact" onClick={()=>setDeleting('')}>{t('انصراف','Cancel')}</button>
+      </div>:<button type="button" className="btn compact" disabled={busy} onClick={()=>setDeleting(file.id)}><Trash2 size={15}/>{t('حذف از کتابخانه','Delete from library')}</button>)}>
+      <div className="library-file-meta">
+       {data.enabled&&!sent&&<label className="library-check"><input type="checkbox" checked={isSelected} disabled={busy||(!isSelected&&selected.length>=50)}
+        aria-label={t('انتخاب فایل ','Select file ')+file.name} onChange={()=>setSelected(values=>toggle(values,file.id))}/>{t('انتخاب','Select')}</label>}
+       {target?(sent&&<span className="badge">{t('قبلاً ارسال شده','Already shared')}</span>):
+        <button type="button" className="btn compact" aria-expanded={expanded===file.id} disabled={!recipientCount}
+         onClick={()=>setExpanded(expanded===file.id?'':file.id)}>{recipientCount
+          ?number.format(recipientCount)+' '+t('شاگرد','students'):t('ارسال نشده','Unshared')}</button>}
+      </div>
+      {expanded===file.id&&!target&&<ul className="library-recipients">
+       {file.recipients.map(recipient=>{
+        const session=recipient.sessionId?sessions.get(recipient.sessionId):undefined;
+        return <li key={recipient.id}><div><strong>{names.get(recipient.studentId)??t('پروندهٔ بایگانی‌شده','Archived student')}</strong>
+         <small>{session?displayDate(session.date,lang,{day:'numeric',month:'short',year:'numeric'})+' · '+session.time:
+          recipient.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</small>
+         {recipient.hidden&&<small>{t('پنهان','Hidden')}</small>}</div>
+         {names.has(recipient.studentId)&&(revoking===recipient.id?<div className="actions">
+          <button type="button" className="btn compact" disabled={busy} onClick={()=>updateRecipient(recipient,'removeFile')}>{t('تأیید','Confirm')}</button>
+          <button type="button" className="btn compact" onClick={()=>setRevoking('')}>{t('انصراف','Cancel')}</button>
+         </div>:<div className="actions">
+          <button type="button" className="btn compact" disabled={busy} onClick={()=>updateRecipient(recipient,'fileVisibility')}>{recipient.hidden?t('نمایش به شاگرد','Show to student'):t('پنهان‌کردن','Hide')}</button>
+          <button type="button" className="btn compact" disabled={busy} onClick={()=>setRevoking(recipient.id)}>{t('برداشتن دسترسی','Remove access')}</button>
+         </div>)}
+        </li>;
+       })}
+      </ul>}
+     </ClassroomFileCard>;
+    })}
+   </div>
+   {pages>1&&<nav className="actions library-pagination" aria-label={t('صفحه‌بندی فایل‌ها','File pages')}>
+    <button type="button" className="btn compact" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>{t('قبلی','Previous')}</button>
+    <span>{number.format(currentPage+1)} / {number.format(pages)}</span>
+    <button type="button" className="btn compact" disabled={currentPage===pages-1} onClick={()=>setPage(currentPage+1)}>{t('بعدی','Next')}</button>
+   </nav>}
+
+  </>}
  </div>;
 }

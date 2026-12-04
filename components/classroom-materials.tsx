@@ -1,7 +1,10 @@
 'use client';
 
 import {useEffect,useState} from 'react';
-import {Download,FileText,Image,Music,Video,Upload} from 'lucide-react';
+import {FolderOpen,Upload} from 'lucide-react';
+import {ClassroomFileCard} from './classroom-file-card';
+import {TeacherClassMaterials} from './teacher-class-materials';
+import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from './ui/dialog';
 import {displayDate} from '@/lib/date-display';
 import {maxClassFileBytes} from '@/lib/classroom-file';
 import type {classroomFiles,classroomFileSessions} from '@/lib/classroom';
@@ -22,6 +25,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const [playing,setPlaying]=useState('');
  const [removing,setRemoving]=useState('');
  const [reload,setReload]=useState(0);
+ const [picker,setPicker]=useState(false);
  const canManage=role!=='student';
  useEffect(()=>{
   const abort=new AbortController();
@@ -46,19 +50,6 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
   finally{setBusy(false)}
  }
 
- async function download(url:string,name:string){
-  setError('');
-  try{
-   const response=await fetch(url+'&download=1',{cache:'no-store'});
-   if(!response.ok)throw Error(t('دریافت فایل انجام نشد.','Could not download the file.'));
-   const href=URL.createObjectURL(await response.blob()),link=document.createElement('a');
-   link.href=href;link.download=name;
-   document.body.appendChild(link);link.click();link.remove();
-   window.setTimeout(()=>URL.revokeObjectURL(href),30000);
-  }catch(error){setError((error as Error).message)}
- }
-
- const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB',{maximumFractionDigits:2});
  const timeLabel=(session:{date:string;time:string})=>displayDate(session.date,lang,{day:'numeric',month:'long',year:'numeric'})+' · '+session.time;
  const sessions=new Map(data?.fileSessions.map(session=>[session.id,session]));
  const effectiveFilter=filter&&filter!=='general'&&!sessions.has(filter)?'':filter;
@@ -67,12 +58,16 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const act=(action:'removeFile'|'fileVisibility',id:string,hidden?:boolean)=>
   mutate(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hidden})});
 
+ const pickerContents=student&&<TeacherClassMaterials lang={lang} target={{studentId:student,sessionId}}
+  onChange={()=>{setPicker(false);setReload(value=>value+1);onChange?.()}} onCancel={()=>setPicker(false)}/>;
+ if(sessionId&&picker)return pickerContents;
  return <div className="classroom-materials" aria-busy={busy}>
   {error&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setReload(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
   {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading materials…')}</p>}
   {data&&<>
    {!data.settings.files&&role!=='admin'&&<p className="status-help">{t('ارسال فایل و دسترسی شاگرد به فایل‌ها موقتاً غیرفعال است.','Uploads and student access are temporarily disabled.')}</p>}
-   {canManage&&allowUpload&&(role==='admin'||data.settings.files)&&<label className="classroom-upload">
+   {role==='teacher'&&allowUpload&&data.settings.files&&student&&<button type="button" className="btn primary" onClick={()=>setPicker(true)}><FolderOpen size={17}/>{t('ارسال فایل','Send files')}</button>}
+   {role==='admin'&&allowUpload&&<label className="classroom-upload">
     <Upload size={19} aria-hidden="true"/>
     <span><strong>{sessionId?t('ارسال فایل برای این جلسه','Upload a file for this class'):t('بارگذاری فایل آموزشی','Upload material')}</strong>
      <small>{t('تصویر، PDF، صدا، ویدئو و آفیس بدون ماکرو · حداکثر ۵۰ مگابایت برای هر فایل','Images, PDF, audio, video and macro-free Office · up to 50 MB per file')}</small>
@@ -96,29 +91,23 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
    <div className="classroom-file-list">
     {files.map(file=>{
      const url=base+'&file='+encodeURIComponent(file.id);
-     const kind=file.type.split('/')[0],pdf=file.type==='application/pdf';
-     const Icon=kind==='image'?Image:kind==='audio'?Music:kind==='video'?Video:FileText;
      const session=file.sessionId?sessions.get(file.sessionId):undefined;
-     return <article className="classroom-item classroom-file" data-kind={kind} data-format={file.name.split('.').at(-1)?.toLowerCase()} key={file.id}>
-      <header><span className="file-kind-icon"><Icon size={18}/></span><strong dir="auto">{file.name}</strong><span className="badge">{number.format(file.size/1048576)} MB</span>{file.hidden&&<span className="badge">{t('پنهان','Hidden')}</span>}</header>
-      {!sessionId&&<p className="small muted">{session?timeLabel(session):file.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</p>}
-      <div className="actions">
-       {['image','audio','video'].includes(kind)&&<button className="btn compact file-preview-btn" type="button" aria-expanded={playing===file.id} onClick={()=>setPlaying(playing===file.id?'':file.id)}><Icon size={16}/>{playing===file.id?t('بستن پیش‌نمایش','Close preview'):kind==='image'?t('نمایش تصویر','View image'):t('پخش','Play')}</button>}
-       {pdf&&<a className="btn compact" href={url+'&preview=1'} target="_blank" rel="noopener noreferrer"><FileText size={16}/>{t('باز کردن PDF','Open PDF')}</a>}
-       <button className="btn compact" type="button" disabled={busy} onClick={()=>void download(url,file.name)}><Download size={16}/>{t('دانلود','Download')}</button>
-       {canManage&&<>
-        <button className="btn compact" type="button" disabled={busy} onClick={()=>void act('fileVisibility',file.id,!file.hidden)}>{file.hidden?t('نمایش به شاگرد','Show to student'):t('پنهان‌کردن','Hide')}</button>
-        <button className="btn compact" type="button" disabled={busy} onClick={()=>setRemoving(file.id)}>{t('حذف فایل','Delete file')}</button>
-       </>}
-      </div>
-      {removing===file.id&&<div className="actions">
+     return <ClassroomFileCard key={file.id} file={file} url={url} lang={lang} playing={playing===file.id}
+      onPreview={()=>setPlaying(playing===file.id?'':file.id)} onError={setError} disabled={busy}
+      actions={canManage&&(removing===file.id?<>
        <button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await act('removeFile',file.id))setRemoving('')}}>{t('تأیید حذف','Confirm deletion')}</button>
        <button className="btn compact" type="button" onClick={()=>setRemoving('')}>{t('انصراف','Cancel')}</button>
-      </div>}
-      {playing===file.id&&(kind==='image'?<img src={url} alt={file.name}/>:kind==='audio'?<audio src={url} controls preload="metadata"/>:<video src={url} controls playsInline preload="metadata"/>)}
-     </article>;
+      </>:<>
+       <button className="btn compact" type="button" disabled={busy} onClick={()=>void act('fileVisibility',file.id,!file.hidden)}>{file.hidden?t('نمایش به شاگرد','Show to student'):t('پنهان‌کردن','Hide')}</button>
+       <button className="btn compact" type="button" disabled={busy} onClick={()=>setRemoving(file.id)}>{file.libraryId?t('برداشتن دسترسی','Remove access'):t('حذف فایل','Delete file')}</button>
+      </>)}>{!sessionId&&<p className="small muted">{session?timeLabel(session):file.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</p>}</ClassroomFileCard>;
     })}
    </div>
   </>}
+  {!sessionId&&picker&&<Dialog open onOpenChange={setPicker}><DialogContent className="session-material-dialog library-dialog" dir={lang==='fa'?'rtl':'ltr'}>
+   <DialogHeader><DialogTitle>{t('انتخاب از کتابخانهٔ فایل‌ها','Choose from the file library')}</DialogTitle>
+    <DialogDescription>{t('فایل موجود را انتخاب کنید یا فایل تازه‌ای بارگذاری کنید.','Select an existing file or upload a new one.')}</DialogDescription></DialogHeader>
+   {pickerContents}
+  </DialogContent></Dialog>}
  </div>;
 }
