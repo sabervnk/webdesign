@@ -1,3 +1,4 @@
+import {shiftDay,validClassDate} from './class-form.ts';
 import {classIsPaused} from './class-suspension.ts';
 import {timeNumber,type Session,type Workspace} from './model.ts';
 import {extendCourses} from './open-courses.ts';
@@ -22,4 +23,10 @@ export function classroomConflictLookup(workspace:Workspace,today:string,through
    return start<otherStart+session.duration&&otherStart<end;
   }).sort((a,b)=>a.time.localeCompare(b.time));
  };
+}
+
+export const classroomRequestDays=400;
+export function classroomProposalDay(workspace:Workspace,today:string,date:string){
+ if(!validClassDate(date)||date<today||date>shiftDay(today,classroomRequestDays))return null;
+ return {date,classes:classroomConflictLookup(workspace,today,date)({date,time:'00:00',duration:1440})};
 }

@@ -67,3 +67,15 @@
 @media(max-width:480px){
  .class-request-card-head .btn{inline-size:100%;justify-content:center}
 }
+
+.classroom-proposal-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.classroom-proposal-fields h4{margin:0 0 8px}
+.classroom-proposal-day,.classroom-proposed-time{border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--accent)}
+.classroom-proposal-day h4,.classroom-proposal-day li,.classroom-proposed-time{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px}
+.classroom-proposal-day li{justify-content:space-between;overflow-wrap:anywhere}
+.classroom-proposal-day ul{list-style:none;padding:0;display:grid;gap:8px;margin-block:12px}
+.classroom-proposal-day .field{margin-block-start:10px;max-inline-size:100%}
+.classroom-proposal-day select{inline-size:100%}
+@media(max-width:800px){
+ .classroom-proposal-fields{grid-template-columns:minmax(0,1fr)}
+}

@@ -1,3 +1,4 @@
+import {classroomProposalDay} from '../../lib/classroom-conflicts';
 import {classroomActionSchema,classroomData,updateClassroom} from '../../lib/classroom';
 import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/classroom-file';
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
@@ -94,6 +95,13 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   };
   const result=()=>json(report());
   if(method==='GET'){
+   const proposalDate=url.searchParams.get('proposalDate');
+   if(proposalDate!==null){
+    if(a.role==='student'||(a.role!=='admin'&&!settings.requests))throw new DemoError('دسترسی ندارید.',403);
+    const day=classroomProposalDay(doc.data,today(),proposalDate);
+    if(!day)throw new DemoError('تاریخ پیشنهادی معتبر نیست.');
+    return json(day);
+   }
    const fileId=url.searchParams.get('file');
    if(!fileId)return result();
    const file=requireValue(report().files.find(item=>item.id===fileId));

@@ -1,18 +1,18 @@
 import {z} from 'zod';
-import {classroomScheduleSchema as schedule} from './classroom-schemas.ts';
+import {classroomScheduleSchema as schedule,classroomProposalSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
 import {changeSessionStatus,sessionEndTimestamp,tehranDay} from './session-policy.ts';
 import {classIsPaused} from './class-suspension.ts';
 import {extendCourses} from './open-courses.ts';
-import {classroomConflictLookup,type ClassroomConflict} from './classroom-conflicts.ts';
-import {validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
+import {classroomConflictLookup,classroomRequestDays,type ClassroomConflict} from './classroom-conflicts.ts';
+import {timeNumber,validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('request'),id:z.string().uuid(),schedule,revision:z.string().optional()}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
  z.object({action:z.literal('cancelSession'),id:z.string().uuid()}),
  z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
- z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().min(1).max(2000),revision:z.string()}),
+ z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000),revision:z.string(),proposal:classroomProposalSchema.optional()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
  z.object({action:z.literal('removeRequest'),id:z.string().uuid()}),
  z.object({action:z.literal('fileVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
@@ -20,7 +20,7 @@ export const classroomActionSchema=z.discriminatedUnion('action',[
 ]);
 type Actor='student'|'teacher'|'admin';
 type Action=z.infer<typeof classroomActionSchema>;
-type ClassRequest=NonNullable<Workspace['classRequests']>[number];
+export type ClassRequest=NonNullable<Workspace['classRequests']>[number];
 
 function upcoming(schedule:Pick<Session,'date'|'time'|'duration'>,now:number){
  return sessionEndTimestamp(schedule)-schedule.duration*60000>now;
@@ -61,6 +61,10 @@ export function classroomData(w:Workspace,studentId:string,role:Actor){
  return {requests,editableFees,files:(w.classFiles??[]).filter(visible),paused:!!student?.suspended};
 }
 
+export function lastClassroomResponse(request:ClassRequest){
+ return request.events.findLast(event=>event.action==='rejected'||event.action==='responseEdited');
+}
+
 export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:Action,today:string,now:string):Workspace{
  const student=w.students.find(s=>s.id===studentId);
  if(action.action==='fileVisibility'||action.action==='removeFile'){
@@ -74,7 +78,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
   if(role!=='student'||!student||student.suspended||(!row&&requests.some(item=>item.id===action.id))||
      (row&&(row.hidden||!['pending','rejected'].includes(row.status))))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
   if(row&&(row.status==='pending'||action.revision!==undefined)&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
-  if(action.schedule.date<today||!upcoming(action.schedule,Date.parse(now))||action.schedule.date>shiftDay(today,400)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
+  if(action.schedule.date<today||!upcoming(action.schedule,Date.parse(now))||action.schedule.date>shiftDay(today,classroomRequestDays)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
   const next={...row,...action.schedule,id:action.id,studentId,status:'pending' as const,
    events:[...(row?.events??[]),{action:row?.status==='pending'?'requestEdited':row?'resubmitted':'requested',at:now,note:'',schedule:action.schedule}].slice(-100)};
   return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
@@ -101,6 +105,19 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  let sessionId=row.sessionId;
  let fee:ClassRequest['events'][number]['fee'];
  if((action.action==='approve'||action.action==='reject')&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
+ if(action.action==='reject'){
+  if(!action.proposal&&!action.reason)throw Error('دلیل رد درخواست را بنویسید. / Enter a reason for declining.');
+  if(action.proposal){
+   const slot={...action.proposal,duration:row.duration};
+   if(slot.date<today||slot.date>shiftDay(today,classroomRequestDays)||
+      !upcoming(slot,Date.parse(now))||timeNumber(slot.time)+slot.duration>1440){
+    throw Error('تاریخ و ساعت پیشنهادی معتبر نیست. / Choose a valid future time.');
+   }
+   if(classroomConflictLookup(w,today,slot.date)(slot).length){
+    throw Error('زمان پیشنهادی با برنامهٔ کلاس‌های معلم تداخل دارد. / This proposed time overlaps a class.');
+   }
+  }
+ }
  if(action.action==='approve'){
   const approved=changingFee?linked:undefined;
   const schedule=approved??row;
@@ -127,7 +144,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  const status: 'approved'|'rejected'|'cancelled'=action.action==='approve'?'approved':action.action==='reject'?'rejected':'cancelled';
  const eventAction=changingFee?'feeEdited':changingReason?'responseEdited':status;
  const next={...w,sessions,openCourses,classRequests:requests.map(item=>item===row?{
-  ...row,status,sessionId,events:[...row.events,{action:eventAction,at:now,note:action.action==='reject'?action.reason:'',...(fee?{fee}:{})}].slice(-100),
+  ...row,status,sessionId,events:[...row.events,{action:eventAction,at:now,note:action.action==='reject'?action.reason:'',...(action.action==='reject'&&action.proposal?{proposal:action.proposal}:{}),...(fee?{fee}:{})}].slice(-100),
  }:item)};
  validateWorkspace(next,w);
  return next;

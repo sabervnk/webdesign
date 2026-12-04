@@ -1,3 +1,4 @@
+import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {database,bucket,deleteVideo,readVideo} from '@/db/storage';
 import {identity,validOrigin,payload,json} from '@/lib/server/access';
 import {RequestError,requestFailure} from '@/lib/server/http';
@@ -39,6 +40,12 @@ function report({data,actor,studentId,student,settings}:Scope){
 export async function GET(r:Request){
  try{
   const context=await scope(r),{actor,ownerId,studentId,url,settings}=context;
+  const proposalDate=url.searchParams.get('proposalDate');
+  if(proposalDate!==null){
+   if(actor.role==='student'||(!actor.isAdmin&&!settings.requests))return json({},403);
+   const day=classroomProposalDay(context.data,tehranDay(),proposalDate);
+   return day?json(day):json({error:'تاریخ پیشنهادی معتبر نیست.'},400);
+  }
   const id=url.searchParams.get('file');
   if(!id)return json(report(context));
   if(actor.role==='student'&&!settings.files)return json({},404);

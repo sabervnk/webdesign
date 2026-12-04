@@ -1,14 +1,16 @@
 import {z} from 'zod';
 import {validClassDate} from './class-form.ts';
-export const classroomScheduleSchema = z.object({
+export const classroomProposalSchema=z.object({
  date:z.string().refine(validClassDate),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+});
+export const classroomScheduleSchema=classroomProposalSchema.extend({
  duration:z.number().int().min(15).max(300),type:z.enum(['online','in-person']),note:z.string().trim().max(1200),
 });
 export const classRequestSchema=classroomScheduleSchema.extend({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),
  status:z.enum(['pending','approved','rejected','cancelled']),
  hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
- events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
+ events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),proposal:classroomProposalSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
 });
 export const classFileSchema=z.object({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),name:z.string().max(180),

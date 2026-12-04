@@ -3,6 +3,7 @@
 import {useMemo,useState} from 'react';
 import Link from 'next/link';
 import {CalendarDays,ChevronDown,Clock,RefreshCw} from 'lucide-react';
+import {lastClassroomResponse} from '@/lib/classroom';
 import {ClassroomTools} from './classroom-tools';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
 import {classroomConflictLookup} from '@/lib/classroom-conflicts';
@@ -65,7 +66,7 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
     const expanded=open===item.id;
     return <li className="panel class-request-card" key={item.id} data-conflict={item.conflicts.length>0}>
      <div className="class-request-card-head">
-      <div><h2 dir="auto">{item.name}</h2><span className="badge">{status[item.status]}</span></div>
+      <div><h2 dir="auto">{item.name}</h2><span className="badge">{item.status==='rejected'&&lastClassroomResponse(item)?.proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):status[item.status]}</span></div>
       <button className="btn" type="button" aria-expanded={expanded} aria-controls={'review-'+item.id} onClick={()=>setOpen(expanded?'':item.id)}>
        {expanded?t('بستن بررسی','Close review'):t('بررسی درخواست','Review request')}<ChevronDown size={16}/>
       </button>

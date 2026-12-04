@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {Download,FileText,Image,Music,Video,Upload,CalendarPlus} from 'lucide-react';
+import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
+import {lastClassroomResponse} from '@/lib/classroom';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
 import {AmountInput} from './amount-input';
 import {ClassDatePicker} from './class-date-picker';
@@ -35,7 +37,8 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const [tab,setTab]=useState<'requests'|'files'>(initialTab);
  const [today]=useState(tehranDay);
  const [draft,setDraft]=useState<{id:string;revision?:string;date:string;hour:string;minute:string;dh:string;dm:string;type:'online'|'in-person';note:string}|null>(null);
- const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency']}|null>(null);
+ const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
+ const [proposalReady,setProposalReady]=useState(false);
  const [playing,setPlaying]=useState('');
  const [removing,setRemoving]=useState('');
  const [cancelling,setCancelling]=useState('');
@@ -71,17 +74,21 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  }
  const act=(action:Action)=>post(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify(action)});
  const date=(value:string)=>displayDate(value,lang,{day:'numeric',month:'long',year:'numeric'});
- function edit(item?:Data['requests'][number]){
+ function edit(item?:Data['requests'][number],proposal?:ProposalTime){
   const duration=item?.duration??data?.duration??60;
   setReview(null);
   setRequestView('pending');
-  setDraft({id:item?.id??crypto.randomUUID(),revision:item?.events.at(-1)?.at,date:item&&item.date>=today?item.date:today,
-   hour:item?.time.slice(0,2)??'17',minute:item?.time.slice(3)??'00',
+  const slot=proposal??item;
+  setDraft({id:item?.id??crypto.randomUUID(),revision:item?.events.at(-1)?.at,date:slot&&slot.date>=today?slot.date:today,
+   hour:slot?.time.slice(0,2)??'17',minute:slot?.time.slice(3)??'00',
    dh:String(Math.floor(duration/60)).padStart(2,'0'),dm:String(duration%60).padStart(2,'0'),
    type:item?.type??'online',note:item?.note??''});
  }
- function openReview(item:Data['requests'][number],type:'approve'|'reject',value='',currency=data!.currency){
-  setReview({id:item.id,type,value,currency,revision:item.events.at(-1)?.at??''});
+ function openReview(item:Data['requests'][number],type:'approve'|'reject'|'propose',value='',currency=data!.currency){
+  const existing=lastClassroomResponse(item)?.proposal;
+  const proposal=type==='propose'?(existing&&existing.date>=today?existing:{date:item.date>=today?item.date:today,time:''}):undefined;
+  setProposalReady(false);
+  setReview({id:item.id,type:type==='propose'?'reject':type,value,currency,revision:item.events.at(-1)?.at??'',proposal});
  }
  const visibleRequests=[...(data?.requests??[])].reverse().filter(item=>{
   if(requestId)return item.id===requestId;
@@ -121,36 +128,45 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
     </div>}
     {!visibleRequests.length&&<p className="small muted">{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}
     {visibleRequests.map(item=>{
-     const lastResponse=item.events.findLast(event=>event.action==='rejected'||event.action==='responseEdited')?.note??'';
+     const lastResponse=lastClassroomResponse(item);
+     const proposal=item.status==='rejected'?lastResponse?.proposal:undefined;
+     const usableProposal=proposal&&sessionEndTimestamp({...proposal,duration:0})>Date.now();
      const approvedFee=item.events.findLast(event=>event.fee)?.fee;
      const editableFee=data.editableFees[item.id];
      const canReview=role!=='student'&&(role==='admin'||data.settings.requests);
      const session=trackSession?item.session:undefined;
      const schedule=session??item;
-     const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):(lang==='fa'?labels:english)[item.status];
+     const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):(lang==='fa'?labels:english)[item.status];
      const canCancelSession=session?.status==='scheduled'&&!session.paid&&sessionEndTimestamp(session)-session.duration*60000>Date.now();
      return <article className="classroom-item" key={item.id}>
      {!requestId&&<><header><strong>{date(schedule.date)} · <bdi>{schedule.time}</bdi></strong><span className="badge">{status}{item.hidden?' · '+t('پنهان','Hidden'):''}</span></header>
      <p>{schedule.duration} {t('دقیقه','minutes')} · {schedule.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</p>
      {item.note&&<p dir="auto">{item.note}</p>}</>}
      {item.conflicts&&<ClassroomConflictNotice conflicts={item.conflicts} lang={lang}/>}
-     {item.status==='rejected'&&<p className="status-help" dir="auto">{t('پاسخ معلم','Teacher response')} · {lastResponse}</p>}
+     {proposal&&<div className="classroom-proposed-time">
+      <strong>{t('زمان پیشنهادی معلم','Teacher’s proposed time')}</strong>
+      <span>{date(proposal.date)} · <bdi dir="ltr">{proposal.time}</bdi></span>
+     </div>}
+     {item.status==='rejected'&&lastResponse?.note&&<p className="status-help" dir="auto">{t('پاسخ معلم','Teacher response')} · {lastResponse.note}</p>}
      {session?<p>{t('شهریهٔ جلسه','Class fee')} · {formatMoney(session.rate,session.currency,lang)}</p>:item.status==='approved'&&approvedFee&&<p>{t('شهریهٔ تأییدشده','Approved fee')} · {formatMoney(approvedFee.rate,approvedFee.currency,lang)}</p>}
      <details><summary>{t('تاریخچه','History')}</summary><ul>{item.events.map((event,i)=><li key={i}>
-      {actions[event.action]?t(...actions[event.action]):event.action} · {date(event.at)}
-      {['rejected','responseEdited'].includes(event.action)&&<p dir="auto">{event.note}</p>}
+      {event.proposal?t('پیشنهاد زمان','Time proposed'):actions[event.action]?t(...actions[event.action]):event.action} · {date(event.at)}
+      {event.proposal&&<p>{date(event.proposal.date)} · <bdi dir="ltr">{event.proposal.time}</bdi></p>}
+      {['rejected','responseEdited'].includes(event.action)&&event.note&&<p dir="auto">{event.note}</p>}
       {event.fee&&<p>{formatMoney(event.fee.rate,event.fee.currency,lang)}</p>}
       {['requested','resubmitted','requestEdited'].includes(event.action)&&(()=>{try{const old=event.schedule??JSON.parse(event.note);return <><p>{date(old.date)} · <bdi>{old.time}</bdi> · {old.duration} {t('دقیقه','min')}</p>{old.note&&<p dir="auto">{old.note}</p>}</>}catch{return null}})()}
      </li>)}</ul></details>
      <div className="actions">
       {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item)}>{item.status==='pending'?t('ویرایش درخواست','Edit request'):t('ویرایش و ارسال دوباره','Edit and resubmit')}</button>}
-      {canReview&&item.status==='rejected'&&<button type="button" className="btn compact" disabled={busy} onClick={()=>openReview(item,'reject',lastResponse)}>{t('ویرایش پاسخ','Edit response')}</button>}
+      {role==='student'&&usableProposal&&<button type="button" className="btn compact primary" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item,proposal)}>{t('استفاده از زمان پیشنهادی','Use proposed time')}</button>}
+      {canReview&&item.status==='rejected'&&<button type="button" className="btn compact" disabled={busy} onClick={()=>openReview(item,proposal?'propose':'reject',lastResponse?.note??'')}>{proposal?t('ویرایش پیشنهاد','Edit proposal'):t('ویرایش پاسخ','Edit response')}</button>}
       {canReview&&editableFee&&<button type="button" className="btn compact" disabled={busy||data.paused} onClick={()=>openReview(item,'approve',String(editableFee.rate),editableFee.currency)}>{t('ویرایش شهریه','Edit fee')}</button>}
       {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'cancel',id:item.id})}>{t('لغو درخواست','Cancel request')}</button>}
       {role==='student'&&canCancelSession&&<button type="button" className="btn compact student-cancel-session" disabled={busy} onClick={()=>setCancelling(item.id)}>{t('لغو جلسه','Cancel class')}</button>}
       {role!=='student'&&item.status==='pending'&&<>
        <button type="button" className="btn compact primary" disabled={busy||data.paused||!!item.conflicts?.length||(role!=='admin'&&!data.settings.requests)} onClick={()=>openReview(item,'approve')}>{t('تعیین هزینه و تأیید','Set fee and approve')}</button>
-       <button type="button" className="btn compact" disabled={busy||(role!=='admin'&&!data.settings.requests)} onClick={()=>openReview(item,'reject')}>{item.conflicts?.length?t('پیشنهاد زمان دیگر','Suggest another time'):t('رد با دلیل','Decline with reason')}</button>
+       <button type="button" className="btn compact" disabled={busy||(role!=='admin'&&!data.settings.requests)} onClick={()=>openReview(item,'propose')}>{t('پیشنهاد زمان دیگر','Suggest another time')}</button>
+       <button type="button" className="btn compact" disabled={busy||!canReview} onClick={()=>openReview(item,'reject')}>{t('رد با دلیل','Decline with reason')}</button>
       </>}
       {role==='admin'&&<>
        <button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'requestVisibility',id:item.id,hidden:!item.hidden})}>{item.hidden?t('نمایش','Show'):t('پنهان‌کردن','Hide')}</button>
@@ -161,13 +177,24 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      {removing===item.id&&<div className="actions"><button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await act({action:'removeRequest',id:item.id}))setRemoving('')}}>{t('تأیید حذف','Confirm deletion')}</button><button className="btn compact" type="button" onClick={()=>setRemoving('')}>{t('انصراف','Cancel')}</button></div>}
      {review?.id===item.id&&<form className="classroom-request-form" onSubmit={async event=>{
       event.preventDefault();
-      const {revision}=review;
-      const action=review.type==='approve'?{action:'approve' as const,id:item.id,rate:Number(review.value),revision}:{action:'reject' as const,id:item.id,reason:review.value,revision};
+      const {revision,proposal}=review;
+      if(proposal&&!proposalReady)return;
+      const action=review.type==='approve'?{action:'approve' as const,id:item.id,rate:Number(review.value),revision}:{action:'reject' as const,id:item.id,reason:review.value,revision,proposal};
       if(await act(action)){setReview(null);setRequestView('archive')}
      }}>
       {review.type==='approve'?<label className="field">{t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار','USD'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>:
-       <label className="field">{t('دلیل رد و زمان پیشنهادی','Reason and suggested time')}<textarea required maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/></label>}
-      <div className="actions"><button className="btn primary" type="submit" disabled={busy||(review.type==='approve'&&!!item.conflicts?.length)}>{t('ثبت پاسخ','Save response')}</button><button className="btn" type="button" onClick={()=>setReview(null)}>{t('انصراف','Cancel')}</button></div>
+       <>
+        {review.proposal&&<ClassroomProposalFields base={base} value={review.proposal} duration={item.duration} today={today}
+         calendar={data.calendar==='auto'?(lang==='fa'?'persian':'gregory'):data.calendar} lang={lang} onValid={setProposalReady}
+         onChange={proposal=>{
+          setProposalReady(false);
+          setReview({...review,proposal});
+         }}/>}
+        <label className="field">{review.proposal?t('توضیح برای شاگرد (اختیاری)','Message for the student (optional)'):t('دلیل رد درخواست','Reason for declining')}
+         <textarea required={!review.proposal} maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/>
+        </label>
+       </>}
+      <div className="actions"><button className="btn primary" type="submit" disabled={busy||(review.type==='approve'&&!!item.conflicts?.length)||(!!review.proposal&&!proposalReady)}>{review.proposal?t('ارسال زمان پیشنهادی','Send proposed time'):t('ثبت پاسخ','Save response')}</button><button className="btn" type="button" onClick={()=>setReview(null)}>{t('انصراف','Cancel')}</button></div>
      </form>}
     </article>})}
    </>}
