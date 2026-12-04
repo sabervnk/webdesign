@@ -114,10 +114,11 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
    {!data.enabled&&<p className="status-help">{t('بارگذاری و ارسال فایل موقتاً غیرفعال است.','Uploading and sharing are temporarily disabled.')}</p>}
    {data.enabled&&<label className="classroom-upload library-upload">
     <Upload size={19} aria-hidden="true"/>
-    <span><strong>{t('بارگذاری فایل','Upload file')}</strong>
+    <span className="library-upload-copy"><strong>{t('بارگذاری فایل تازه','Upload a new file')}</strong>
      <small>{t('تصویر، PDF، صدا، ویدئو و آفیس بدون ماکرو · حداکثر ۵۰ مگابایت','Images, PDF, audio, video and macro-free Office · up to 50 MB')}</small>
     </span>
-    <input type="file" disabled={busy} accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.docx,.xlsx,.pptx" onChange={event=>{
+    <span className="btn library-upload-button">{t('انتخاب فایل','Browse files')}</span>
+    <input className="sr-only" type="file" aria-label={t('بارگذاری فایل تازه','Upload a new file')} disabled={busy} accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.mp3,.wav,.ogg,.m4a,.mp4,.webm,.docx,.xlsx,.pptx" onChange={event=>{
      const file=event.target.files?.[0];event.target.value='';
      if(!file)return;
      if(file.size>maxClassFileBytes){setError(t('حداکثر حجم ۵۰ مگابایت است.','The file limit is 50 MB.'));return}
@@ -128,7 +129,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
      });
     }}/>
    </label>}
-   <div className="library-filters">
+   {data.files.length>0&&<div className="library-filters">
     <label className="field"><span>{t('جست‌وجوی فایل','Find a file')}</span>
      <input type="search" value={query} onChange={event=>{setQuery(event.target.value);setPage(0)}}/></label>
     {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>
@@ -142,8 +143,8 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
      <select aria-label={t('مرتب‌سازی','Sort by')} value={sort} onChange={event=>{setSort(event.target.value);setPage(0)}}>
       {sortOptions.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
      </select></label>
-   </div>
-   {(selected.length>0||target)&&<section className="library-send">
+   </div>}
+   {!target&&selected.length>0&&<section className="library-send">
     {!target&&selected.length>0&&<fieldset>
      <legend>{t('گیرندگان فایل','File recipients')}</legend>
      <label className="field"><span>{t('جست‌وجوی گیرنده','Find a recipient')}</span>
@@ -157,8 +158,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
      <span className="small muted">{number.format(selected.length)} {t('فایل انتخاب شده','files selected')}{!target&&' · '+number.format(recipients.length)+' '+t('گیرنده','recipients')}</span>
      <button type="button" className="btn primary" disabled={busy||!data.enabled||!selected.length||(!target&&!recipients.length)}
       onClick={send}><Send size={16}/>{t('ارسال فایل‌های انتخاب‌شده','Send selected files')}</button>
-     {target?<button type="button" className="btn" disabled={busy} onClick={onCancel}>{t('بازگشت به فایل‌های ارسالی','Back to sent files')}</button>:
-      <button type="button" className="btn compact" disabled={busy} onClick={()=>{setSelected([]);setRecipients([])}}>{t('پاک کردن انتخاب','Clear selection')}</button>}
+     <button type="button" className="btn compact" disabled={busy} onClick={()=>{setSelected([]);setRecipients([])}}>{t('پاک کردن انتخاب','Clear selection')}</button>
     </div>
    </section>}
    <p className="small muted library-count">{number.format(filtered.length)} {t('فایل','files')}</p>
@@ -212,6 +212,14 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel}:
     <button type="button" className="btn compact" disabled={currentPage===pages-1} onClick={()=>setPage(currentPage+1)}>{t('بعدی','Next')}</button>
    </nav>}
 
+   {target&&<footer className="library-picker-footer">
+    <span>{number.format(selected.length)} {t('فایل انتخاب‌شده','files selected')}</span>
+    <div className="actions">
+     <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t('بازگشت','Back')}</button>
+     <button type="button" className="btn primary" disabled={busy||!data.enabled||!selected.length}
+      onClick={send}><Send size={16} aria-hidden="true"/>{(target.sessionId?t('ارسال به جلسه','Send to class'):t('ارسال به شاگرد','Send to student'))}</button>
+    </div>
+   </footer>}
   </>}
  </div>;
 }

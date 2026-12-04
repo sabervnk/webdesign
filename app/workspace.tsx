@@ -14,9 +14,9 @@ import type {PortfolioIdentity} from '@/lib/catalogue';
 import React,{useEffect,useState,createContext,useContext,useMemo,useRef} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
-import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ChevronLeft,ChevronRight,ArrowLeft,Search,Sun,Moon,Globe,Clock,Video,MapPin,Check,GraduationCap,TrendingUp,Mail,Phone,Pencil,Send,Copy,LoaderCircle,RefreshCw,LogOut,ShieldCheck,Sparkles,ArrowUpRight,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,MoreHorizontal,CalendarCheck,CalendarPlus,FolderOpen,Trash2,Info,Pause,Play} from 'lucide-react';
+import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ChevronLeft,ChevronRight,ArrowLeft,Search,Sun,Moon,Globe,Clock,Video,MapPin,Check,GraduationCap,TrendingUp,Mail,Phone,Pencil,Send,Copy,LoaderCircle,RefreshCw,LogOut,ShieldCheck,Sparkles,ArrowUpRight,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,MoreHorizontal,CalendarCheck,CalendarPlus,FolderOpen,Trash2,Info,Pause,Play,X} from 'lucide-react';
 import {SidebarProvider,Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupContent,SidebarMenu,SidebarMenuItem,SidebarMenuButton,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
-import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
+import {Dialog,DialogClose,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
@@ -73,11 +73,46 @@ function SidebarNav({route,w,lang,isAdmin,account}:{route:string,w:Workspace,lan
  <SidebarFooter className="p-0"><Link href="/studio?tab=account" onClick={()=>setOpenMobile(false)} className="profile-small"><Avatar name={account.name} photo={w.profile.photo}/><div className="profile-small-copy"><strong dir="auto">{account.name}</strong><p dir="auto">{account.specialty}</p></div><Settings size={16}/></Link></SidebarFooter>
  </Sidebar>}
 function Metric({label,value,unit,foot,Icon,emphasis=false}:{label:string,value:React.ReactNode,unit?:string,foot:string,Icon:React.ElementType,emphasis?:boolean}){return <div className={'metric '+(emphasis?'emphasis':'')}><div className="metric-top"><span>{label}</span><span className="metric-icon"><Icon/></span></div><div className="metric-number">{value}{unit&&<small>{unit}</small>}</div><div className="metric-bottom">{foot}</div></div>}
-function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Session)=>void,onFiles?:()=>void}){const {t,n,now}=useL();const student=w.students.find(x=>x.id===s.studentId);const paused=classIsPaused(s,student);const review=!paused&&sessionNeedsReview(s,now??0);return <div className={'session-row session-status-'+s.status+(paused?' session-paused':review?' session-overdue':'')+(s.sourceRequestId?' session-requested':'')}><div className="session-time"><span>{n(s.time)}</span><small>{n(endTime(s))}</small></div><div className="session-line"/><Avatar student={student}/><div className="session-info"><div className="session-person"><strong>{student?.name}</strong>{s.sourceRequestId&&<span className="request-session-badge">{t('درخواستی زبان‌آموز','Student requested')}</span>}{paused&&<span className="paused-badge"><Pause size={13}/>{t('معلق','Paused')}</span>}<p>{s.type==='online'?<Video/>:<MapPin/>}{s.type==='online'?t('کلاس آنلاین','Online class'):t('کلاس حضوری','In person')}<span>·</span><span className="ltr">{student?.level}</span><span>·</span>{n(s.duration)} {t('دقیقه','min')}</p></div>{!!sessionNotes(s).length&&<div className="session-note"><FileText size={15}/><div><span className="session-note-label">{t('یادداشت‌های جلسه','Class notes')} ({n(sessionNotes(s).length)})</span><div className="session-note-text"><BlogContent content={sessionNotes(s).at(-1)!.text}/></div></div></div>}</div>{review&&<span className="session-review-hint">{t('زمان جلسه گذشته؛ وضعیت و یادداشت را بررسی کنید.','Class ended — review status and notes.')}</span>}<div className="session-row-actions">
- {s.status!=='scheduled'&&<Status session={s}/>}
- {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15}/>{t('فایل‌ها','Files')}</button>}
- <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15}/></button>
- </div></div>}
+function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Session)=>void,onFiles?:()=>void}){
+ const {t,n,now}=useL();
+ const student=w.students.find(item=>item.id===s.studentId);
+ const paused=classIsPaused(s,student);
+ const review=!paused&&sessionNeedsReview(s,now??0);
+ const notes=sessionNotes(s);
+ return <article className={'session-row session-status-'+s.status+(paused?' session-paused':review?' session-overdue':'')+(s.sourceRequestId?' session-requested':'')}>
+  <div className="session-row-summary">
+   <div className="session-time"><span>{n(s.time)}</span><small>{n(endTime(s))}</small></div>
+   <div className="session-line" aria-hidden="true"/>
+   <Avatar student={student}/>
+   <div className="session-info">
+    <strong dir="auto">{student?.name}</strong>
+    <div className="session-row-meta">
+     <span>{s.type==='online'?<Video aria-hidden="true"/>:<MapPin aria-hidden="true"/>}
+      {s.type==='online'?t('کلاس آنلاین','Online class'):t('کلاس حضوری','In person')}</span>
+     {student?.level&&<bdi>{student.level}</bdi>}
+     <span>{n(s.duration)} {t('دقیقه','min')}</span>
+    </div>
+    {(s.sourceRequestId||paused)&&<div className="session-row-badges">
+     {s.sourceRequestId&&<span className="request-session-badge">{t('درخواستی زبان‌آموز','Student requested')}</span>}
+     {paused&&<span className="paused-badge"><Pause size={13} aria-hidden="true"/>{t('معلق','Paused')}</span>}
+    </div>}
+   </div>
+  </div>
+  {notes.length>0&&<div className="session-note"><FileText size={16} aria-hidden="true"/><div>
+   <span className="session-note-label">{t('یادداشت‌های جلسه','Class notes')} ({n(notes.length)})</span>
+   <div className="session-note-text"><BlogContent content={notes[notes.length-1].text}/></div>
+  </div></div>}
+  <footer className="session-row-footer">
+   {review&&<div className="session-review-hint"><Info size={15} aria-hidden="true"/>
+    <span>{t('زمان جلسه گذشته؛ وضعیت و یادداشت را بررسی کنید.','Class ended — review status and notes.')}</span></div>}
+   {s.status!=='scheduled'&&<Status session={s}/>}
+   <div className="session-row-actions">
+    {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌ها','Files')}</button>}
+    <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15} aria-hidden="true"/></button>
+   </div>
+  </footer>
+ </article>;
+}
 function WeekStrip({selected,onSelect,sessions}:{selected:string,onSelect:(s:string)=>void,sessions:Session[]}){const {date,n}=useL();const start=weekStart(selected);return <div className="week-strip">{Array.from({length:7},(_,i)=>addDays(start,i)).map(d=><button key={d} className={`day-pill ${selected===d?'selected':''} ${sessions.some(s=>s.date===d&&s.status!=='cancelled')?'has-class':''}`} onClick={()=>onSelect(d)} aria-pressed={selected===d}><span>{date(d,{weekday:'short'})}</span><b>{date(d,{day:'numeric'})}</b><span className="day-dot"/></button>)}</div>}
 function RosterTable({students,w}:{students:Student[],w:Workspace}){const {t,n,date}=useL();return <Table className="roster-table"><TableHeader><TableRow><TableHead>{t('زبان‌آموز','Student')}</TableHead><TableHead>{t('سطح','Level')}</TableHead><TableHead>{t('میانگین مهارت','Skill average')}</TableHead><TableHead className="student-list-hide">{t('جلسه بعد','Next class')}</TableHead><TableHead><span className="sr-only">{t('پرونده','Profile')}</span></TableHead></TableRow></TableHeader><TableBody>{students.map(s=>{const next=w.sessions.filter(x=>x.studentId===s.id&&x.status==='scheduled'&&!classIsPaused(x,s)&&x.date>=dateKey(new Date())).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];return <TableRow key={s.id}><TableCell><Link href={'/students/'+s.id} className="student-cell"><Avatar student={s}/><span><strong>{s.name}</strong><small>{s.suspended?t('معلق','Paused'):t('زبان انگلیسی','English')}</small></span></Link></TableCell><TableCell><span className={'badge '+(['C1','C2'].includes(s.level)?'purple':s.level==='A2'?'amber':'')}>{s.level}</span></TableCell><TableCell><div className="skill-value"><span>{n(average(s.skills))}<span className="muted"> / {n(9)}</span></span><div className="skill-track"><span style={{width:average(s.skills)/9*100+'%'}}/></div></div></TableCell><TableCell className="student-list-hide">{next?date(next.date,{month:'short',day:'numeric'})+' · '+n(next.time):'—'}</TableCell><TableCell><Link className="icon-button" href={'/students/'+s.id} aria-label={t('پرونده ','Profile of ')+s.name}><ChevronLeft/></Link></TableCell></TableRow>})}</TableBody></Table>}
 
@@ -142,13 +177,20 @@ export default function TeacherWorkspace(){
  <footer className="dashboard-bottom"><span dir="auto">{brand} © {new Date().getFullYear()}</span><span className="icon-with-text"><ShieldCheck size={13}/>{w.demo?t('فضای نمونه · ویژه معلم','Sample workspace · Teacher view'):t('فضای شخصی معلم','Your private teaching workspace')}</span></footer></>}
  </main></div>
  {materialsSession&&<Dialog open onOpenChange={open=>{if(!open)setMaterialsSession(null)}}>
-  <DialogContent showCloseButton={false} className="session-material-dialog" dir={lang==='fa'?'rtl':'ltr'}>
-   <DialogHeader>
-    <DialogTitle>{t('فایل‌های این جلسه','Files for this class')}</DialogTitle>
-    <DialogDescription>{studentsById.get(materialsSession.studentId)?.name} · {date(materialsSession.date)} · {n(materialsSession.time)}</DialogDescription>
+  <DialogContent showCloseButton={false} className="session-material-dialog session-material-sheet" dir={lang==='fa'?'rtl':'ltr'}>
+   <DialogHeader className="session-material-header">
+    <span className="session-material-mark"><FolderOpen size={24} aria-hidden="true"/></span>
+    <div className="session-material-heading">
+     <DialogTitle>{t('فایل‌های این جلسه','Files for this class')}</DialogTitle>
+     <DialogDescription className="session-material-meta">
+      <span><Users size={15} aria-hidden="true"/>{studentsById.get(materialsSession.studentId)?.name}</span>
+      <span><CalendarDays size={15} aria-hidden="true"/>{date(materialsSession.date)}</span>
+      <span><Clock size={15} aria-hidden="true"/><bdi>{n(materialsSession.time)}</bdi></span>
+     </DialogDescription>
+    </div>
+    <DialogClose className="session-material-close" aria-label={t('بستن','Close')}><X size={20} aria-hidden="true"/></DialogClose>
    </DialogHeader>
    <ClassroomMaterials role="teacher" student={materialsSession.studentId} sessionId={materialsSession.id} lang={lang} onChange={load}/>
-   <div className="actions"><button type="button" className="btn" onClick={()=>setMaterialsSession(null)}>{t('بستن','Close')}</button></div>
   </DialogContent>
  </Dialog>}
  <Dialog open={!!modal} onOpenChange={open=>{if(!open&&!busy)setModal(null)}}><DialogContent className={'modal'+(modal?.type==='session'?' class-booking-modal':'')} dir={lang==='fa'?'rtl':'ltr'} onPointerDownOutside={e=>e.preventDefault()} onInteractOutside={e=>e.preventDefault()} onEscapeKeyDown={e=>e.preventDefault()}><DialogHeader><DialogTitle>{modal?.type==='student'?(modal.student?t('ویرایش زبان‌آموز','Edit student'):t('زبان‌آموز جدید','New student')):modal?.type==='session'?(modal.session?t('مدیریت کلاس','Manage class'):t('برنامه‌ریزی کلاس','Schedule a class')):t('ارزیابی جدید','New assessment')}</DialogTitle><DialogDescription>{modal?.type==='student'?t('اطلاعات و برنامه آموزشی زبان‌آموز را وارد کنید.','Add contact details and learning preferences.'):modal?.type==='session'?t('زمان، شیوه برگزاری و جزئیات کلاس را مشخص کنید.','Set a time, class format and session details.'):t('نمره‌های IELTS از ۰ تا ۹، با گام نیم نمره.','IELTS band scores from 0 to 9, in half-point steps.')}</DialogDescription></DialogHeader>

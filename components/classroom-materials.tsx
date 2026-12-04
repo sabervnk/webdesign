@@ -1,7 +1,7 @@
 'use client';
 
-import {useEffect,useState} from 'react';
-import {FolderOpen,Upload} from 'lucide-react';
+import {useEffect,useRef,useState} from 'react';
+import {FileText,FolderOpen,Send,Upload} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from './ui/dialog';
@@ -26,6 +26,12 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const [removing,setRemoving]=useState('');
  const [reload,setReload]=useState(0);
  const [picker,setPicker]=useState(false);
+ const [sent,setSent]=useState(false);
+ const nextFocus=useRef<HTMLElement|null>(null);
+ const sessionTeacher=role==='teacher'&&!!sessionId;
+ useEffect(()=>{
+  nextFocus.current?.focus({preventScroll:true});
+ },[picker]);
  const canManage=role!=='student';
  useEffect(()=>{
   const abort=new AbortController();
@@ -58,15 +64,22 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const act=(action:'removeFile'|'fileVisibility',id:string,hidden?:boolean)=>
   mutate(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hidden})});
 
+ const canSend=role==='teacher'&&allowUpload&&data?.settings.files&&student;
  const pickerContents=student&&<TeacherClassMaterials lang={lang} target={{studentId:student,sessionId}}
-  onChange={()=>{setPicker(false);setReload(value=>value+1);onChange?.()}} onCancel={()=>setPicker(false)}/>;
- if(sessionId&&picker)return pickerContents;
- return <div className="classroom-materials" aria-busy={busy}>
+  onChange={()=>{setSent(true);setPicker(false);setReload(value=>value+1);onChange?.()}} onCancel={()=>setPicker(false)}/>;
+ if(sessionTeacher&&picker)return <>
+  <section className="session-material-scroll session-material-picker">
+   <h3 tabIndex={-1} ref={node=>{nextFocus.current=node}}>{t('انتخاب فایل برای جلسه','Choose files for this class')}</h3>
+   {pickerContents}
+  </section>
+ </>;
+ return <div className={sessionTeacher?'classroom-materials session-material-pane':'classroom-materials'} aria-busy={busy}>
+  <div className={sessionTeacher?'session-material-scroll':''}>
   {error&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setReload(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
   {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading materials…')}</p>}
   {data&&<>
    {!data.settings.files&&role!=='admin'&&<p className="status-help">{t('ارسال فایل و دسترسی شاگرد به فایل‌ها موقتاً غیرفعال است.','Uploads and student access are temporarily disabled.')}</p>}
-   {role==='teacher'&&allowUpload&&data.settings.files&&student&&<button type="button" className="btn primary" onClick={()=>setPicker(true)}><FolderOpen size={17}/>{t('ارسال فایل','Send files')}</button>}
+   {!sessionTeacher&&canSend&&<button type="button" className="btn primary" onClick={()=>setPicker(true)}><FolderOpen size={17}/>{t('ارسال فایل','Send files')}</button>}
    {role==='admin'&&allowUpload&&<label className="classroom-upload">
     <Upload size={19} aria-hidden="true"/>
     <span><strong>{sessionId?t('ارسال فایل برای این جلسه','Upload a file for this class'):t('بارگذاری فایل آموزشی','Upload material')}</strong>
@@ -87,7 +100,18 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
      {data.fileSessions.map(session=><option key={session.id} value={session.id}>{timeLabel(session)}</option>)}
     </select>
    </label>}
-   {!files.length&&<p className="small muted">{t('فایلی بارگذاری نشده است.','No files yet.')}</p>}
+   {sessionTeacher&&<>
+    <div className="session-material-list-title">
+     <h3 tabIndex={-1} ref={node=>{nextFocus.current=node}}>{t('فایل‌های ارسالی','Sent files')}</h3>
+     <span>{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB').format(files.length)} {t('فایل','files')}</span>
+    </div>
+    {sent&&<p className="session-material-success" role="status">{t('فایل‌های انتخاب‌شده به این جلسه اضافه شدند.','Your files were added to this class.')}</p>}
+   </>}
+   {!files.length&&(sessionTeacher?<div className="session-material-empty">
+    <span><FileText size={27} aria-hidden="true"/></span>
+    <strong>{t('هنوز فایلی برای این جلسه ارسال نشده','No files sent for this class yet')}</strong>
+    {canSend&&<p>{t('از کتابخانهٔ خود انتخاب کنید یا فایل تازه‌ای بارگذاری کنید.','Choose from your library or upload a new file.')}</p>}
+   </div>:<p className="small muted">{t('فایلی بارگذاری نشده است.','No files yet.')}</p>)}
    <div className="classroom-file-list">
     {files.map(file=>{
      const url=base+'&file='+encodeURIComponent(file.id);
@@ -104,6 +128,10 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
     })}
    </div>
   </>}
+  </div>
+  {sessionTeacher&&canSend&&<footer className="session-material-footer">
+   <button type="button" className="btn primary" onClick={()=>{setSent(false);setPicker(true)}}><Send size={17} aria-hidden="true"/>{t('ارسال فایل','Send files')}</button>
+  </footer>}
   {!sessionId&&picker&&<Dialog open onOpenChange={setPicker}><DialogContent className="session-material-dialog library-dialog" dir={lang==='fa'?'rtl':'ltr'}>
    <DialogHeader><DialogTitle>{t('انتخاب از کتابخانهٔ فایل‌ها','Choose from the file library')}</DialogTitle>
     <DialogDescription>{t('فایل موجود را انتخاب کنید یا فایل تازه‌ای بارگذاری کنید.','Select an existing file or upload a new one.')}</DialogDescription></DialogHeader>
