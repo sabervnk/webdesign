@@ -14,7 +14,7 @@ import {feeSplit,normalizeFinance,type CommissionPolicy} from '../../lib/finance
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
 import {sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
-import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
+import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,offerFor,inquirySchema} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
 import {captchaImage} from '../../lib/captcha-image';
@@ -24,8 +24,20 @@ export const clone=<T>(value:T):T=>structuredClone(value);
 export function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k)!.value).join('-')}
 const now=()=>new Date().toISOString();
 type DemoAccount = {id:string;username:string;name:string;email:string;phone:string;role:'teacher'|'student'|'admin';active:number;teacher_id:string|null;student_id:string|null;must_change:number};
+export function updateSampleEnglishOffers(teachers:typeof sampleTeachers){
+ const sara=teachers.find(teacher=>teacher.id==='sample-sara'&&teacher.version===1&&!teacher.offers&&!teacher.teachingLanguages);
+ if(!sara)return;
+ sara.languages=['en-US','en-GB'];
+ sara.teachingLanguages=['en-US','en-GB'];
+ sara.offers=[
+  {id:'sample-sara-american',title:'مکالمهٔ انگلیسی آمریکایی',language:'en-US',format:'online',rate:450000,currency:'TOMAN',duration:60},
+  {id:'sample-sara-british',title:'مکالمهٔ انگلیسی بریتانیایی',language:'en-GB',format:'online',rate:480000,currency:'TOMAN',duration:60},
+  {id:'sample-sara-in-person',title:'مکالمهٔ حضوری',language:'en-US',format:'in-person',rate:520000,currency:'TOMAN',duration:60},
+ ];
+}
 export function createState(){
  const teachers=clone(sampleTeachers);
+ updateSampleEnglishOffers(teachers);
  const day=today();
  const workspaces:Record<string,{data:Workspace;version:number}>=Object.fromEntries(teachers.map((teacher,index)=>{
   const workspace=sampleWorkspace(day);
@@ -300,9 +312,12 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   const video=s.videos[id];return json({video:video?{...video,url:'/api/public-video/'+id,visible:video.visible}:null,visible:video?.visible||false,url:video?'/api/public-video/'+id:undefined});
  }
  if(p==='/api/requests'&&method==='POST'){
-  const input=inquirySchema.parse(b),teacher=s.teachers.find(t=>t.id===input.teacherId),offer=teacher?offerFor(teacher,input.language,input.format,input.offerId||undefined)||classOffers(teacher)[0]:null;
-  if(!s.requests.some(x=>x.id===input.id))s.requests.unshift({...input,teacherName:teacher?.name||'',rate:offer?.rate??null,currency:offer?.currency??null,duration:offer?.duration??null,status:'new',adminNote:'',notes:[],events:[],createdAt:now(),updatedAt:now(),version:1});
-  return json({ok:true,message:'درخواست نمونه فقط در همین مرورگر ثبت شد.'});
+  const input=inquirySchema.parse(b),teacher=s.teachers.find(t=>t.id===input.teacherId);
+  const offer=input.kind==='class'&&teacher?.published?offerFor(teacher,input.language,input.format,input.offerId||undefined):undefined;
+  if(input.kind==='class'&&!offer)throw new DemoError('این گونهٔ زبانی یا مدل کلاس در پرتفولیو ارائه نمی‌شود.');
+  if(offer&&input.teacherVersion!==teacher?.version)throw new DemoError('پرتفولیو تغییر کرده است. صفحه را تازه کنید.',409);
+  if(!s.requests.some(x=>x.id===input.id))s.requests.unshift({...input,teacherName:teacher?.name||'',offerTitle:offer?.title||'',rate:offer?.rate??null,currency:offer?.currency??null,duration:offer?.duration??null,status:'new',adminNote:'',notes:[],events:[],createdAt:now(),updatedAt:now(),version:1});
+  return json({ok:true,reference:input.id.slice(0,8).toUpperCase(),message:'درخواست نمونه فقط در همین مرورگر ثبت شد.'});
  }
  if(p.startsWith('/api/admin/')&&a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
  if(p==='/api/admin/content'){

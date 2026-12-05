@@ -126,13 +126,13 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
 
  const page=usePagination(rows.length,[search,owner,level,gender,language,status].join('|'),rows.findIndex(row=>row.key===(view==='teachers'?initialTeacher:initialTeacher+':'+initialLearner)));
  const learners=view==='learners',failure=teacherError||error;
- return <section className="panel admin-directory">
+ return <section className="panel admin-directory list-sticky-panel">
   <div className="panel-head"><div>
    <h2>{learners?'فهرست زبان‌آموزان':'فهرست معلم‌ها'}</h2>
    <p>{learners?'سطح، معلم، نرخ هر جلسه و جزئیات تسویهٔ هر زبان‌آموز.':'پروندهٔ حرفه‌ای، وضعیت حساب و سهم مالک از تدریس هر معلم.'}</p>
   </div>{!loading&&!failure&&<span className="admin-directory-count"><Users size={16}/>{number.format(rows.length)} {learners?'زبان‌آموز':'معلم'}</span>}</div>
   <div className="panel-body">
-   <div className="admin-directory-filters">
+   <div className="admin-directory-filters list-sticky-tools">
     <label className="field admin-directory-search">جست‌وجو<SearchInput value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?'نام زبان‌آموز یا معلم':'نام، تخصص یا اطلاعات تماس'}/></label>
     {learners&&<label className="field">معلم<select value={owner} onChange={event=>setOwner(event.target.value)}><option value="">همهٔ معلم‌ها</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
     <label className="field">{learners?'سطح':'سطح زبان‌آموزان'}<select value={level} onChange={event=>setLevel(event.target.value)}><option value="">همهٔ سطوح</option>{levels.map(value=><option key={value}>{value}</option>)}</select></label>

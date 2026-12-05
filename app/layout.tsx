@@ -1,3 +1,4 @@
+import {BackToTop} from '@/components/back-to-top';
 import type { Metadata } from 'next';
 import {loadSiteCopy} from '@/lib/server/site-copy';
 import {SiteCopyProvider} from '@/components/site-copy-provider';
@@ -19,5 +20,5 @@ export async function generateMetadata():Promise<Metadata>{
 }
 export default async function RootLayout({children}:{children:React.ReactNode}){
  const {values}=await loadSiteCopy();
- return <html lang="fa" dir="rtl" suppressHydrationWarning><head><link rel="preload" href="/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/></head><body><SiteCopyProvider values={values}>{children}<AutomaticTranslation/></SiteCopyProvider></body></html>;
+ return <html lang="fa" dir="rtl" suppressHydrationWarning><head><link rel="preload" href="/fonts/YekanBakh-Regular.woff2" as="font" type="font/woff2" crossOrigin="anonymous"/></head><body><SiteCopyProvider values={values}>{children}<AutomaticTranslation/><BackToTop/></SiteCopyProvider></body></html>;
 }

@@ -1,3 +1,4 @@
+import {BackToTop} from '../../components/back-to-top';
 import React,{lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import PublicSite from '../../app/public-site';
@@ -54,10 +55,10 @@ function Application(){
  else if(section==='student')page=data.account?.role==='student'?<StudentPanel view={params.get('view')} sessionId={params.get('session')} requestId={params.get('request')}/>:<main className="classer-console"><h1>پنل شاگرد دمو</h1><p>برای مشاهدهٔ پروندهٔ نمونه، «پنل شاگرد» را از نوار بالای صفحه انتخاب کنید.</p></main>;
  else if(['dashboard','students','schedule','class-requests','class-materials','finance','messages','studio','journal'].includes(section))page=<TeacherWorkspace/>;
  else if(path==='/')page=<PublicSite view="home" initialCatalogue={catalogue}/>;
- else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;
+ else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} demoRequests videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;
  else if(section==='blog')page=<PublicSite view={id?'article':'blog'} initialCatalogue={catalogue} recordId={id}/>;
  else if(section==='contact')page=<PublicSite view="contact" initialCatalogue={catalogue}/>;
  else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><a href="/">صفحهٔ اصلی</a></main>;
- return <SiteCopyProvider values={data.values}><DemoNavigation/><Suspense fallback={<main className="classer-console" role="status">در حال بارگذاری…</main>}>{page}</Suspense><AutomaticTranslation/></SiteCopyProvider>;
+ return <SiteCopyProvider values={data.values}><DemoNavigation/><Suspense fallback={<main className="classer-console" role="status">در حال بارگذاری…</main>}>{page}</Suspense><AutomaticTranslation/><BackToTop/></SiteCopyProvider>;
 }
 createRoot(document.getElementById('app')!).render(<Application/>);

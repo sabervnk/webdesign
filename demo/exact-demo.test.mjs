@@ -627,6 +627,8 @@ test('saved teaching languages govern public availability and preserve previousl
  const state=createState();
  state.currentAccount='sample-sara';
  const path='/api/studio/profile';
+ const {sampleTeachers}=await import('../lib/catalogue.ts');
+ state.teachers[0]=structuredClone(sampleTeachers[0]);
  const initial=(await (await call(state,'/api/studio')).json()).profile;
  const languages=['fr','en'];
  let response=await call(state,path,'PATCH',{version:initial.version,teachingLanguages:languages});
@@ -685,4 +687,20 @@ test('every supported teaching language has a locally published flag',async()=>{
   const asset=await readFile(new URL('./dist/language-flags/'+country+'.svg',import.meta.url),'utf8');
   assert.match(asset,/<svg\b/,language);
  }
+});
+
+
+test('a booking keeps the selected English variety and rejects a different variety for the same offer',async()=>{
+ const state=createState(),teacher=state.teachers[0];
+ const offer=teacher.offers.find(offer=>offer.language==='en-GB');
+ const data={id:crypto.randomUUID(),kind:'class',teacherId:teacher.id,teacherVersion:teacher.version,offerId:offer.id,
+  language:'en-GB',format:offer.format,name:'Sample Learner',email:'learner@example.com',phone:'+989121234567',message:'British English for work.'};
+ assert.equal((await call(state,'/api/requests','POST',{...data,language:'en-US'})).status,400);
+ const response=await call(state,'/api/requests','POST',data);
+ assert.equal(response.status,200);
+ assert.ok((await response.json()).reference);
+ state.currentAccount='demo-admin';
+ const {requests:[saved]}=await (await call(state,'/api/admin/requests')).json();
+ assert.equal(saved.language,'en-GB');
+ assert.equal(saved.rate,offer.rate);
 });

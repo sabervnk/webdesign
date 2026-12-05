@@ -1,6 +1,6 @@
 'use client';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
-import {isTeachingLanguage} from '@/lib/teaching-languages';
+import {isTeachingLanguage,englishVarieties,selectableTeachingLanguages,type TeachingLanguage} from '@/lib/teaching-languages';
 import {readJson} from '@/lib/client-json';
 import {z} from 'zod';
 import {NumberInput} from '@/components/number-input';
@@ -24,7 +24,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTr
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {Empty,EmptyHeader,EmptyDescription,EmptyContent} from '@/components/ui/empty';
 import {toast} from 'sonner';
-import {languages,languageCodes,localizeArticle,portfolioIdentity,classOfferSchema,storedClassOffers,teachingLanguages,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
+import {languages,contentLanguageCodes,localizeArticle,portfolioIdentity,classOfferSchema,storedClassOffers,teachingLanguages,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
 import {formatMoney,profileNameFields,type Workspace} from '@/lib/model';
 type Lang='fa'|'en';
 function SelectField({value,onChange,label,id,options,lang}:{value:string,onChange:(v:string)=>void,label:string,id?:string,options:(readonly [string,string])[],lang:Lang}){return <Select value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'}><SelectTrigger className="select-input" id={id} aria-label={label}><SelectValue/></SelectTrigger><SelectContent>{options.map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>}
@@ -37,9 +37,9 @@ export function PortfolioItems({title,placeholder,items,onChange,t}:{title:strin
  </fieldset>;
 }
 const formatLabel=(format:ClassOffer['format'],t:T)=>format==='online'?t('آنلاین','Online'):t('حضوری','In person');
-const localeOptions=(t:T)=>languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const);
+const localeOptions=(t:T)=>contentLanguageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const);
 const availableFormats=['online','in-person'] as const;
-function defaultOffer(p:PublicProfileInput,language:ContentLocale,format:ClassOffer['format']):DisplayOffer{
+function defaultOffer(p:PublicProfileInput,language:TeachingLanguage,format:ClassOffer['format']):DisplayOffer{
  return {id:crypto.randomUUID(),language,format,rate:p.rate,currency:p.currency,duration:p.duration};
 }
 function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false}:{
@@ -91,11 +91,14 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
  p:PublicProfileInput;lang:Lang;t:T;onChange:(offers:DisplayOffer[])=>void;onEditLanguages?:()=>void;draftOwner?:string;
 }){
  const rows=storedClassOffers(p);
- const available=teachingLanguages(p);
- const groups=available.map(language=>({language,offers:rows.filter(offer=>offer.language===language)}))
+ const chosen=teachingLanguages(p);
+ const variants=englishVarieties.filter(code=>chosen.includes(code));
+ const available:TeachingLanguage[]=chosen.filter(code=>code!=='en');
+ const groupLanguages=[...new Set([...chosen,...(variants.length&&rows.some(row=>row.language==='en')?['en' as const]:[])])];
+ const groups=groupLanguages.map(language=>({language,offers:rows.filter(offer=>offer.language===language)}))
   .filter(group=>group.offers.length>0);
  const [open,setOpen]=useState(false);
- type EditorState={language:ContentLocale|'';draft?:DisplayOffer;step:'language'|'details'};
+ type EditorState={language:TeachingLanguage|'';draft?:DisplayOffer;step:'language'|'details'};
  const empty:EditorState={language:'',step:'language'};
  const draftKey=draftOwner?'classer:new-class:'+draftOwner:undefined;
  const [{language,draft,step},setEditorState]=useState<EditorState>(empty);
@@ -120,7 +123,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
    else localStorage.removeItem(draftKey);
   }catch{}
  }
- const label=(code:ContentLocale)=>t(languages[code][0],languages[code][1]);
+ const label=(code:TeachingLanguage)=>t(languages[code][0],languages[code][1]);
  function openEditor(next:boolean){
   setOpen(next);
   if(next&&language&&!available.includes(language))updateDraft({...empty,draft});
@@ -155,7 +158,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
      </DialogHeader>
      <form className="class-offer-form" onSubmit={submit}>
       {step==='language'?<label className="field"><span>{t('زبان کلاس','Class language')}</span>
-       <select required value={language} onChange={event=>updateDraft({language:event.target.value as ContentLocale|'',draft,step})}>
+       <select required value={language} onChange={event=>updateDraft({language:event.target.value as TeachingLanguage|'',draft,step})}>
         <option value="" disabled>{t('انتخاب زبان…','Select a language…')}</option>
         {available.map(code=><option key={code} value={code}>{label(code)}</option>)}
        </select>
@@ -188,6 +191,12 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
      <div><strong>{offer.title||t('مدل کلاس','Class option')}</strong><small>{formatLabel(offer.format,t)}</small></div>
      <span className="class-currency-tag">{offer.currency==='USD'?'USD':t('تومان','Toman')}</span>
     </div>
+    {offer.language==='en'&&variants.length>0&&<label className="field"><span>{t('گونهٔ انگلیسی','English variety')}</span>
+     <select value="en" onChange={event=>onChange(rows.map(row=>row.id===offer.id?{...row,language:event.target.value as TeachingLanguage}:row))}>
+      <option value="en" disabled>{t('گونه مشخص نشده','Variety unspecified')}</option>
+      {variants.map(code=><option key={code} value={code}>{label(code)}</option>)}
+     </select>
+    </label>}
     <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t} lang={lang}
      onChange={next=>onChange(rows.map(row=>row.id===next.id?next:row))}/>
     <button className="btn danger" type="button" onClick={()=>onChange(rows.filter(row=>row.id!==offer.id))} data-action="danger">
@@ -215,7 +224,7 @@ export type AccountGenderEditor={gender:NonNullable<PublicProfileInput['gender']
 type TeacherStudioProps={lang:Lang;workspaceProfile:Workspace['profile'];onIdentity:(v:PortfolioIdentity)=>void;account:(editor:AccountGenderEditor)=>React.ReactNode;access:React.ReactNode;extraClasses:React.ReactNode;section?:'settings'|'blog'};
 export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,extraClasses,section='settings'}:TeacherStudioProps){const t=useSiteText(lang);const [profile,setProfile]=useState<Teacher|null>(null),[articles,setArticles]=useState<Article[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);const router=useRouter();const requestedTab=useSearchParams().get('tab');const tab=requestedTab==='account'?'account':'portfolio';useEffect(()=>{if(requestedTab==='articles')router.replace('/journal')},[requestedTab]);const setTab=(v:string)=>router.replace(v==='portfolio'?'/studio':'/studio?tab='+v,{scroll:false});const [picked,setPicked]=useState<ContentLocale>('en');const [editor,setEditor]=useState<Article|{new:true}|null>(null);const [remove,setRemove]=useState<Article|null>(null);const [deleting,setDeleting]=useState(false);
  const [languageSaving,setLanguageSaving]=useState(false);
- const [languageDraft,setLanguageDraft]=useState<ContentLocale[]|null>(null);
+ const [languageDraft,setLanguageDraft]=useState<TeachingLanguage[]|null>(null);
  useEffect(()=>{
   if(!loading&&profile&&requestedTab==='extra-classes')document.getElementById('extra-class-settings')?.scrollIntoView({block:'start'});
  },[loading,profile?.id,requestedTab]);
@@ -251,7 +260,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
   }catch(error){toast.error((error as Error).message)}
   finally{setLanguageSaving(false)}
  }
- const toggleLanguage=(language:ContentLocale,enabled:boolean)=>{
+ const toggleLanguage=(language:TeachingLanguage,enabled:boolean)=>{
   setLanguageDraft(enabled?[...chosenLanguages,language]:chosenLanguages.filter(value=>value!==language));
  };
  const pair={source,target,t};
@@ -298,10 +307,11 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
    <p>{t('زبان‌هایی را انتخاب کنید که تدریس می‌کنید. همین زبان‌ها برای تعریف کلاس در پرتفولیو و در پروفایل عمومی نمایش داده می‌شوند.','Choose the languages you teach. These are the languages shown in your class editor and public profile.')}</p></div></div>
   <form className="studio-form" onSubmit={saveTeachingLanguages}>
    <fieldset className="studio-languages" aria-label={t('زبان‌های قابل تدریس','Languages you can teach')} disabled={languageSaving||saving}>
-    {languageCodes.map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
+    {(selectedLanguages.includes('en')?['en' as const,...selectableTeachingLanguages]:selectableTeachingLanguages).map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
      <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/><TeachingLanguageBadge code={code} lang={lang}/>
     </label>)}
    </fieldset>
+   <p className="small muted">{t('برای کلاس انگلیسی، گونهٔ آمریکایی، بریتانیایی یا هر دو را انتخاب کنید.','For English, choose American English, British English, or both.')}</p>
    {!chosenLanguages.length&&<p className="small muted">{t('دست‌کم یک زبان انتخاب کنید.','Select at least one language.')}</p>}
    <div className="form-actions"><button type="submit" className="btn primary" disabled={!languageDraft?.length||languageSaving||saving}><Check size={16}/>{t('ذخیرهٔ زبان‌های تدریس','Save teaching languages')}</button></div>
   </form>

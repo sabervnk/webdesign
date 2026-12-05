@@ -1,8 +1,8 @@
 import {teachingOwner} from '@/lib/server/teacher-roles';
 import {database} from '@/db/storage';
-import {type Teacher,type Article,type Catalogue,type PublicProfileInput,languageCodes,initialPublicProfile,publicTeachingProfile} from '@/lib/catalogue';
+import {type Teacher,type Article,type Catalogue,type PublicProfileInput,contentLanguageCodes,initialPublicProfile,publicTeachingProfile} from '@/lib/catalogue';
 // Only titles/excerpts go to list views, including in translated content.
-export const articleSummary=(column:'data'|'a.data')=>`json_remove(${column},'$.content',${languageCodes.map(locale=>"'$.translations."+locale+".content'").join(',')})`;
+export const articleSummary=(column:'data'|'a.data')=>`json_remove(${column},'$.content',${contentLanguageCodes.map(locale=>"'$.translations."+locale+".content'").join(',')})`;
 type ProfileRow={id:string,owner_id:string,data:string,published:number,version:number,updated_at:string};
 type ArticleRow={id:string,owner_id:string,teacher_id:string,data:string,status:string,version:number,created_at:string,updated_at:string};
 export function profileView(row:ProfileRow):Teacher{return {...JSON.parse(row.data),id:row.id,published:!!row.published,version:row.version,updatedAt:row.updated_at,photo:'/api/public-photo/'+row.id+'?v='+row.version}}

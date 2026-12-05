@@ -163,7 +163,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      });
     }}/>
    </label>}
-   {data.files.length>0&&<div className="library-filters">
+   {data.files.length>0&&<div className={target?'library-filters':'library-filters list-sticky-tools'}>
     <label className="field"><span>{t('جست‌وجوی فایل','Find a file')}</span>
      <SearchInput value={query} onChange={event=>{setQuery(event.target.value)}}/></label>
     {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>

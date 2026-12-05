@@ -148,3 +148,94 @@ html.dark .public-site{--accent-foreground:var(--primary);--secondary-foreground
 .public-site main[id],.public-site section[id]{scroll-margin-top:100px}
 @media(max-width:850px){.pub-header .pub-mobile-menu{width:42px;height:42px}.pub-mobile-sheet nav a{min-height:46px;display:flex;align-items:center;border-radius:10px;padding-inline:13px}.pub-mobile-sheet nav a:hover{background:var(--accent);color:var(--primary)}}
 @media(max-width:520px){.public-site{padding-block-start:73px}.public-site>.pub-header{height:73px}.public-site>.pub-header.is-scrolled{height:67px}.public-site .pub-back-top{min-height:44px;padding-inline:12px}.pub-back-top span{font-size:13px}}
+
+.teacher-portfolio-redesign{
+ --portfolio-surface:color-mix(in srgb,var(--primary) 6%,var(--card));
+ --portfolio-edge:color-mix(in srgb,var(--primary) 17%,var(--border));
+}
+.teacher-portfolio-redesign .portfolio-heading{
+ display:grid;
+ grid-template-columns:auto minmax(0,1fr);
+ gap:clamp(15px,3vw,34px);
+ align-items:center;
+ padding:clamp(17px,3.5vw,46px);
+ border:1px solid var(--portfolio-edge);
+ border-radius:24px;
+ background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--primary) 12%,transparent),transparent 65%),var(--portfolio-surface);
+}
+.teacher-portfolio-redesign .portfolio-heading h1{font-size:clamp(1.75rem,4vw,3.25rem);line-height:1.2;margin:.35em 0 .24em}
+.teacher-portfolio-redesign .portfolio-heading .pub-face{box-shadow:0 10px 28px #14223820}
+.teacher-portfolio-redesign .portfolio-heading .teaching-languages{display:flex;letter-spacing:normal}
+.teacher-portfolio-redesign .portfolio-layout{
+ grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr);
+ gap:clamp(16px,3vw,32px);
+}
+.teacher-portfolio-redesign .portfolio-layout>*{min-inline-size:0}
+.teacher-portfolio-redesign .portfolio-tabs{display:inline-flex;max-inline-size:100%;border:1px solid var(--border);padding:4px;height:auto;gap:2px}
+.teacher-portfolio-redesign .portfolio-tabs button{display:flex;gap:6px;min-block-size:38px;flex:1;min-inline-size:0}
+.teacher-portfolio-redesign .portfolio-section{
+ border:1px solid var(--border);
+ border-radius:17px;
+ background:var(--card);
+ padding:clamp(14px,2.4vw,27px);
+ margin-block:12px;
+}
+.teacher-portfolio-redesign .portfolio-section h2{display:flex;align-items:center;gap:9px;font-size:1.16rem;margin-block:0 12px}
+.teacher-portfolio-redesign .portfolio-section h2 svg{color:var(--primary);flex:none}
+.portfolio-booking.class-request-card{
+ background:var(--card);
+ border:1px solid var(--portfolio-edge);
+ border-radius:20px;
+ padding:0;
+ overflow:clip;
+ box-shadow:0 10px 32px #14223813;
+ inset-block-start:calc(var(--classer-demo-notice-height,0px) + 84px);
+}
+.portfolio-booking-heading{
+ display:flex;align-items:center;gap:12px;
+ padding:17px;
+ background:var(--portfolio-surface);
+ border-block-end:1px solid var(--portfolio-edge);
+}
+.portfolio-booking-icon{display:grid;place-items:center;flex:none;inline-size:42px;block-size:42px;border-radius:12px;background:var(--primary);color:var(--primary-foreground)}
+.portfolio-booking-heading h2{margin:0;font-size:1.15rem}
+.portfolio-booking-heading p{margin:1px 0 0;color:var(--muted-foreground);font-size:.83rem}
+.portfolio-offer-list{display:grid;gap:9px;border:0;margin:0;min-inline-size:0;padding:14px}
+.portfolio-offer-option{
+ display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+ align-items:center;gap:8px;min-inline-size:0;padding:10px;
+ border:1px solid var(--border);border-radius:12px;cursor:pointer;
+}
+.portfolio-offer-option:is(:hover,:focus-within){border-color:var(--primary)}
+.portfolio-offer-option[data-selected=true]{background:var(--portfolio-surface);border-color:var(--primary)}
+.portfolio-offer-option input{margin:0;accent-color:var(--primary);inline-size:15px;block-size:15px}
+.portfolio-offer-copy{display:grid;gap:4px;min-inline-size:0;overflow-wrap:anywhere}
+.portfolio-offer-copy>strong{font-size:.9rem}
+.portfolio-offer-meta{display:flex;gap:5px 8px;flex-wrap:wrap;align-items:center;font-size:.8rem}
+.portfolio-offer-meta>span:last-child,.portfolio-offer-price small{display:flex;gap:4px;align-items:center;color:var(--muted-foreground)}
+.portfolio-offer-price{text-align:end;display:grid;justify-items:end;gap:3px;font-size:.87rem}
+.portfolio-booking-footer{display:grid;gap:9px;padding:13px 15px;border-block-start:1px solid var(--border)}
+.portfolio-booking-footer p{display:flex;align-items:center;gap:6px;margin:0;color:var(--muted-foreground);font-size:.8rem}
+.portfolio-booking-footer p svg{flex:none}
+@media(max-width:850px){
+ .teacher-portfolio-redesign .portfolio-layout{grid-template-columns:minmax(0,1fr)}
+ .portfolio-booking.class-request-card{grid-row:1;position:static}
+}
+@media(max-width:420px){
+ .teacher-portfolio-redesign .portfolio-heading .pub-face{inline-size:62px;block-size:62px;font-size:1.15rem}
+ .teacher-portfolio-redesign .portfolio-heading{gap:12px;align-items:start}
+ .portfolio-offer-option{grid-template-columns:auto minmax(0,1fr)}
+ .portfolio-offer-price{grid-column:2;display:flex;align-items:center;justify-content:space-between}
+}
+
+.directory-sticky-search {
+ --list-header-height:83px;
+ inline-size:100%;
+ margin-block-end:8px;
+}
+.directory-sticky-search .search-field{min-inline-size:0;max-inline-size:none;border:0}
+.public-site:has(>.pub-header.is-scrolled) .directory-sticky-search{--list-header-height:73px}
+@media(max-width:520px){
+ .directory-sticky-search{--list-header-height:73px}
+ .public-site:has(>.pub-header.is-scrolled) .directory-sticky-search{--list-header-height:67px}
+}

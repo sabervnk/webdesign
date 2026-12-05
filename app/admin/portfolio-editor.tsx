@@ -2,11 +2,11 @@
 import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {useState} from 'react';
 import {useSiteText} from '@/components/site-copy-provider';
-import {articleCategories,teachingLanguages,educationLevels,languageCodes,languages,portfolioItems,type ArticleInput,type ContentLocale,type DisplayOffer,type PublicProfileInput} from '@/lib/catalogue';
+import {articleCategories,teachingLanguages,educationLevels,contentLanguageCodes,languages,portfolioItems,type ArticleInput,type ContentLocale,type DisplayOffer,type PublicProfileInput} from '@/lib/catalogue';
 import {FeeMatrix,PortfolioItems} from '../studio';
 import {Field,Numeric,RecordForm,Select} from './workspace-editor';
 
-const langOptions=languageCodes.map(code=>[code,languages[code][0]] as const);
+const langOptions=contentLanguageCodes.map(code=>[code,languages[code][0]] as const);
 const formats=['online','in-person'] as const;
 const degrees=[['','ثبت نشده'] as const,...(Object.keys(educationLevels) as (keyof typeof educationLevels)[]).map(key=>[key,educationLevels[key][0]] as const)];
 export function PortfolioForm({data,onSave}:{data:PublicProfileInput;onSave:(v:PublicProfileInput)=>Promise<void>}){
