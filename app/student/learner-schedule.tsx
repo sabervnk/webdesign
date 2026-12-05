@@ -1,5 +1,6 @@
 'use client';
 
+import {Pagination,usePagination} from '@/components/pagination';
 import {useMemo,useState} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Clock,FolderOpen,MapPin,Video,CalendarRange,Calendar, List} from 'lucide-react';
 import Link from 'next/link';
@@ -68,6 +69,15 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
  const until=mode==='week'?shiftDay(week,7):shiftDay(calendarWeekStart(shiftDay(month.next,-1)),7);
  const days=mode==='list'?[]:calendarDays(first,until);
  const selectedSessions=daysBySession.get(selected)??[];
+ const agenda=[...daysBySession.values()].reverse().flat();
+ const agendaPage=usePagination(agenda.length,filter);
+ const shownDays=new Map<string,LearnerSession[]>();
+ for(const session of agenda.slice(agendaPage.start,agendaPage.end)){
+  const day=shownDays.get(session.date)??[];
+  day.push(session);
+  shownDays.set(session.date,day);
+ }
+ const dayPage=usePagination(selectedSessions.length,selected+'|'+filter);
  const monthLabel=learnerDate(selected,calendar,{month:'long',year:'numeric'});
  const dayLabel=(day:string)=>learnerDate(day,calendar,{day:'numeric',month:'long'});
  function move(direction:number){
@@ -96,10 +106,11 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
    </select></label>
   </div>
   {mode==='list'?<div className="learner-agenda">
-   {[...daysBySession.entries()].reverse().map(([day,items])=><section key={day}>
+   {[...shownDays].map(([day,items])=><section key={day}>
     <h3>{learnerDate(day,calendar,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
     <div className="learner-lessons">{items.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>
    </section>)}
+   <Pagination value={agendaPage}/>
    {!daysBySession.size&&<p className="learner-empty">جلسه‌ای با این وضعیت پیدا نشد.</p>}
   </div>:<>
    <div className="learner-calendar" data-mode={mode}>
@@ -123,8 +134,9 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
      <div><p>جلسه‌های روز انتخاب‌شده</p><h3><time dateTime={selected}>{learnerDate(selected,calendar)}</time></h3></div>
      <span className="schedule-day-total">{digits.format(selectedSessions.length)} جلسه</span>
     </header>
-    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>:
+    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>:
      <p className="learner-empty">{filter?'در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.':'برای این روز جلسه‌ای ثبت نشده است.'}</p>}
+    <Pagination value={dayPage}/>
    </div>
   </>}
  </section>;

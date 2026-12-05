@@ -4,6 +4,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {CalendarDays,ChevronDown,Clock,RefreshCw} from 'lucide-react';
 import {lastClassroomResponse} from '@/lib/classroom';
+import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
 import {ClassroomTools} from './classroom-tools';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
@@ -44,7 +45,8 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
   view==='archive'
    ?(b.events.at(-1)?.at??'').localeCompare(a.events.at(-1)?.at??'')
    :(a.date+a.time).localeCompare(b.date+b.time));
- const highlightedVisible=visible.some(item=>item.id===highlightId);
+ const page=usePagination(visible.length,view,visible.findIndex(item=>item.id===highlightId));
+ const highlightedVisible=visible.slice(page.start,page.end).some(item=>item.id===highlightId);
  useEffect(()=>{
   if(highlightedVisible&&open===highlightId)highlightedCard.current?.scrollIntoView({block:'nearest'});
  },[highlightedVisible,highlightId,open]);
@@ -76,10 +78,10 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
    :view==='archive'?t('هنوز درخواستی در بایگانی نیست.','There are no archived requests yet.')
    :t('درخواستی در انتظار بررسی نیست.','No requests are awaiting review.')}</div>}
   <ul className="class-request-list" data-density={density}>
-   {visible.map(item=>{
+   {visible.slice(page.start,page.end).map(item=>{
     const expanded=open===item.id;
     return <li className="panel class-request-card" key={item.id} data-conflict={item.conflicts.length>0} ref={highlightId===item.id?highlightedCard:undefined}>
-     <div className="class-request-card-head">
+     <div className="class-request-overview"><div className="class-request-card-head">
       <div><h2 dir="auto">{item.name}</h2><span className="badge">{item.events.at(-1)?.action==='proposalAccepted'&&item.status==='pending'?t('پذیرفته‌شده، منتظر تأیید نهایی','Accepted, awaiting confirmation'):item.status==='rejected'&&lastClassroomResponse(item)?.proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):status[item.status]}</span></div>
       <button className="btn" type="button" aria-expanded={expanded} aria-controls={'review-'+item.id} onClick={()=>setOpen(expanded?'':item.id)}>
        {expanded?t('بستن بررسی','Close review'):t('بررسی درخواست','Review request')}<ChevronDown size={16}/>
@@ -90,7 +92,7 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
       <span><Clock size={16} aria-hidden="true"/><bdi dir="ltr">{item.time}–{endTime(item)}</bdi></span>
       <span>{number.format(item.duration)} {t('دقیقه','min')} · {item.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</span>
      </div>
-     {item.note&&<p className="class-request-note" dir="auto">{item.note}</p>}
+     </div>{item.note&&(density==='regular'||expanded)&&<p className="class-request-note" dir="auto">{item.note}</p>}
      {!expanded&&<ClassroomConflictNotice conflicts={item.conflicts} lang={lang}/>}
      <div id={'review-'+item.id} hidden={!expanded}>
       {expanded&&<>
@@ -101,5 +103,6 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
     </li>;
    })}
   </ul>
+  <Pagination value={page} lang={lang}/>
  </div>;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import {useRouter,useSearchParams} from 'next/navigation';
+import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
 import {useEffect,useMemo,useState} from 'react';
 import {FolderOpen,Send,Trash2,Upload,Pencil,FolderInput} from 'lucide-react';
@@ -46,7 +47,6 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const [expanded,setExpanded]=useState('');
  const [deleting,setDeleting]=useState('');
  const [revoking,setRevoking]=useState('');
- const [page,setPage]=useState(0);
  const [folder,setFolder]=useState<string|null>(null),[organize,setOrganize]=useState<OrganizeAction>();
  const folders=data?.folders??[];
  const routeFolder=useSearchParams().get('folder');
@@ -56,7 +56,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const folderHref=(id:string|null)=>'/class-materials'+(id?'?folder='+encodeURIComponent(id):'');
  function openFolder(id:string|null){
   if(target)setFolder(id);else router.push(folderHref(id),{scroll:false});
-  setPage(0);setQuery('');setPlaying('');setDeleting('');
+  setQuery('');setPlaying('');setDeleting('');
  }
  function openOrganization(action:OrganizeAction){setError('');setOrganize(action)}
  function organizeLibrary(command:LibraryAction){
@@ -132,9 +132,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
   if(sort==='size')return b.size-a.size;
   return sort==='oldest'?a.at.localeCompare(b.at):b.at.localeCompare(a.at);
  });
- const pageSize=16;
- const pages=Math.max(1,Math.ceil(filtered.length/pageSize));
- const currentPage=Math.min(page,pages-1);
+ const page=usePagination(filtered.length,JSON.stringify([activeFolder?.id,query,recipientQuery,type,sort]));
  const students=(workspace?.students??[]).filter(student=>searchKey(student.name).includes(searchKey(recipientSearch)));
 
  return <div className="teacher-file-library" aria-busy={busy}>
@@ -159,23 +157,23 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      if(file.size>maxClassFileBytes){setError(t('حداکثر حجم ۵۰ مگابایت است.','The file limit is 50 MB.'));return}
      void mutate(libraryUrl+'&upload=1'+(activeFolder?'&folder='+encodeURIComponent(activeFolder.id):''),{headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file},uploadedId=>{
       if(uploadedId)setSelected(values=>values.length>=50?values:[...values,uploadedId]);
-      setQuery('');setRecipientQuery('');setType('');setSort('newest');setPage(0);
+      setQuery('');setRecipientQuery('');setType('');setSort('newest');
       setStatus(t('فایل به کتابخانه اضافه شد و برای ارسال انتخاب شده است.','File uploaded and selected for sharing.'));
      });
     }}/>
    </label>}
    {data.files.length>0&&<div className="library-filters">
     <label className="field"><span>{t('جست‌وجوی فایل','Find a file')}</span>
-     <input type="search" value={query} onChange={event=>{setQuery(event.target.value);setPage(0)}}/></label>
+     <input type="search" value={query} onChange={event=>{setQuery(event.target.value)}}/></label>
     {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>
-     <input type="search" value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value);setPage(0)}}/></label>}
+     <input type="search" value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value)}}/></label>}
     <label className="field"><span>{t('نوع فایل','File type')}</span>
-     <select aria-label={t('نوع فایل','File type')} value={type} onChange={event=>{setType(event.target.value);setPage(0)}}>
+     <select aria-label={t('نوع فایل','File type')} value={type} onChange={event=>{setType(event.target.value)}}>
       <option value="">{t('همهٔ انواع','All types')}</option>
       {formats.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
      </select></label>
     <label className="field"><span>{t('مرتب‌سازی','Sort by')}</span>
-     <select aria-label={t('مرتب‌سازی','Sort by')} value={sort} onChange={event=>{setSort(event.target.value);setPage(0)}}>
+     <select aria-label={t('مرتب‌سازی','Sort by')} value={sort} onChange={event=>{setSort(event.target.value)}}>
       {sortOptions.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
      </select></label>
    </div>}
@@ -203,7 +201,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
    {!filtered.length&&<div className="library-empty"><FolderOpen size={23} aria-hidden="true"/>
     <p>{data.files.length?t('فایلی در این نما پیدا نشد.','No files in this view.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
    <div className="classroom-file-list library-file-grid" data-density={density}>
-    {filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize).map(file=>{
+    {filtered.slice(page.start,page.end).map(file=>{
      const isSelected=selected.includes(file.id);
      const sent=!onChatShare&&target&&file.recipients.some(recipient=>recipient.studentId===target.studentId&&recipient.sessionId===target.sessionId&&!recipient.hidden);
      const recipientCount=new Set(file.recipients.map(item=>item.studentId)).size;
@@ -249,11 +247,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      </ClassroomFileCard>;
     })}
    </div>
-   {pages>1&&<nav className="actions library-pagination" aria-label={t('صفحه‌بندی فایل‌ها','File pages')}>
-    <button type="button" className="btn compact" disabled={!currentPage} onClick={()=>setPage(currentPage-1)}>{t('قبلی','Previous')}</button>
-    <span>{number.format(currentPage+1)} / {number.format(pages)}</span>
-    <button type="button" className="btn compact" disabled={currentPage===pages-1} onClick={()=>setPage(currentPage+1)}>{t('بعدی','Next')}</button>
-   </nav>}
+   <Pagination value={page} lang={lang}/>
 
    {target&&<footer className="library-picker-footer">
     <span>{number.format(selected.length)} {t('فایل انتخاب‌شده','files selected')}</span>

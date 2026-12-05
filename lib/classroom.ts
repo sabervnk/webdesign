@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {classroomScheduleSchema as schedule,classroomProposalSchema} from './classroom-schemas.ts';
+import {classroomScheduleSchema as schedule,classroomProposalSchema,extraClassFee,extraClassFeeSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
 import {changeSessionStatus,sessionEndTimestamp,tehranDay} from './session-policy.ts';
 import {classIsPaused} from './class-suspension.ts';
@@ -8,7 +8,7 @@ import {classroomConflictLookup,classroomRequestDays,type ClassroomConflict} fro
 import {timeNumber,validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
- z.object({action:z.literal('request'),id:z.string().uuid(),schedule,revision:z.string().optional()}),
+ z.object({action:z.literal('request'),id:z.string().uuid(),schedule,quote:extraClassFeeSchema.optional(),revision:z.string().optional()}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
  z.object({action:z.literal('acceptProposal'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.literal('markRequestSeen'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
@@ -71,7 +71,7 @@ export function classroomData(w:Workspace,studentId:string,role:Actor){
   return role!=='student'&&session&&editableApprovedSession(request,session,now)
    ?[[request.id,{rate:session.rate,currency:session.currency}]]:[];
  }));
- return {requests,editableFees,files:classroomFiles(w,studentId,role),paused:!!student?.suspended};
+ return {requests,editableFees,files:classroomFiles(w,studentId,role),paused:!!student?.suspended,extraClassPricing:w.extraClassPricing};
 }
 
 export function lastClassroomResponse(request:ClassRequest){
@@ -116,8 +116,11 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
      (row&&(row.hidden||row.events.at(-1)?.action==='proposalAccepted'||!['pending','rejected'].includes(row.status))))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
   if(row&&(row.status==='pending'||action.revision!==undefined)&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
   if(action.schedule.date<today||!upcoming(action.schedule,Date.parse(now))||action.schedule.date>shiftDay(today,classroomRequestDays)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
-  const next={...row,...action.schedule,id:action.id,studentId,status:'pending' as const,
-   events:[...(row?.events??[]),{action:row?.status==='pending'?'requestEdited':row?'resubmitted':'requested',at:now,note:'',schedule:action.schedule}].slice(-100)};
+  const quote=extraClassFee(w.extraClassPricing,action.schedule.date,action.schedule.type);
+  if(w.extraClassPricing&&!quote)throw Error('معلم برای این روز و نوع کلاس پذیرش تک‌جلسه ندارد. / Extra classes of this format are unavailable on this day.');
+  if(quote?.rate!==action.quote?.rate||quote?.currency!==action.quote?.currency)throw Error('تعرفه تغییر کرده است. برای مشاهدهٔ مبلغ جدید صفحه را تازه‌سازی کنید. / Refresh to see the updated fee.');
+  const next={...row,...action.schedule,quote,id:action.id,studentId,status:'pending' as const,
+   events:[...(row?.events??[]),{action:row?.status==='pending'?'requestEdited':row?'resubmitted':'requested',at:now,note:'',schedule:action.schedule,quote}].slice(-100)};
   return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
  }
  if(!row||(role==='student'&&row.hidden))throw Error('درخواست پیدا نشد.');
@@ -141,8 +144,8 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
    throw Error('زمان پیشنهادی دیگر آزاد نیست. / The proposed time is no longer available.');
   }
   return {...w,classRequests:requests.map(item=>item===row?{
-   ...row,date:slot.date,time:slot.time,status:'pending',
-   events:[...row.events,{action:'proposalAccepted',at:now,note:'',proposal:latest.proposal}].slice(-100),
+   ...row,date:slot.date,time:slot.time,quote:latest.quote,status:'pending',
+   events:[...row.events,{action:'proposalAccepted',at:now,note:'',proposal:latest.proposal,quote:latest.quote}].slice(-100),
   }:item)};
  }
  if(action.action==='requestVisibility'||action.action==='removeRequest'){
@@ -164,6 +167,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  }else if(role==='student'||(row.status!=='pending'&&!changingFee&&!changingReason))throw Error('درخواست در انتظار بررسی نیست.');
  let openCourses=w.openCourses;
  let sessionId=row.sessionId;
+ let proposalQuote:ClassRequest['quote'];
  let fee:ClassRequest['events'][number]['fee'];
  if((action.action==='approve'||action.action==='reject')&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
  if(action.action==='reject'){
@@ -174,6 +178,8 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
       !upcoming(slot,Date.parse(now))||timeNumber(slot.time)+slot.duration>1440){
     throw Error('تاریخ و ساعت پیشنهادی معتبر نیست. / Choose a valid future time.');
    }
+   proposalQuote=extraClassFee(w.extraClassPricing,slot.date,row.type);
+   if(w.extraClassPricing&&!proposalQuote)throw Error('این روز برای نوع کلاس درخواستی فعال نیست. / This format is unavailable on the proposed day.');
    if(classroomConflictLookup(w,today,slot.date)(slot).length){
     throw Error('زمان پیشنهادی با برنامهٔ کلاس‌های معلم تداخل دارد. / This proposed time overlaps a class.');
    }
@@ -182,11 +188,13 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  if(action.action==='approve'){
   const approved=changingFee?linked:undefined;
   const schedule=approved??row;
-  const currency=approved?.currency??student?.currency;
+  const quote=approved?undefined:row.quote;
+  const currency=approved?.currency??quote?.currency??student?.currency;
   if(!student||student.suspended||!currency||schedule.date<today||!upcoming(schedule,Date.parse(now)))throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
-  if(!validMoney(action.rate,currency))throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار حداکثر دو رقم اعشار داشته باشد.');
-  fee={rate:action.rate,currency};
-  const pricing={version:2 as const,baseRate:action.rate,baseDuration:schedule.duration,currency};
+  const rate=quote?.rate??action.rate;
+  if(!validMoney(rate,currency))throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار حداکثر دو رقم اعشار داشته باشد.');
+  fee={rate,currency};
+  const pricing={version:2 as const,baseRate:rate,baseDuration:schedule.duration,currency};
   if(approved){
    sessions=w.sessions.map(session=>session===approved?{...session,...fee,pricing}:session);
   }else{
@@ -205,7 +213,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  const status: 'approved'|'rejected'|'cancelled'=action.action==='approve'?'approved':action.action==='reject'?'rejected':'cancelled';
  const eventAction=changingFee?'feeEdited':changingReason?'responseEdited':status;
  const next={...w,sessions,openCourses,classRequests:requests.map(item=>item===row?{
-  ...row,status,sessionId,events:[...row.events,{action:eventAction,at:now,note:action.action==='reject'?action.reason:'',...(action.action==='reject'&&action.proposal?{proposal:action.proposal}:{}),...(fee?{fee}:{})}].slice(-100),
+  ...row,status,sessionId,events:[...row.events,{action:eventAction,at:now,note:action.action==='reject'?action.reason:'',...(action.action==='reject'&&action.proposal?{proposal:action.proposal,quote:proposalQuote}:{}),...(fee?{fee}:{})}].slice(-100),
  }:item)};
  validateWorkspace(next,w);
  return next;

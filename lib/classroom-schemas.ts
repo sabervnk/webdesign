@@ -6,12 +6,25 @@ export const classroomProposalSchema=z.object({
 export const classroomScheduleSchema=classroomProposalSchema.extend({
  duration:z.number().int().min(15).max(300),type:z.enum(['online','in-person']),note:z.string().trim().max(1200),
 });
+export const extraClassFeeSchema=z.object({
+ rate:z.number().min(0).max(100000000),currency:z.enum(['TOMAN','USD']),
+}).strict().refine(({rate,currency})=>currency==='TOMAN'?Number.isInteger(rate):Math.abs(Math.round(rate*100)-rate*100)<0.00001);
+export const extraClassPricingSchema=z.object({
+ currency:z.enum(['TOMAN','USD']),
+ days:z.array(z.object({online:z.number().nullable(),'in-person':z.number().nullable()}).strict()).length(7),
+}).strict().refine(({currency,days})=>days.every(day=>Object.values(day).every(rate=>rate===null||extraClassFeeSchema.safeParse({rate,currency}).success)));
+export type ExtraClassPricing=z.infer<typeof extraClassPricingSchema>;
+export type ExtraClassFee=z.infer<typeof extraClassFeeSchema>;
+export function extraClassFee(pricing:ExtraClassPricing|undefined,date:string,type:'online'|'in-person'):ExtraClassFee|undefined{
+ const rate=pricing?.days[new Date(date+'T12:00:00Z').getUTCDay()]?.[type];
+ return pricing&&rate!=null?{rate,currency:pricing.currency}:undefined;
+}
 export const classRequestSchema=classroomScheduleSchema.extend({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),
  status:z.enum(['pending','approved','rejected','cancelled']),
- hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
+ quote:extraClassFeeSchema.optional(),hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
  seen:z.object({teacher:z.string().max(80).optional(),student:z.string().max(80).optional()}).optional(),
- events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),proposal:classroomProposalSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
+ events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),proposal:classroomProposalSchema.optional(),quote:extraClassFeeSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
 });
 const fileMetadataSchema=z.object({
  id:z.string().uuid(),name:z.string().max(180),type:z.string().max(120),

@@ -5,6 +5,7 @@ import {FileText,FolderOpen,Send,Upload} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from './ui/dialog';
+import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
 import {displayDate} from '@/lib/date-display';
 import {maxClassFileBytes} from '@/lib/classroom-file';
@@ -63,6 +64,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const effectiveFilter=filter&&filter!=='general'&&!sessions.has(filter)?'':filter;
  const files=(data?.files??[]).filter(file=>!effectiveFilter||
   (effectiveFilter==='general'?!file.sessionId:file.sessionId===effectiveFilter)).sort((a,b)=>b.at.localeCompare(a.at));
+ const page=usePagination(files.length,base+'|'+effectiveFilter);
  const act=(action:'removeFile'|'fileVisibility',id:string,hidden?:boolean)=>
   mutate(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hidden})});
 
@@ -116,7 +118,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
    </div>:<p className="small muted">{t('فایلی بارگذاری نشده است.','No files yet.')}</p>)}
    {files.length>0&&<ViewDensity value={density} onChange={setDensity} lang={lang}/>}
    <div className="classroom-file-list" data-density={density}>
-    {files.map(file=>{
+    {files.slice(page.start,page.end).map(file=>{
      const url=base+'&file='+encodeURIComponent(file.id);
      const session=file.sessionId?sessions.get(file.sessionId):undefined;
      return <ClassroomFileCard key={file.id} file={file} url={url} lang={lang} playing={playing===file.id}
@@ -130,6 +132,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
       </>)}>{!sessionId&&<p className="small muted">{session?timeLabel(session):file.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</p>}</ClassroomFileCard>;
     })}
    </div>
+   <Pagination value={page} lang={lang}/>
   </>}
   </div>
   {sessionTeacher&&canSend&&<footer className="session-material-footer">
