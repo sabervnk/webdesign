@@ -13,6 +13,10 @@ type AmountInputProps=Omit<ComponentProps<'input'>,'type'|'value'|'defaultValue'
 const ungroup=(value:string)=>value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/٫/g,'.').replace(/[,٬\s]/g,'');
 const group=(raw:string)=>raw.replace(/^\d+/,whole=>whole.replace(/\B(?=(\d{3})+(?!\d))/g,','));
 
+export function amountExample(currency:Currency,lang:'fa'|'en'){
+ return currency==='USD'?(lang==='fa'?'۲۵٫۰۰':'25.00'):(lang==='fa'?'۲۵۰٬۰۰۰':'250,000');
+}
+
 export function AmountInput({value,currency,onAmountChange,max=100000000,showValue=false,placeholder='0',...props}:AmountInputProps){
  const [edited,setEdited]=useState(false);const [draft,setDraft]=useState(String(value));
  const raw=draft===''&&(value===''||Number(value)===0)?'':typeof value==='string'?value:Number(draft)===value?draft:String(value);

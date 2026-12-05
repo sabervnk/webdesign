@@ -28,11 +28,36 @@
 .studio-teaching-languages .studio-languages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:8px;padding:0}
 .studio-language-choice{padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--background);cursor:pointer}
 .studio-language-choice[data-selected=true]{border-color:var(--primary);background:var(--accent)}
-.studio-teaching-language-summary{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-block-end:14px}
-.studio-teaching-language-summary>div{display:flex;flex-wrap:wrap;gap:6px}
 .studio-class-section .extra-class-settings{margin-block-start:18px;padding:clamp(10px,2vw,16px);border:1px solid var(--border);background:var(--background);border-radius:14px;scroll-margin-block-start:6rem}
 .extra-class-heading{display:flex;align-items:flex-start;gap:10px;margin-block-end:14px}
 .extra-class-heading .class-option-number{flex:none}
 .extra-class-heading h3{font-size:1rem;margin:0}
 .extra-class-heading p{color:var(--muted-foreground);font-size:.84rem;margin:5px 0 0}
 .extra-class-form .extra-class-day.studio-fee-row{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:10px;margin:0;padding:10px;background:var(--card)}
+
+.studio-class-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-block:8px 12px}
+.studio-fees .studio-fee-language{margin-block:0 12px}
+.studio-fees .studio-language-heading{margin-block:0;padding-block-end:8px}
+.class-offer-dialog{max-block-size:calc(100dvh - 28px);overflow:auto}
+.class-offer-dialog [data-slot="dialog-header"]{text-align:start}
+.class-offer-form,.class-offer-fields{display:grid;gap:12px}
+.class-offer-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.class-offer-fields .class-offer-name{grid-column:1/-1}
+.class-offer-dialog .field{min-inline-size:0}
+.class-offer-dialog .field :is(input,select){inline-size:100%;min-inline-size:0;padding:9px 11px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
+.extra-class-amount{min-inline-size:0;position:relative}
+.extra-class-amount>span{position:absolute;inset-inline-end:7px;inset-block-start:50%;transform:translateY(-50%);color:var(--muted-foreground);font-size:.72rem;pointer-events:none}
+.extra-class-amount .class-fee-input,.field .class-fee-input,.class-offer-dialog .class-fee-input{
+ min-block-size:38px;min-inline-size:0;border:1px solid var(--border);border-radius:9px;background:var(--background);padding:7px 9px;
+ font-variant-numeric:tabular-nums;
+}
+.extra-class-amount .class-fee-input{padding-inline-end:42px}
+.extra-class-amount:dir(rtl) .class-fee-input{padding-inline:42px 8px}
+.class-fee-input::placeholder{color:var(--muted-foreground);opacity:1}
+.extra-class-amount .class-fee-input:focus,.field .class-fee-input:focus,.class-offer-dialog .class-fee-input:focus{
+ border-color:var(--primary);outline:2px solid color-mix(in srgb,var(--primary) 30%,transparent);outline-offset:1px;
+}
+@media(max-width:420px){
+ .class-offer-fields{grid-template-columns:minmax(0,1fr)}
+ .extra-class-amount .class-fee-input,.extra-class-amount>span{font-size:.75rem}
+}

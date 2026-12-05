@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import {CalendarPlus} from 'lucide-react';
-import {AmountInput} from './amount-input';
+import {AmountInput,amountExample} from './amount-input';
 import {extraClassPricingSchema,type ExtraClassPricing} from '@/lib/classroom-schemas';
 
 const weekdays=[['یکشنبه','Sunday'],['دوشنبه','Monday'],['سه‌شنبه','Tuesday'],
@@ -45,7 +45,11 @@ export function ExtraClassSettings({pricing,currency,lang,busy,onSave}:{
       const change=(next:string|null)=>setRows(list=>list.map((row,index)=>index===day?{...row,[format]:next}:row));
       return <div className="extra-class-format" key={format}>
        <label><input type="checkbox" checked={rate!==null} onChange={event=>change(event.target.checked?'':null)}/> {t(fa,en)}</label>
-       {rate!==null&&<AmountInput aria-label={t(weekdays[day][0],weekdays[day][1])+' · '+t(fa,en)} required showValue currency={unit} value={rate} onAmountChange={change}/>}
+       {rate!==null&&<div className="extra-class-amount">
+        <AmountInput aria-label={t(weekdays[day][0],weekdays[day][1])+' · '+t(fa,en)+' · '+(unit==='USD'?t('دلار','USD'):t('تومان','Toman'))}
+         className="class-fee-input" required showValue currency={unit} value={rate} placeholder={amountExample(unit,lang)} onAmountChange={change}/>
+        <span aria-hidden="true">{unit==='USD'?t('دلار','USD'):t('تومان','Toman')}</span>
+       </div>}
       </div>;
      })}
     </fieldset>)}</div>

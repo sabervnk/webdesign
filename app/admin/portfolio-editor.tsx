@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {useSiteText} from '@/components/site-copy-provider';
-import {articleCategories,classOffers,educationLevels,languageCodes,languages,portfolioItems,type ArticleInput,type ContentLocale,type DisplayOffer,type PublicProfileInput} from '@/lib/catalogue';
+import {articleCategories,teachingLanguages,educationLevels,languageCodes,languages,portfolioItems,type ArticleInput,type ContentLocale,type DisplayOffer,type PublicProfileInput} from '@/lib/catalogue';
 import {FeeMatrix,PortfolioItems} from '../studio';
 import {Field,Numeric,RecordForm,Select} from './workspace-editor';
 
@@ -13,7 +13,12 @@ export function PortfolioForm({data,onSave}:{data:PublicProfileInput;onSave:(v:P
  return <RecordForm value={data} save={onSave} fields={(p,set)=>{
   const source=p.contentLocale??'fa',target=source===picked?(source==='en'?'fa':'en'):picked,tr=p.translations?.[target]??{};
   function translate(key:keyof typeof tr,value:string|string[]){set({translations:{...p.translations,[target]:{...tr,[key]:value}}})}
-  function fees(offers:DisplayOffer[]){return {offers,formats:formats.filter(f=>offers.some(o=>o.format===f))}}
+  const selectedLanguages=teachingLanguages(p);
+  function fees(offers:DisplayOffer[]){
+   return {offers,teachingLanguages:selectedLanguages,
+    languages:offers.length?[...new Set(offers.map(offer=>offer.language))]:selectedLanguages,
+    formats:formats.filter(format=>offers.some(offer=>offer.format===format))};
+  }
   const textFields=[['name','نام نمایشی',100],['headline','عنوان',150],['city','شهر',100],['bio','معرفی',5000],['educationField','رشتهٔ تحصیلی',2000]] as const;
   return <div className="account-fields">
    <div className="form-grid"><Select label="زبان اصلی" value={source} onChange={contentLocale=>set({contentLocale})} items={langOptions}/><Select label="ویرایش ترجمه" value={target} onChange={setPicked} items={langOptions.filter(([code])=>code!==source)}/></div>
@@ -27,11 +32,9 @@ export function PortfolioForm({data,onSave}:{data:PublicProfileInput;onSave:(v:P
     return [<PortfolioItems key={field} title={label} placeholder="مورد جدید" items={portfolioItems(p,key)} t={t} onChange={items=>set({[field]:items})}/>,
     <PortfolioItems key={field+'-tr'} title={label+' · '+languages[target][0]} placeholder="مورد جدید" items={tr[field]??[]} t={t} onChange={items=>translate(field,items)}/>]
    })}</div>
-   <fieldset className="admin-fieldset"><legend>زبان‌های تدریس</legend><div className="actions">{langOptions.map(([code,label])=><label key={code}><input type="checkbox" checked={p.languages.includes(code)} onChange={e=>{
-    const enabled=e.target.checked,rows=classOffers(p);
-    const offers=enabled?[...rows,{language:code,format:'online' as const,rate:p.rate,currency:p.currency,duration:p.duration}]:rows.filter(o=>o.language!==code);
-    set({languages:enabled?[...p.languages,code]:p.languages.filter(l=>l!==code),...fees(offers)});
-   }}/> {label}</label>)}</div></fieldset>
+   <fieldset className="admin-fieldset"><legend>زبان‌های تدریس</legend><div className="actions">{langOptions.map(([code,label])=><label key={code}><input type="checkbox" checked={selectedLanguages.includes(code)}
+    disabled={selectedLanguages.length===1&&selectedLanguages.includes(code)}
+    onChange={event=>set({teachingLanguages:event.target.checked?[...selectedLanguages,code]:selectedLanguages.filter(language=>language!==code)})}/> {label}</label>)}</div></fieldset>
    <FeeMatrix p={p} lang="fa" t={t} onChange={offers=>set(fees(offers))}/>
    <label><input type="checkbox" checked={p.published} onChange={e=>set({published:e.target.checked})}/> پرتفولیو منتشر شود</label>
   </div>;
