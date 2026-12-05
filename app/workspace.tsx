@@ -215,7 +215,7 @@ export default function TeacherWorkspace(){
   setScrollDay(day);
  }
  useLayoutEffect(()=>{
-  if(route!=='schedule'||scheduleView!=='week')return;
+  if(!loaded||route!=='schedule'||scheduleView!=='week')return;
   const panel=schedulePanel.current,header=stickyWeekHeader.current;
   if(!panel||!header)return;
   const measure=()=>panel.style.setProperty('--teacher-calendar-header-height',header.getBoundingClientRect().height+'px');
@@ -223,7 +223,7 @@ export default function TeacherWorkspace(){
   const observer=new ResizeObserver(measure);
   observer.observe(header);
   return()=>observer.disconnect();
- },[route,scheduleView]);
+ },[loaded,route,scheduleView]);
  useLayoutEffect(()=>{
   if(route!=='schedule'||scheduleView!=='week'||!scrollDay)return;
   const day=dayNodes.current.get(scrollDay);
