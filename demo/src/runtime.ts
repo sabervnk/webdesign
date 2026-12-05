@@ -1,6 +1,6 @@
 import {messageAction,shareMessageFiles,visibleMessageFiles} from '../../lib/message-actions';
 import {learnerDashboard} from '../../lib/learner-dashboard';
-import {attachmentStorage,libraryActionSchema,libraryFiles,libraryReport,updateLibrary} from '../../lib/class-library';
+import {attachmentStorage,libraryActionSchema,libraryFiles,libraryFolder,libraryReport,updateLibrary} from '../../lib/class-library';
 import {byteRange} from '../../lib/byte-range';
 import {classroomProposalDay} from '../../lib/classroom-conflicts';
 import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '../../lib/classroom';
@@ -88,6 +88,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p==='/api/classroom'){
   if(!a)throw new DemoError('ورود لازم است.',401);
+  if(method==='GET'&&url.searchParams.has('pending')){
+   if(a.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
+   const requests=s.workspaces[a.id]?.data.classRequests??[];
+   return json({count:settings.requests?requests.filter(request=>request.status==='pending'&&!request.hidden).length:0});
+  }
   const studentId=a.role==='student'?a.student_id:url.searchParams.get('student');
   const teacherId=a.role==='student'?a.teacher_id:a.role==='admin'?url.searchParams.get('owner'):a.id;
   const doc=requireValue(s.workspaces[teacherId??'']);
@@ -133,6 +138,8 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    if(!library&&sessionId!==undefined&&!doc.data.sessions.some(session=>session.id===sessionId&&session.studentId===student!.id)){
     throw new DemoError('این جلسه در پروندهٔ شاگرد پیدا نشد.',404);
    }
+   let folderId:string|undefined;
+   try{folderId=library?libraryFolder(doc.data,url.searchParams.get('folder')):undefined}catch(error){throw new DemoError((error as Error).message,404)}
    if(library?(doc.data.classLibrary?.length??0)>=1000:(doc.data.classFiles?.length??0)>=5000)throw new DemoError('ظرفیت فایل‌ها تکمیل شده است.',409);
    if(Number(request.headers.get('content-length'))>maxClassFileBytes)throw new DemoError('حداکثر حجم ۵۰ مگابایت است.',413);
    const blob=await request.blob();
@@ -145,7 +152,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    }
    const fileId=crypto.randomUUID();
    uploadedId=fileId;
-   const record={name:file.name,type:file.type,id:fileId,at:now(),size:blob.size};
+   const record={name:file.name,type:file.type,id:fileId,at:now(),size:blob.size,...(folderId?{folderId}:{})};
    await blobs.put(classBlobKey(teacherId!,student?.id,fileId),blob);
    doc.data=library?{...doc.data,classLibrary:[...(doc.data.classLibrary??[]),record]}:
     {...doc.data,classFiles:[...(doc.data.classFiles??[]),{...record,studentId:student!.id,sessionId}]};
@@ -171,10 +178,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   return result();
  }
  if(p==='/api/workspace'){
-  const doc=requireValue(s.workspaces[id]);
-  if(method==='PUT'){versionCheck(b.version,doc.version);const next=workspaceSchema.parse(b.data);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
+  if(a?.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
+  const doc=requireValue(s.workspaces[a.id]);
+  if(method==='PUT'){versionCheck(b.version,doc.version);const next=workspaceSchema.parse(b.data);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;next.classFolders=doc.data.classFolders;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
   if(method==='GET'){const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}}
-  return json({ownerId:id,data:doc.data,version:doc.version,isAdmin:a?.role==='admin',localAccount:true,classroomSettings:settings,portfolioIdentity:portfolioIdentity(requireValue(s.teachers.find(t=>t.id===id)))});
+  return json({ownerId:a.id,data:doc.data,version:doc.version,isAdmin:false,localAccount:true,classroomSettings:settings,portfolioIdentity:portfolioIdentity(requireValue(s.teachers.find(t=>t.id===a.id)))});
  }
  if(p==='/api/studio')return json({profile:requireValue(s.teachers.find(t=>t.id===id)),articles:s.articles.filter(x=>x.teacherId===id)});
  if(p==='/api/studio/profile'){
@@ -232,7 +240,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/admin/overview')return json({counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});
  if(p==='/api/admin/teachers'){
   if(method==='GET'){if(url.searchParams.has('article')){const article=requireValue(s.articles.find(x=>x.id===url.searchParams.get('article')));return json({article:{id:article.id,data:article,version:article.version}})}return url.searchParams.get('id')?json(teacherDetail(s,id)):json({teachers:s.teachers.map(t=>({id:t.id,name:t.name,published:Number(t.published),kind:'teacher',hasAccount:true,username:s.accounts.find(a=>a.id===t.id)?.username,email:s.workspaces[t.id]?.data.profile.email,active:1})),superAdmin:true})}
-  if(b.kind==='workspace'||b.type==='workspace'){const doc=requireValue(s.workspaces[id]);versionCheck(b.version,doc.version);const data=workspaceSchema.parse(b.data);data.classRequests=doc.data.classRequests;data.classFiles=doc.data.classFiles;data.classLibrary=doc.data.classLibrary;validateWorkspace(data,doc.data);doc.data=data;doc.version++;return json({ok:true,version:doc.version})}
+  if(b.kind==='workspace'||b.type==='workspace'){const doc=requireValue(s.workspaces[id]);versionCheck(b.version,doc.version);const data=workspaceSchema.parse(b.data);data.classRequests=doc.data.classRequests;data.classFiles=doc.data.classFiles;data.classLibrary=doc.data.classLibrary;data.classFolders=doc.data.classFolders;validateWorkspace(data,doc.data);doc.data=data;doc.version++;return json({ok:true,version:doc.version})}
   if(b.kind==='profile'||b.type==='profile'){const profile=requireValue(s.teachers.find(t=>t.id===id));versionCheck(b.version,profile.version);Object.assign(profile,publicProfileSchema.parse(b.data),{version:profile.version+1});return json({ok:true,version:profile.version})}
   if(b.kind==='article'||b.type==='article'){const article=requireValue(s.articles.find(x=>x.id===b.articleId));Object.assign(article,articleSchema.parse(b.data),{version:article.version+1});return json({ok:true,version:article.version})}
   return json(teacherDetail(s,id));

@@ -54,8 +54,15 @@ test('private materials, ranged playback and the request lifecycle honor classro
   const download=await call('one',filePath+'&download=1');
   assert.match(download.headers.get('Content-Disposition'),/^attachment/);
   const library='/api/classroom?library=1';
+  const folderId=crypto.randomUUID(),childId=crypto.randomUUID();
+  assert.equal((await action('one',library,{action:'createFolder',id:folderId,parentId:null,name:'Student folder'})).status,403);
+  const created=await action('teacher',library,{action:'createFolder',id:folderId,parentId:null,name:'Exercises'});
+  assert.equal(created.status,200,await created.clone().text());
+  assert.equal((await action('teacher',library,{action:'createFolder',id:childId,parentId:folderId,name:'Week 1'})).status,200);
+  assert.equal((await action('teacher',library,{action:'moveFolder',id:folderId,parentId:childId})).status,400);
+  assert.equal((await action('teacher',library,{action:'renameFolder',id:folderId,name:'Speaking'})).status,200);
   const blob='ID3one object';
-  const libraryUpload=await call('teacher',library+'&upload=1',{method:'POST',headers:{
+  const libraryUpload=await call('teacher',library+'&upload=1&folder='+childId,{method:'POST',headers:{
    'X-File-Name':'shared.mp3','Content-Type':'application/octet-stream','Content-Length':String(blob.length),
   },body:blob});
   assert.equal(libraryUpload.status,200,await libraryUpload.clone().text());
@@ -69,6 +76,18 @@ test('private materials, ranged playback and the request lifecycle honor classro
   assert.equal(await (await call('one',learner+'&file='+elenaFile)).text(),blob);
   assert.equal(await (await call('two',learner+'&file='+danielFile)).text(),blob);
   assert.equal((await call('two',learner+'&file='+elenaFile)).status,404);
+  const renamed=await action('teacher',library,{action:'renameFile',id:libraryId,name:'Listening'});
+  assert.equal(renamed.status,200,await renamed.clone().text());
+  assert.equal((await action('teacher',library,{action:'moveFiles',ids:[libraryId],folderId:folderId})).status,200);
+  const removedFolder=await action('teacher',library,{action:'deleteFolder',id:folderId});
+  assert.equal(removedFolder.status,200,await removedFolder.clone().text());
+  const report=await removedFolder.json();
+  assert.equal(report.files.find(item=>item.id===libraryId).folderId,undefined);
+  assert.equal(report.folders.find(item=>item.id===childId).parentId,undefined);
+  const afterMove=await call('two',learner+'&file='+danielFile+'&download=1');
+  assert.match(afterMove.headers.get('Content-Disposition'),/Listening\.mp3/);
+  assert.equal(await afterMove.text(),blob);
+
   const bucket=await mf.getR2Bucket('BUCKET');
   assert.equal((await bucket.list({prefix:'class-library/teacher-a/'})).objects.length,1);
   assert.equal((await action('teacher',teacher,{action:'removeFile',id:elenaFile})).status,200);

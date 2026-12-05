@@ -27,7 +27,7 @@ export async function PUT(r:Request){
  const parsed=workspaceSchema.safeParse(body.data);if(!parsed.success||!Number.isSafeInteger(body.version))return json({error:'لطفاً فیلدها را بررسی کنید. / Please check the form fields.'},400);
  const db=database(),row=await db.prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id = ?').bind(id).first<{data:string,version:number}>();if(!row||row.version!==body.version)return json({error:'اطلاعات در پنجره دیگری تغییر کرده است. ابتدا تازه‌سازی کنید. / Workspace changed in another tab. Reload before saving.'},409);
  const previous=workspaceSchema.parse(JSON.parse(row.data)),policy=await commissionPolicy(id);
- parsed.data.classRequests=previous.classRequests;parsed.data.classFiles=previous.classFiles;parsed.data.classLibrary=previous.classLibrary;
+ parsed.data.classRequests=previous.classRequests;parsed.data.classFiles=previous.classFiles;parsed.data.classLibrary=previous.classLibrary;parsed.data.classFolders=previous.classFolders;
  const contactChanged=parsed.data.profile.email!==previous.profile.email||parsed.data.profile.phone!==previous.profile.phone;if(body.requireContact===true||contactChanged){const contact=profileContact(parsed.data.profile.email,parsed.data.profile.phone);if(!contact.valid)return json({error:'ایمیل و شماره موبایل معتبر الزامی است. / A valid email and mobile number are required.'},400);Object.assign(parsed.data.profile,contact.value);}
  const requestOrigins=new Map(previous.sessions.map(s=>[s.id,s.sourceRequestId]));
  if(parsed.data.sessions.some(s=>s.sourceRequestId!==requestOrigins.get(s.id)))return json({error:'Request origin is server managed.'},400);

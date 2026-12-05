@@ -288,3 +288,45 @@
  color:var(--primary);border-color:color-mix(in srgb,var(--primary) 25%,var(--border));
  background:color-mix(in srgb,var(--primary) 10%,var(--card));border-radius:999px;font-weight:750;
 }
+
+/* Tone is reinforced by the icon and message wording. */
+.dashboard-notice{--notice-bg:#eff6ff;--notice-ink:#163c77;--notice-edge:#3567a6;--notice-icon:#dceaff;
+ display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:10px 13px;
+ padding:12px 14px;margin-block-end:13px;border:1px solid color-mix(in srgb,var(--notice-edge) 36%,var(--notice-bg));
+ border-inline-start:4px solid var(--notice-edge);border-radius:12px;background:var(--notice-bg);color:var(--notice-ink);
+}
+.dashboard-notice[data-tone=request]{--notice-bg:#f3ecff;--notice-ink:#4b277f;--notice-edge:#7543ab;--notice-icon:#e7d8ff}
+.dashboard-notice[data-tone=warning]{--notice-bg:#fff4dc;--notice-ink:#634005;--notice-edge:#99600c;--notice-icon:#ffe4ac}
+.dashboard-notice[data-tone=error]{--notice-bg:#fff0ef;--notice-ink:#7b2426;--notice-edge:#ad4142;--notice-icon:#ffe0de}
+.dashboard-notice[data-tone=success]{--notice-bg:#ecf8ef;--notice-ink:#215839;--notice-edge:#397b53;--notice-icon:#d9eedf}
+.dark .dashboard-notice,[data-theme=dark] .dashboard-notice{--notice-bg:#172840;--notice-ink:#d5e7ff;--notice-edge:#8eb8f5;--notice-icon:#243b60}
+.dark .dashboard-notice[data-tone=request],[data-theme=dark] .dashboard-notice[data-tone=request]{--notice-bg:#2e2146;--notice-ink:#edddff;--notice-edge:#bd97f4;--notice-icon:#49336b}
+.dark .dashboard-notice[data-tone=warning],[data-theme=dark] .dashboard-notice[data-tone=warning]{--notice-bg:#342717;--notice-ink:#ffe8b2;--notice-edge:#e4b460;--notice-icon:#4f391e}
+.dark .dashboard-notice[data-tone=error],[data-theme=dark] .dashboard-notice[data-tone=error]{--notice-bg:#3c2227;--notice-ink:#ffdce0;--notice-edge:#f29da3;--notice-icon:#573239}
+.dark .dashboard-notice[data-tone=success],[data-theme=dark] .dashboard-notice[data-tone=success]{--notice-bg:#17362b;--notice-ink:#d3f4de;--notice-edge:#8bd5a8;--notice-icon:#284b39}
+.dashboard-notice-icon{display:grid;place-items:center;inline-size:40px;block-size:40px;border-radius:10px;background:var(--notice-icon)}
+.dashboard-notice-copy{min-inline-size:0;overflow-wrap:anywhere}
+.dashboard-notice-copy strong{font-size:.96rem}
+.dashboard-notice-copy p{font-size:.83rem;margin:3px 0 0}
+.dashboard-notice .dashboard-notice-action .btn{color:var(--notice-ink);background:var(--notice-bg);border:1px solid var(--notice-edge);min-block-size:38px;white-space:normal}
+.dashboard-notice .dashboard-notice-action .btn:hover{background:var(--notice-icon)}
+@media(max-width:520px){
+ .dashboard-notice{grid-template-columns:36px minmax(0,1fr);padding:11px;gap:8px 10px}
+ .dashboard-notice-icon{inline-size:36px;block-size:36px}
+ .dashboard-notice-action{grid-column:2}
+}
+
+.library-folders{display:grid;gap:12px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.library-folders-heading,.library-folders-heading nav{display:flex;align-items:center;flex-wrap:wrap;gap:7px}
+.library-folders-heading{justify-content:space-between;min-inline-size:0}
+.library-folders-heading nav .btn{max-inline-size:100%;min-block-size:38px}
+.library-folders-heading nav [aria-current=location]{background:var(--accent);color:var(--primary);font-weight:750}
+.library-folders-heading nav bdi{max-inline-size:min(160px,42vw);overflow:hidden;text-overflow:ellipsis}
+.library-folder-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px}
+.library-folder-grid button{display:flex;align-items:center;gap:8px;text-align:start;min-block-size:48px;padding:7px 9px;border:1px solid var(--border);border-radius:9px;background:var(--background);min-inline-size:0}
+.library-folder-grid button:hover{border-color:var(--primary);background:var(--accent)}
+.library-folder-grid strong{overflow-wrap:anywhere;line-height:1.5}
+.library-folder-icon{display:grid;place-items:center;flex:none;inline-size:32px;block-size:32px;border-radius:8px;color:var(--primary);background:var(--accent)}
+.btn.library-remove{color:var(--destructive)}
+.library-organize-dialog .actions{margin-block-start:14px}
+.library-organize-dialog select{min-block-size:44px;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--card);max-inline-size:100%}

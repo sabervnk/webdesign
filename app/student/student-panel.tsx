@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {useMessageUnread} from '@/hooks/use-message-unread';
 import {useEffect,useState} from 'react';
 import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,Wallet} from 'lucide-react';
+import {DashboardNotice} from '@/components/dashboard-notice';
 import {AccountLinks} from '@/components/account-links';
 import {ClassroomMaterials} from '@/components/classroom-materials';
 import {ClassroomTools} from '@/components/classroom-tools';
@@ -108,14 +109,12 @@ export default function StudentPanel({view,sessionId}:{view?:string|null;session
      aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}{key==='conversation'&&unread.messages>0&&<span className="unread-badge">{number.format(unread.messages)}</span>}</Link>)}
    </nav>
    <div className="learner-content">
-    {unread.messages>0&&<aside role="status" className="unread-notice"><MessageSquare size={19} aria-hidden="true"/>
-     <strong>{number.format(unread.messages)} پیام خوانده‌نشده از معلم</strong>
-     {current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}
-    </aside>}
-    {error&&<p className="save-error" role="alert">{error}</p>}
+    {unread.messages>0&&<DashboardNotice tone="message" title={number.format(unread.messages)+' پیام خوانده‌نشده از معلم'}
+     action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}/>}
+    {error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
     {!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
     {data&&<>
-     {data.suspended&&<p className="learner-empty" role="status">برنامهٔ کلاس شما فعلاً معلق است.</p>}
+     {data.suspended&&<DashboardNotice tone="warning" title="برنامهٔ کلاس شما فعلاً معلق است"/>}
      {current==='overview'&&<div className="learner-overview">
       <section><header className="learner-section-heading"><div><h2>جلسهٔ بعدی</h2><p>زمان کلاس بعدی و اطلاعات جلسه</p></div>
        <CalendarDays size={23} aria-hidden="true"/></header>

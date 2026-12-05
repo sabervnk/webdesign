@@ -1,7 +1,7 @@
-import {attachmentStorage,libraryActionSchema,libraryFiles,libraryReport,updateLibrary} from '@/lib/class-library';
+import {attachmentStorage,libraryActionSchema,libraryFiles,libraryFolder,libraryReport,updateLibrary} from '@/lib/class-library';
 import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {database,bucket,deleteVideo,readVideo} from '@/db/storage';
-import {identity,validOrigin,payload,json} from '@/lib/server/access';
+import {identity,teacherIdentity,validOrigin,payload,json} from '@/lib/server/access';
 import {RequestError,requestFailure} from '@/lib/server/http';
 import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '@/lib/classroom';
 import {classFileHeaders,classFileFormat,maxClassFileBytes} from '@/lib/classroom-file';
@@ -48,6 +48,14 @@ function report({data,actor,studentId,student,settings,url,library}:Scope){
 }
 export async function GET(r:Request){
  try{
+  if(new URL(r.url).searchParams.has('pending')){
+   const teacher=await teacherIdentity(r);
+   if(!teacher)return json({},403);
+   const [settings,count]=await Promise.all([getClassroomSettings(),database().prepare(
+    "SELECT count(*) AS total FROM teacher_workspaces w,json_each(w.data,'$.classRequests') r WHERE w.owner_id=? AND json_extract(r.value,'$.status')='pending' AND COALESCE(json_extract(r.value,'$.hidden'),0)=0"
+   ).bind(teacher.id).first<{total:number}>()]);
+   return json({count:settings.requests?(count?.total??0):0});
+  }
   const context=await scope(r),{actor,ownerId,studentId,url,settings,library}=context;
   const proposalDate=url.searchParams.get('proposalDate');
   if(proposalDate!==null&&!library){
@@ -95,6 +103,8 @@ export async function POST(r:Request){
    if(!library&&sessionId!==undefined&&!data.sessions.some(session=>session.id===sessionId&&session.studentId===studentId)){
     return json({error:'این جلسه در پروندهٔ شاگرد پیدا نشد.'},404);
    }
+   let folderId:string|undefined;
+   try{folderId=library?libraryFolder(data,url.searchParams.get('folder')):undefined}catch(error){return json({error:(error as Error).message},404)}
    if(library?(data.classLibrary?.length??0)>=1000:(data.classFiles?.length??0)>=5000)return json({error:'ظرفیت تعداد فایل‌های کلاس تکمیل شده است.'},409);
    let name:string;try{name=decodeURIComponent(r.headers.get('x-file-name')??'')}catch{return json({},400)}
    const format=classFileFormat(name);
@@ -105,13 +115,17 @@ export async function POST(r:Request){
    const id=crypto.randomUUID(),path=key(ownerId,library?undefined:studentId,id);
    staged=path;feature='files';
    const fixed=new FixedLengthStream(size);
-   await Promise.all([r.body.pipeTo(fixed.writable),bucket().put(path,fixed.readable,{httpMetadata:{contentType:format.type}})]);
+   const written=await Promise.allSettled([
+    r.body.pipeTo(fixed.writable),
+    bucket().put(path,fixed.readable,{httpMetadata:{contentType:format.type}}),
+   ]);
+   for(const result of written)if(result.status==='rejected')throw result.reason;
    const verified=await format.verify(size,async(offset,length)=>{
     const object=await readVideo(path,{offset,length});
     return object?new Uint8Array(await object.arrayBuffer()):new Uint8Array();
    });
    if(!verified)return json({error:'محتوای فایل با فرمت مجاز مطابقت ندارد.'},415);
-   const file={name:format.name,type:format.type,id,size,at:now};
+   const file={name:format.name,type:format.type,id,size,at:now,...(folderId?{folderId}:{})};
    uploadedId=id;
    next=library?{...data,classLibrary:[...(data.classLibrary??[]),file]}:
     {...data,classFiles:[...(data.classFiles??[]),{...file,studentId,sessionId}]};

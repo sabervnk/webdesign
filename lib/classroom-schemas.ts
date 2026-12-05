@@ -16,7 +16,15 @@ const fileMetadataSchema=z.object({
  id:z.string().uuid(),name:z.string().max(180),type:z.string().max(120),
  size:z.number().int().positive().max(50*1024*1024),at:z.string(),
 });
-export const classLibraryFileSchema=fileMetadataSchema.extend({storageStudentId:z.string().min(1).max(80).optional()});
+export const classLibraryFileSchema=fileMetadataSchema.extend({
+ storageStudentId:z.string().min(1).max(80).optional(),folderId:z.string().uuid().optional(),
+});
+export const libraryNameSchema=z.string().max(240).transform(name=>name.normalize('NFKC').trim())
+ .refine(name=>name.length>0&&name.length<=160&&name!=='.'&&name!=='..'&&
+  !/[\/<>:"|?*\\\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/u.test(name));
+export const classLibraryFolderSchema=z.object({
+ id:z.string().uuid(),name:libraryNameSchema,parentId:z.string().uuid().optional(),
+});
 export const classFileSchema=fileMetadataSchema.extend({
  studentId:z.string().min(1).max(80),sessionId:z.string().min(1).max(80).optional(),
  libraryId:z.string().uuid().optional(),hidden:z.boolean().optional(),

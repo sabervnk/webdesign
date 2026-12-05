@@ -1,4 +1,5 @@
 'use client';
+import {DashboardNotice} from '@/components/dashboard-notice';
 import {NumberInput} from '@/components/number-input';
 import {useMessageUnread} from '@/hooks/use-message-unread';
 import {calendarDays,calendarMonth,calendarWeekStart} from '@/lib/learner-calendar';
@@ -67,12 +68,12 @@ function Choice({value,onChange,options,id,label}:{value:string,onChange:(v:stri
 function Empty({text,action}:{text:string,action?:React.ReactNode}){return <EmptyPrimitive className="empty-state" style={{gap:12}}><EmptyHeader><BookOpen/><EmptyDescription>{text}</EmptyDescription></EmptyHeader>{action&&<EmptyContent>{action}</EmptyContent>}</EmptyPrimitive>}
 function SectionHead({title,sub,action}:{title:string,sub?:string,action?:React.ReactNode}){return <div className="panel-head"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>}
 function Status({session}:{session:Session}){const {t}=useL();return <span className={'badge '+(session.status==='cancelled'?'gray':session.status==='scheduled'?'purple':'')}>{session.status==='held'?t('برگزار شده','Completed'):session.status==='cancelled'?t('لغو شده','Cancelled'):t('برنامه‌ریزی شده','Scheduled')}</span>}
-function SidebarNav({route,w,lang,isAdmin,account,unread}:{route:string,w:Workspace,lang:Lang,isAdmin:boolean,account:ReturnType<typeof localizedAccount>,unread:number}){const {t,n}=useL();const brand=useCopyValue('site.brand',lang,'Classer');const {setOpenMobile}=useSidebar();const items=[['dashboard',LayoutDashboard,'/dashboard'],['students',Users,'/students'],['schedule',CalendarDays,'/schedule'],['class-requests',CalendarPlus,'/class-requests'],['class-materials',FolderOpen,'/class-materials'],['finance',Wallet,'/finance'],['messages',MessageSquare,'/messages'],['studio',Settings,'/studio'],['journal',BookOpen,'/journal'],['admin',ShieldCheck,'/admin']] as const;return <Sidebar side={lang==='fa'?'right':'left'}>
+function SidebarNav({route,w,lang,isAdmin,account,unread,requests}:{route:string,w:Workspace,lang:Lang,isAdmin:boolean,account:ReturnType<typeof localizedAccount>,unread:number,requests:number}){const {t,n}=useL();const brand=useCopyValue('site.brand',lang,'Classer');const {setOpenMobile}=useSidebar();const items=[['dashboard',LayoutDashboard,'/dashboard'],['students',Users,'/students'],['schedule',CalendarDays,'/schedule'],['class-requests',CalendarPlus,'/class-requests'],['class-materials',FolderOpen,'/class-materials'],['finance',Wallet,'/finance'],['messages',MessageSquare,'/messages'],['studio',Settings,'/studio'],['journal',BookOpen,'/journal'],['admin',ShieldCheck,'/admin']] as const;return <Sidebar side={lang==='fa'?'right':'left'}>
  <Link target="_blank" rel="noopener noreferrer" className="brand" href="/" onClick={()=>setOpenMobile(false)}><span className="brand-mark"><BookOpen size={25} strokeWidth={1.7}/></span><div><div className="brand-name" dir="auto">{brand==='Classer'?<>Class<b>er</b></>:brand}<span style={{color:'var(--primary)'}}>.</span></div><p>{t('فضای رشد و یادگیری','A SPACE FOR LEARNING')}</p></div></Link>
  <SidebarContent><div className="nav-label">{t('فضای کار معلم','TEACHER WORKSPACE')}</div>
   <SidebarGroup className="px-4 py-0"><SidebarGroupContent><SidebarMenu className="gap-2">
    {items.filter(([key])=>key!=='admin'||isAdmin).map(([key,Icon,url])=>{
-    const count=key==='class-requests'?(w.classRequests??[]).filter(x=>x.status==='pending'&&!x.hidden).length:
+    const count=key==='class-requests'?requests:
      key==='messages'?unread:key==='students'?w.students.length:0;
     const label=key==='class-requests'?t('درخواست تک‌جلسه','Extra class requests'):t(labels[key][0],labels[key][1]);
     const countLabel=key==='class-requests'?t('درخواست در انتظار بررسی','Pending requests'):
@@ -202,25 +203,48 @@ export default function TeacherWorkspace(){
  const pausedClass=(session:Session)=>classIsPaused(session,studentsById.get(session.studentId));
  const overdue=w.sessions.filter(s=>!pausedClass(s)&&sessionNeedsReview(s,now)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  const unpaid=w.sessions.filter(s=>billable(s)&&!s.paid);const start=weekStart(today);const weekSessions=w.sessions.filter(s=>s.date>=start&&s.date<addDays(start,7)&&s.status!=='cancelled'&&!pausedClass(s));const totalHours=weekSessions.reduce((v,s)=>v+s.duration,0)/60;
+ const [liveRequests,setLiveRequests]=useState<number>();
+ useEffect(()=>{
+  if(!loaded)return;
+  const abort=new AbortController();
+  async function refresh(){
+   if(document.visibilityState!=='visible')return;
+   try{
+    const response=await fetch('/api/classroom?pending=1',{cache:'no-store',signal:abort.signal});
+    if(!response.ok)return;
+    const {count}=await response.json() as {count?:number};
+    if(!abort.signal.aborted&&typeof count==='number')setLiveRequests(count);
+   }catch{}
+  }
+  void refresh();
+  const timer=setInterval(refresh,12000);
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',refresh);
+  return()=>{abort.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
+ },[loaded,route,w.classRequests]);
+ const pendingRequests=liveRequests??(w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length;
  const heading=student?student.name:(labels[route]?t(labels[route][0],labels[route][1]):t('صفحه پیدا نشد','Page not found'));
- return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account} unread={unread.threads}/><div className="workspace">{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
+ return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account} unread={unread.threads} requests={pendingRequests}/><div className="workspace">{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
  <header className="topbar"><div className="crumb"><SidebarTrigger className="mobile-menu" aria-label={t('باز کردن منو','Open menu')}/><span>{t('فضای کار معلم','Teacher workspace')}</span><ChevronLeft size={13}/><strong>{heading}</strong></div><div className="top-actions"><DashboardClock lang={lang}/><button className="icon-button" onClick={()=>setDark(!dark)} aria-label={t(dark?'حالت روشن':'حالت تیره',dark?'Light mode':'Dark mode')}>{dark?<Sun/>:<Moon/>}</button><button className="icon-button" onClick={()=>setLang(lang==='fa'?'en':'fa')} aria-label={t('تغییر زبان به انگلیسی','Switch to Persian')} style={{fontSize:'.73rem',fontWeight:650}}>{lang==='fa'?'EN':'فا'}</button><Link href="/studio?tab=account" aria-label={t('حساب کاربری','My account')}><Avatar name={account.name} photo={w.profile.photo}/></Link></div></header>
- <main className="main-content">{loadError&&<div className="save-error" role="alert"><span>{loadError}</span><button className="btn compact" onClick={load}><RefreshCw size={15}/>{t('تلاش دوباره','Retry')}</button></div>}
+ <main className="main-content">{loadError&&<DashboardNotice tone="error"
+  title={t('بارگیری پیشخوان انجام نشد','Workspace could not load')} details={loadError}
+  action={<button className="btn compact" onClick={load}><RefreshCw size={15}/>{t('تلاش دوباره','Retry')}</button>}/>}
  {!loaded&&!loadError?<PageSkeleton compact label={t('فضای کار شما آماده می‌شود…','Loading your workspace…')}/>:loaded&&<>
- {unread.messages>0&&<aside className="unread-notice" role="status"><MessageSquare size={19} aria-hidden="true"/>
-  <strong>{n(unread.messages)} {t('پیام خوانده‌نشده از','unread messages from')} {n(unread.threads)} {t('شاگرد','students')}</strong>
-  {route!=='messages'&&<Link className="btn compact" href="/messages">{t('مشاهدهٔ گفتگوها','View conversations')}</Link>}
- </aside>}
- {route!=='class-requests'&&route!=='class-materials'&&overdue.length>0&&<aside className="session-review-banner" role="status"><div><strong>{t('جلسه‌های نیازمند بررسی','Classes needing review')} · {n(overdue.length)}</strong><p>{t('زمان این جلسه‌ها گذشته است؛ وضعیت را مشخص کنید و اگر لازم است یادداشت بگذارید.','These classes have ended. Update their status and add notes if needed.')}</p></div><button className="btn compact" onClick={()=>editSession(overdue[0])} data-action="info">{t('بررسی جلسه','Review class')}</button></aside>}
+ {unread.messages>0&&<DashboardNotice tone="message"
+  title={n(unread.messages)+' '+t('پیام خوانده‌نشده از','unread messages from')+' '+n(unread.threads)+' '+t('شاگرد','students')}
+  action={route!=='messages'&&<Link className="btn compact" href="/messages">{t('مشاهدهٔ گفتگوها','View conversations')}</Link>}/>}
+ {route!=='class-requests'&&route!=='class-materials'&&overdue.length>0&&<DashboardNotice tone="warning"
+  title={t('جلسه‌های نیازمند بررسی','Classes needing review')+' · '+n(overdue.length)}
+  details={t('زمان این جلسه‌ها گذشته است؛ وضعیت را مشخص کنید و اگر لازم است یادداشت بگذارید.','These classes have ended. Update their status and notes if needed.')}
+  action={<button className="btn compact" onClick={()=>editSession(overdue[0])}>{t('بررسی جلسه','Review class')}</button>}/>}
  {route==='class-materials'&&<TeacherClassMaterials workspace={w} lang={lang} onChange={load}/>}
  {route==='class-requests'&&<TeacherClassRequests workspace={w} today={today} enabled={classroomSettings.requests} lang={lang} onRefresh={load}/>}
  {route==='dashboard'&&<><div className="page-heading"><div><h1>{t('روز بخیر، '+account.name.split(' ')[0]+'!','Hello, '+account.name+'!')} <span style={{fontSize:'1.3rem'}}>☀</span></h1><p>{t('امروز، یک قدم نزدیک‌تر به پیشرفت زبان‌آموزانتان.','A little more progress for every learner, every day.')}</p></div><div className="actions"><button className="btn" onClick={addStudent} data-action="save"><Users/>{t('افزودن زبان‌آموز','Add student')}</button><button className="btn compact classroom-quick-action" onClick={()=>addSession()} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button></div></div>
- {w.demo&&<div className="welcome-strip"><Info size={16}/><span>{t('در حال مشاهده داده‌های نمونه هستید؛ امکانات را امتحان کنید.','You’re exploring sample data. Try out your workspace.')}</span><button onClick={()=>setResetOpen(true)}>{t('شروع با فضای خالی','Start with an empty workspace')} <span aria-hidden="true">←</span></button></div>}
- {classroomSettings.requests&&(w.classRequests??[]).some(item=>item.status==='pending'&&!item.hidden)&&<section className="panel teacher-classroom-inbox">
-  <SectionHead title={t('درخواست‌های تک‌جلسه','Extra class requests')}
-   sub={n((w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length)+' '+t('درخواست در انتظار بررسی','awaiting review')}
-   action={<Link className="btn" href="/class-requests">{t('مشاهدهٔ درخواست‌ها','View requests')}</Link>}/>
- </section>}
+ {w.demo&&<DashboardNotice tone="info" title={t('داده‌های نمونه','Sample data')}
+  action={<button className="btn compact" onClick={()=>setResetOpen(true)}>{t('شروع با فضای خالی','Start with an empty workspace')}</button>}/>}
+ {classroomSettings.requests&&pendingRequests>0&&<DashboardNotice tone="request" title={t('درخواست‌های تک‌جلسه','Extra class requests')}
+  details={n(pendingRequests)+' '+t('درخواست در انتظار بررسی','awaiting review')}
+  action={<Link className="btn compact" href="/class-requests">{t('مشاهدهٔ درخواست‌ها','View requests')}</Link>}/>}
  <TeacherReferrals lang={lang} onImported={load}/><FeeSummary sessions={unpaid} lang={lang}/><div className="metrics"><Metric label={t('زبان‌آموزان فعال','Active students')} value={n(w.students.filter(s=>!s.suspended).length)} foot={t('در مسیر یادگیری با شما','Learning and growing with you')} Icon={Users}/><Metric label={t('کلاس‌های این هفته','Classes this week')} value={n(weekSessions.length)} foot={n(weekSessions.filter(s=>s.status==='held').length)+' '+t('جلسه برگزار شده','classes completed')} Icon={CalendarDays}/><Metric label={t('زمان آموزش این هفته','Teaching this week')} value={n(totalHours)} unit={t('ساعت','hours')} foot={t('مجموع جلسات برگزارشده و پیش رو','Completed and upcoming sessions')} Icon={Clock}/><Metric label={t('شهریه تسویه‌نشده','Outstanding fees')} value={<span className="money-value">{formatTotals(unpaid,lang)}</span>} foot={n(unpaid.length)+' '+t('جلسه در انتظار تسویه','sessions awaiting settlement')} Icon={Wallet} emphasis/></div>
  <><MemoBoard items={w.memos??[]} busy={busy} lang={lang} onSave={memos=>save({...w,memos},t('یادداشت‌ها ذخیره شد.','Notes saved.'))}/></><div className="overview-grid"><div><section className="panel"><SectionHead title={t('برنامه کلاس‌ها','Your schedule')} sub={date(selectedDay,{month:'long',year:'numeric'})} action={<div className="week-controls"><button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,-7))} aria-label={t('هفته قبل','Previous week')}><ChevronRight/></button><button className="btn compact" onClick={()=>setSelectedDay(today)}>{t('امروز','Today')}</button><button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,7))} aria-label={t('هفته بعد','Next week')}><ChevronLeft/></button></div>}/><WeekStrip selected={selectedDay} onSelect={setSelectedDay} sessions={w.sessions}/><div className="schedule-list">{w.sessions.filter(s=>s.date===selectedDay).sort((a,b)=>a.time.localeCompare(b.time)).map(s=><SessionRow key={s.id} s={s} w={w} onEdit={editSession}/>)}{!w.sessions.some(s=>s.date===selectedDay)&&<Empty text={t('برای این روز کلاسی ندارید.','No classes planned for this day.')} action={<button className="btn soft" onClick={()=>addSession()}><Plus/>{t('برنامه‌ریزی کلاس','Schedule a class')}</button>}/>}</div><div className="panel-footer"><Link className="text-link" href="/schedule">{t('مشاهده تقویم کامل','View full schedule')}<ChevronLeft/></Link></div></section>
  <section className="panel overview-students"><SectionHead title={t('زبان‌آموزان شما','Your students')} action={<Link className="text-link" href="/students">{t('مشاهده همه','View all')}<ChevronLeft/></Link>}/>{w.students.length?<RosterTable students={w.students.slice(0,4)} w={w}/>:<Empty text={t('اولین زبان‌آموزتان را اضافه کنید.','Add your first student.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/>}</section></div>

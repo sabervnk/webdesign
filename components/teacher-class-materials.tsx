@@ -1,11 +1,13 @@
 'use client';
 
 import {useEffect,useMemo,useState} from 'react';
-import {FolderOpen,Send,Trash2,Upload} from 'lucide-react';
+import {FolderOpen,Send,Trash2,Upload,Pencil,FolderInput} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {displayDate} from '@/lib/date-display';
 import {maxClassFileBytes} from '@/lib/classroom-file';
 import type {libraryReport} from '@/lib/class-library';
+import {DashboardNotice} from './dashboard-notice';
+import {LibraryFolderNav,LibraryOrganizeDialog,type LibraryAction,type OrganizeAction} from './library-folders';
 import type {Workspace} from '@/lib/model';
 
 type Library=ReturnType<typeof libraryReport>;
@@ -43,6 +45,22 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const [deleting,setDeleting]=useState('');
  const [revoking,setRevoking]=useState('');
  const [page,setPage]=useState(0);
+ const [folder,setFolder]=useState<string|null>(null),[organize,setOrganize]=useState<OrganizeAction>();
+ const folders=data?.folders??[];
+ const activeFolder=folders.find(item=>item.id===folder)??null;
+ function openFolder(id:string|null){
+  setFolder(id);setPage(0);setQuery('');setPlaying('');setDeleting('');
+ }
+ function openOrganization(action:OrganizeAction){setError('');setOrganize(action)}
+ function organizeLibrary(command:LibraryAction){
+  void mutate(libraryUrl,{headers:{'Content-Type':'application/json'},body:JSON.stringify(command)},()=>{
+   if(command.action==='deleteFolder')openFolder(activeFolder?.parentId??null);
+   if(command.action==='moveFiles')setSelected(current=>current.filter(id=>!command.ids.includes(id)));
+   setOrganize(undefined);
+   setStatus(t('تغییرات کتابخانه ذخیره شد.','Library changes saved.'));
+   onChange();
+  });
+ }
  const names=useMemo(()=>new Map(workspace?.students.map(student=>[student.id,student.name])),[workspace?.students]);
  const sessions=useMemo(()=>new Map(workspace?.sessions.map(session=>[session.id,session])),[workspace?.sessions]);
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
@@ -65,7 +83,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
    const response=await fetch(url,{...options,method:'POST'});
    const result=await response.json() as Partial<Library>&{error?:string;uploadedId?:string};
    if(!response.ok)throw Error(result.error||t('ذخیره انجام نشد.','Could not save.'));
-   if(result.files&&typeof result.enabled==='boolean')setData({files:result.files,enabled:result.enabled});
+   if(result.files&&typeof result.enabled==='boolean')setData({files:result.files,enabled:result.enabled,folders:result.folders??[]});
    else setAttempt(value=>value+1);
    after(result.uploadedId);
   }catch(error){setError((error as Error).message)}
@@ -98,6 +116,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  }
 
  const filtered=(data?.files??[]).filter(file=>
+  (query.trim()||(!activeFolder&&target)||file.folderId===activeFolder?.id)&&
   (!type||kind(file)===type)&&searchKey(file.name).includes(searchKey(query))&&
   (!recipientQuery.trim()||file.recipients.some(item=>searchKey(names.get(item.studentId)??'').includes(searchKey(recipientQuery))))
  ).sort((a,b)=>{
@@ -114,10 +133,12 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  return <div className="teacher-file-library" aria-busy={busy}>
   {!target&&<header className="page-heading"><div><h1>{t('مدیریت فایل‌های آموزشی','Manage class materials')}</h1>
    <p>{t('فایل‌ها را در کتابخانه نگه دارید و به یک یا چند شاگرد اختصاص دهید.','Keep files in your library and share them with one or more students.')}</p></div></header>}
-  {error&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
-  {status&&<p className="status-help" role="status">{status}</p>}
+  {error&&!organize&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
+  {status&&<DashboardNotice tone="success" title={status}/>}
   {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading files…')}</p>}
   {data&&<>
+   {(!target||folders.length>0)&&<LibraryFolderNav folders={folders} current={activeFolder?.id??null} lang={lang} busy={busy}
+    onNavigate={openFolder} onAction={target?undefined:openOrganization}/>}
    {!data.enabled&&<p className="status-help">{t('بارگذاری و ارسال فایل موقتاً غیرفعال است.','Uploading and sharing are temporarily disabled.')}</p>}
    {data.enabled&&<label className="classroom-upload library-upload">
     <Upload size={19} aria-hidden="true"/>
@@ -129,7 +150,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      const file=event.target.files?.[0];event.target.value='';
      if(!file)return;
      if(file.size>maxClassFileBytes){setError(t('حداکثر حجم ۵۰ مگابایت است.','The file limit is 50 MB.'));return}
-     void mutate(libraryUrl+'&upload=1',{headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file},uploadedId=>{
+     void mutate(libraryUrl+'&upload=1'+(activeFolder?'&folder='+encodeURIComponent(activeFolder.id):''),{headers:{'Content-Type':'application/octet-stream','X-File-Name':encodeURIComponent(file.name)},body:file},uploadedId=>{
       if(uploadedId)setSelected(values=>values.length>=50?values:[...values,uploadedId]);
       setQuery('');setRecipientQuery('');setType('');setSort('newest');setPage(0);
       setStatus(t('فایل به کتابخانه اضافه شد و برای ارسال انتخاب شده است.','File uploaded and selected for sharing.'));
@@ -152,6 +173,8 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      </select></label>
    </div>}
    {!target&&selected.length>0&&<section className="library-send">
+    <div className="actions"><button type="button" className="btn compact" disabled={busy}
+     onClick={()=>openOrganization({kind:'moveFiles',ids:selected})}><FolderInput size={15}/>{t('انتقال فایل‌های انتخاب‌شده','Move selected files')}</button></div>
     {!target&&selected.length>0&&<fieldset>
      <legend>{t('گیرندگان فایل','File recipients')}</legend>
      <label className="field"><span>{t('جست‌وجوی گیرنده','Find a recipient')}</span>
@@ -170,7 +193,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
    </section>}
    <p className="small muted library-count">{number.format(filtered.length)} {t('فایل','files')}</p>
    {!filtered.length&&<div className="library-empty"><FolderOpen size={23} aria-hidden="true"/>
-    <p>{data.files.length?t('فایلی با این فیلترها پیدا نشد.','No files match these filters.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
+    <p>{data.files.length?t('فایلی در این نما پیدا نشد.','No files in this view.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
    <div className="classroom-file-list library-file-grid">
     {filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize).map(file=>{
      const isSelected=selected.includes(file.id);
@@ -184,7 +207,12 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:file.id}),
        },()=>{setDeleting('');setSelected(values=>values.filter(id=>id!==file.id));onChange()})}>{t('تأیید حذف','Confirm deletion')}</button>
        <button type="button" className="btn compact" onClick={()=>setDeleting('')}>{t('انصراف','Cancel')}</button>
-      </div>:<button type="button" className="btn compact" disabled={busy} onClick={()=>setDeleting(file.id)}><Trash2 size={15}/>{t('حذف از کتابخانه','Delete from library')}</button>)}>
+      </div>:<>
+       <button type="button" className="btn compact" disabled={busy}
+        onClick={()=>openOrganization({kind:'renameFile',id:file.id,name:file.name})}><Pencil size={15}/>{t('تغییر نام','Rename')}</button>
+       <button type="button" className="btn compact" disabled={busy} onClick={()=>openOrganization({kind:'moveFiles',ids:[file.id]})}><FolderInput size={15}/>{t('انتقال','Move')}</button>
+       <button type="button" className="btn compact library-remove" disabled={busy} onClick={()=>setDeleting(file.id)}><Trash2 size={15}/>{t('حذف از کتابخانه','Delete from library')}</button>
+      </>)}>
       <div className="library-file-meta">
        {data.enabled&&!sent&&<label className="library-check"><input type="checkbox" checked={isSelected} disabled={busy||(!isSelected&&selected.length>=50)}
         aria-label={t('انتخاب فایل ','Select file ')+file.name} onChange={()=>setSelected(values=>toggle(values,file.id))}/>{t('انتخاب','Select')}</label>}
@@ -228,5 +256,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
     </div>
    </footer>}
   </>}
+  {organize&&<LibraryOrganizeDialog action={organize} folders={folders} lang={lang} busy={busy} error={error}
+   onClose={()=>{setOrganize(undefined);setError('')}} onApply={organizeLibrary}/>}
  </div>;
 }

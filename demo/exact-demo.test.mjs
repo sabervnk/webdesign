@@ -474,3 +474,38 @@ test('chat reuses files, marks only the opened thread read, and allows author ed
  const hidden=await (await call(state,'/api/messages')).json();
  assert.deepEqual(hidden.messages.find(message=>message.id===sent.id).attachments,[]);
 });
+
+test('library folders preserve shared pointers and stay scoped to their own teacher',async()=>{
+ const state=createState(),teacher='sample-sara',other='sample-arman',student='demo-student';
+ const url='/api/classroom?library=1';
+ const post=body=>call(state,url,'POST',body);
+ const root=crypto.randomUUID(),child=crypto.randomUUID(),foreign=crypto.randomUUID();
+ state.currentAccount=teacher;
+ assert.equal((await post({action:'createFolder',id:root,parentId:null,name:'درس‌ها'})).status,200);
+ assert.equal((await post({action:'createFolder',id:child,parentId:root,name:'آزمون‌ها'})).status,200);
+ assert.equal((await post({action:'moveFolder',id:root,parentId:child})).status,400);
+ const uploaded=await handle(new Request('https://demo.example'+url+'&upload=1&folder='+child,{
+  method:'POST',headers:{'X-File-Name':'guide.pdf','Content-Type':'application/octet-stream'},body:'%PDF-1.5 library',
+ }),state,blobs);
+ assert.equal(uploaded.status,200);
+ const file=(await uploaded.json()).uploadedId;
+ const shared=await (await post({action:'assign',ids:[file],studentIds:['elena']})).json();
+ const recipient=shared.files.find(item=>item.id===file).recipients[0];
+ state.currentAccount=other;
+ assert.equal((await post({action:'createFolder',id:foreign,parentId:null,name:'Other folder'})).status,200);
+ assert.equal((await call(state,url+'&file='+file)).status,404);
+ assert.equal((await post({action:'moveFiles',ids:[file],folderId:foreign})).status,400);
+ state.currentAccount=teacher;
+ assert.equal((await post({action:'moveFiles',ids:[file],folderId:foreign})).status,400);
+ const renamed=await (await post({action:'renameFile',id:file,name:'مرور جلسه'})).json();
+ assert.equal(renamed.files.find(item=>item.id===file).name,'مرور جلسه.pdf');
+ assert.equal((await post({action:'moveFiles',ids:[file],folderId:root})).status,200);
+ const removed=await (await post({action:'deleteFolder',id:root})).json();
+ assert.equal(removed.folders.find(item=>item.id===child).parentId,undefined);
+ assert.equal(removed.files.find(item=>item.id===file).folderId,undefined);
+ state.currentAccount=student;
+ assert.equal((await post({action:'createFolder',id:crypto.randomUUID(),parentId:null,name:'پوشه'})).status,403);
+ assert.equal((await call(state,'/api/workspace?ownerId='+teacher)).status,403);
+ assert.equal((await (await call(state,'/api/classroom?materials=1')).json()).files.find(item=>item.id===recipient.id).name,'مرور جلسه.pdf');
+ assert.equal(await (await call(state,'/api/classroom?file='+recipient.id)).text(),'%PDF-1.5 library');
+});
