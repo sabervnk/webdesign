@@ -97,7 +97,7 @@ test('extra class requests can be rejected, revised, approved and stored with th
  state.currentAccount=student.teacher_id;
  assert.equal((await call(state,query,'POST',{action:'approve',id:secondId,rate:200000,revision:secondRevision})).status,200);
  state.currentAccount=student.id;
- const cancelled=await call(state,query,'POST',{action:'cancelSession',id:secondId});
+ const cancelled=await call(state,query,'POST',{action:'cancelSession',id:secondId,reason:'Schedule conflict'});
  assert.equal(cancelled.status,200);
  tracked=(await cancelled.json()).requests.find(item=>item.id===secondId);
  assert.equal(tracked.session.status,'cancelled');
@@ -231,7 +231,7 @@ test('both roles can edit the same extra lesson without losing its history or cr
  assert.equal(row.session.rate,425000);
  assert.deepEqual(row.events.map(event=>event.action),['requested','requestEdited','rejected','responseEdited','resubmitted','approved','feeEdited']);
  assert.equal(state.workspaces[student.teacher_id].data.sessions.filter(session=>session.sourceRequestId===id).length,1);
- row=await act(student.id,{action:'cancelSession',id});
+ row=await act(student.id,{action:'cancelSession',id,reason:'Schedule conflict'});
  assert.equal(row.session.status,'cancelled');
 });
 
@@ -577,4 +577,48 @@ test('weekly extra class rates control dates, show the quoted fee and keep it th
  response=await call(state,path,'POST',{action:'approve',id,revision:row.events.at(-1).at,rate:999999});
  assert.equal(response.status,200,await response.clone().text());
  assert.equal((await response.json()).requests.find(request=>request.id===id).session.rate,200000);
+});
+
+test('student profiles verify both existing channels before updating contact details and notifying administration',async()=>{
+ const state=createState(),path='/api/student/profile',value='updated-learner@example.com';
+ const student=state.accounts.find(account=>account.role==='student');
+ assert.equal((await call(state,path)).status,403);
+ state.currentAccount=student.id;
+ const before=await (await call(state,path)).json();
+ assert.equal(before.email,student.email);
+ const request=await call(state,path,'POST',{action:'request',field:'email',value});
+ const {challenge,demo}=await request.json();
+ assert.ok(demo&&challenge);
+ const verify={action:'verify',challenge,emailCode:'123456',phoneCode:'654321'};
+ assert.equal((await call(state,path,'POST',{...verify,phoneCode:'000000'})).status,400);
+ assert.equal((await (await call(state,path)).json()).email,before.email);
+ assert.equal((await call(state,path,'POST',verify)).status,200);
+ assert.equal((await (await call(state,path)).json()).email,value);
+ assert.equal((await call(state,path,'POST',verify)).status,400);
+ state.currentAccount='demo-admin';
+ const notices=(await (await call(state,'/api/admin/overview')).json()).contactChanges;
+ assert.equal(notices.length,1);assert.equal(notices[0].field,'email');
+ assert.equal('value' in notices[0],false);
+ assert.equal((await call(state,path)).status,403);
+});
+
+test('a scheduled class needs a reason and uses a twelve-hour deadline on the server',async()=>{
+ const state=createState(),student=state.accounts.find(account=>account.role==='student');
+ const data=state.workspaces[student.teacher_id].data;
+ const template=data.sessions.find(session=>session.studentId===student.student_id);
+ const slot=hours=>{
+  const [date,time]=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran',dateStyle:'short',timeStyle:'short'}).format(new Date(Date.now()+hours*3600000)).split(' ');
+  return {...template,id:crypto.randomUUID(),date,time,status:'scheduled',paid:false,paidAt:''};
+ };
+ const near=slot(8),later=slot(40),path='/api/classroom';
+ data.sessions.push(near,later);
+ state.currentAccount=student.id;
+ const cancel=(id,reason)=>call(state,path,'POST',{action:'cancelScheduledClass',id,reason});
+ assert.equal((await cancel(later.id,'  ')).status,400);
+ const refused=await cancel(near.id,'Schedule conflict');
+ assert.equal(refused.status,400);assert.match((await refused.json()).error,/۱۲ ساعت/);
+ assert.equal((await cancel(later.id,'Schedule conflict')).status,200);
+ const classes=(await (await call(state,'/api/student')).json()).sessions;
+ assert.equal(classes.find(item=>item.id===later.id).cancellationNote,'Schedule conflict');
+ assert.equal(classes.find(item=>item.id===later.id).status,'cancelled');
 });

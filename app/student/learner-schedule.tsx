@@ -1,5 +1,6 @@
 'use client';
 
+import {StudentCancelClass} from '@/components/student-cancel-class';
 import {Pagination,usePagination} from '@/components/pagination';
 import {useMemo,useState} from 'react';
 import {CalendarDays,ChevronLeft,ChevronRight,Clock,FolderOpen,MapPin,Video,CalendarRange,Calendar, List} from 'lucide-react';
@@ -25,7 +26,7 @@ function endTime(session:LearnerSession){
  return String(Math.floor(end/60)%24).padStart(2,'0')+':'+String(end%60).padStart(2,'0');
 }
 
-export function LearnerSessionCard({session,calendar,showDate=false}:{session:LearnerSession;calendar:LearnerCalendar;showDate?:boolean}){
+export function LearnerSessionCard({session,calendar,showDate=false,onChange}:{session:LearnerSession;calendar:LearnerCalendar;showDate?:boolean;onChange?:()=>void}){
  const state=learnerSessionState(session),online=session.type==='online',Icon=online?Video:MapPin;
  return <article className="learner-lesson" data-status={state}>
   <div className="learner-lesson-top">
@@ -44,6 +45,8 @@ export function LearnerSessionCard({session,calendar,showDate=false}:{session:Le
     {formatMoney(session.status==='cancelled'&&!session.billable&&!session.paid?0:session.rate,session.currency)}</span>
    <Link className="btn compact" href={'/student?view=files&session='+encodeURIComponent(session.id)}><FolderOpen size={15} aria-hidden="true"/>فایل‌های جلسه</Link>
   </footer>
+  {session.cancellationNote&&<p className="small muted" dir="auto">دلیل لغو · {session.cancellationNote}</p>}
+  {onChange&&<StudentCancelClass session={session} id={session.id} onComplete={onChange}/>}
  </article>;
 }
 
@@ -51,7 +54,7 @@ type Mode='week'|'month'|'list';
 const modes=[['week','هفته',CalendarRange],['month','ماه',Calendar],['list','فهرست',List]] as const;
 const weekdays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
 
-export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSession[];calendar:LearnerCalendar;today:string}){
+export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:LearnerSession[];calendar:LearnerCalendar;today:string;onChange:()=>void}){
  const [selected,setSelected]=useState(today);
  const [mode,setMode]=useState<Mode>('week');
  const [filter,setFilter]=useState('');
@@ -108,7 +111,7 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
   {mode==='list'?<div className="learner-agenda">
    {[...shownDays].map(([day,items])=><section key={day}>
     <h3>{learnerDate(day,calendar,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
-    <div className="learner-lessons">{items.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>
+    <div className="learner-lessons">{items.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange}/>)}</div>
    </section>)}
    <Pagination value={agendaPage}/>
    {!daysBySession.size&&<p className="learner-empty">جلسه‌ای با این وضعیت پیدا نشد.</p>}
@@ -134,7 +137,7 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
      <div><p>جلسه‌های روز انتخاب‌شده</p><h3><time dateTime={selected}>{learnerDate(selected,calendar)}</time></h3></div>
      <span className="schedule-day-total">{digits.format(selectedSessions.length)} جلسه</span>
     </header>
-    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>:
+    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange}/>)}</div>:
      <p className="learner-empty">{filter?'در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.':'برای این روز جلسه‌ای ثبت نشده است.'}</p>}
     <Pagination value={dayPage}/>
    </div>

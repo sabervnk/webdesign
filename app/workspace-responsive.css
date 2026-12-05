@@ -390,3 +390,31 @@
 .panel-pagination{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-block-start:14px;padding-block:8px;color:var(--muted-foreground)}
 .panel-pagination label,.panel-pagination .actions{display:flex;align-items:center;gap:8px}
 .panel-pagination select{inline-size:auto;min-inline-size:4.25rem}
+
+.workspace .main-content .studio-tabs{inline-size:min(100%,42rem)!important;gap:5px}
+.workspace .studio-tabs [data-slot=tabs-trigger]{min-block-size:42px;text-wrap:balance}
+.payment-compose-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:14px}
+.payment-compose-card{display:grid;gap:10px;padding:14px;border:1px solid var(--border);border-radius:14px;background:var(--background)}
+.payment-compose-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.payment-compose-icon{display:grid;place-items:center;inline-size:36px;block-size:36px;border-radius:11px;color:var(--primary);background:var(--accent)}
+.payment-compose-heading .badge{margin-inline-start:auto;gap:4px}
+.payment-compose-meta{color:var(--muted-foreground);font-size:.88rem}
+.payment-compose-card textarea{min-block-size:145px;resize:vertical}
+.payment-compose-empty{display:flex;align-items:center;gap:10px;color:var(--muted-foreground)}
+.payment-compose-actions{margin-block-start:14px}
+.finance-history{margin-block-start:22px}
+.finance-history-body{padding:0 clamp(12px,2.5vw,24px) 16px}
+.finance-history-body .fee-summary{margin-block:0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))}
+.finance-history-body .roster-table{border-collapse:separate;border-spacing:0}
+.finance-history-body .roster-table tbody tr:nth-child(even){background:var(--muted)}
+.admin-contact-notices ul{list-style:none;margin:0;padding:0 16px 12px}
+.admin-contact-notices li{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 0;border-block-start:1px solid var(--border)}
+.admin-contact-notices time{margin-inline-start:auto;color:var(--muted-foreground)}
+.finance-personal-step .form-error{white-space:pre-line}
+.finance-history-body .fee-summary>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:12px}
+.finance-history-body .fee-summary>div>span{display:grid;gap:6px;min-inline-size:0;padding:9px 11px;background:var(--card);border:1px solid var(--border);border-radius:10px}
+.finance-history-body .fee-summary>div>span>b{font-size:1rem;overflow-wrap:anywhere}
+@media(max-width:500px){
+ .finance-history-body .fee-summary>div{grid-template-columns:1fr}
+ .finance-history-body .fee-summary>div>span{display:flex;justify-content:space-between;align-items:center}
+}

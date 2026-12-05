@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {FileText,CalendarPlus,ChevronDown} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
+import {StudentCancelClass} from './student-cancel-class';
 import {notifyClassroomUpdate} from '@/hooks/use-classroom-updates';
 import {extraClassFee} from '@/lib/classroom-schemas';
 import {shiftDay} from '@/lib/class-form';
@@ -49,7 +50,6 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
  const [proposalReady,setProposalReady]=useState(false);
  const [removing,setRemoving]=useState('');
- const [cancelling,setCancelling]=useState('');
  useEffect(()=>{
   let active=true;setData(null);setError('');setDraft(null);setReview(null);
   fetch(base,{cache:'no-store'}).then(async response=>{
@@ -176,7 +176,6 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      const session=trackSession?item.session:undefined;
      const schedule=session??item;
      const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):accepted?t('پذیرفته‌شده، منتظر تأیید معلم','Accepted, awaiting teacher confirmation'):(lang==='fa'?labels:english)[item.status];
-     const canCancelSession=session?.status==='scheduled'&&!session.paid&&sessionEndTimestamp(session)-session.duration*60000>Date.now();
      const compact=!requestId&&density==='list';
      const isExpanded=!compact||expanded===item.id||review?.id===item.id;
      return <article className="classroom-item" data-highlight={highlightId===item.id} key={item.id}
@@ -205,7 +204,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      <details><summary>{t('تاریخچه','History')}</summary><ul>{item.events.map((event,i)=><li key={i}>
       {event.proposal?t('پیشنهاد زمان','Time proposed'):actions[event.action]?t(...actions[event.action]):event.action} · {date(event.at)}
       {event.proposal&&<p>{date(event.proposal.date)} · <bdi dir="ltr">{event.proposal.time}</bdi></p>}
-      {['rejected','responseEdited'].includes(event.action)&&event.note&&<p dir="auto">{event.note}</p>}
+      {['rejected','responseEdited','cancelled'].includes(event.action)&&event.note&&<p dir="auto">{event.note}</p>}
       {(event.fee??event.quote)&&<p>{formatMoney((event.fee??event.quote)!.rate,(event.fee??event.quote)!.currency,lang)}</p>}
       {['requested','resubmitted','requestEdited'].includes(event.action)&&(()=>{try{const old=event.schedule??JSON.parse(event.note);return <><p>{date(old.date)} · <bdi>{old.time}</bdi> · {old.duration} {t('دقیقه','min')}</p>{old.note&&<p dir="auto">{old.note}</p>}</>}catch{return null}})()}
      </li>)}</ul></details>
@@ -215,7 +214,10 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
       {canReview&&item.status==='rejected'&&<button type="button" className="btn compact" disabled={busy} onClick={()=>openReview(item,proposal?'propose':'reject',lastResponse?.note??'')}>{proposal?t('ویرایش پیشنهاد','Edit proposal'):t('ویرایش پاسخ','Edit response')}</button>}
       {canReview&&editableFee&&<button type="button" className="btn compact" disabled={busy||data.paused} onClick={()=>openReview(item,'approve',String(editableFee.rate),editableFee.currency)}>{t('ویرایش شهریه','Edit fee')}</button>}
       {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'cancel',id:item.id})}>{t('لغو درخواست','Cancel request')}</button>}
-      {role==='student'&&canCancelSession&&<button type="button" className="btn compact student-cancel-session" disabled={busy} onClick={()=>setCancelling(item.id)}>{t('لغو جلسه','Cancel class')}</button>}
+      {role==='student'&&session&&<StudentCancelClass request id={item.id} session={session} lang={lang} onComplete={()=>{
+       setRequestView('archive');onChange?.();
+       fetch(base,{cache:'no-store'}).then(response=>response.ok?response.json() as Promise<Data>:null).then(next=>{if(next)setData(next)}).catch(()=>{});
+      }}/>}
       {role!=='student'&&item.status==='pending'&&<>
        <button type="button" className="btn compact primary" disabled={busy||data.paused||!!item.conflicts?.length||(role!=='admin'&&!data.settings.requests)} onClick={()=>openReview(item,'approve')}>{item.quote?t('تأیید نهایی','Confirm class'):t('تعیین هزینه و تأیید','Set fee and approve')}</button>
        <button type="button" className="btn compact" disabled={busy||(role!=='admin'&&!data.settings.requests)} onClick={()=>openReview(item,'propose')}>{t('پیشنهاد زمان دیگر','Suggest another time')}</button>
@@ -226,7 +228,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
        <button type="button" className="btn compact" disabled={busy} onClick={()=>setRemoving(item.id)}>{t('حذف درخواست','Delete request')}</button>
       </>}
      </div>
-     {cancelling===item.id&&<div className="actions"><button type="button" className="btn compact student-cancel-session" disabled={busy} onClick={async()=>{if(await act({action:'cancelSession',id:item.id})){setCancelling('');setRequestView('archive')}}}>{t('تأیید لغو جلسه','Confirm cancellation')}</button><button type="button" className="btn compact" onClick={()=>setCancelling('')}>{t('بازگشت','Back')}</button></div>}
+
      {removing===item.id&&<div className="actions"><button className="btn compact" type="button" disabled={busy} onClick={async()=>{if(await act({action:'removeRequest',id:item.id}))setRemoving('')}}>{t('تأیید حذف','Confirm deletion')}</button><button className="btn compact" type="button" onClick={()=>setRemoving('')}>{t('انصراف','Cancel')}</button></div>}
      {review?.id===item.id&&<form className="classroom-request-form" onSubmit={async event=>{
       event.preventDefault();

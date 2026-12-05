@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {classroomScheduleSchema as schedule,classroomProposalSchema,extraClassFee,extraClassFeeSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
-import {changeSessionStatus,sessionEndTimestamp,tehranDay} from './session-policy.ts';
+import {changeSessionStatus,studentCanCancelSession,sessionEndTimestamp,tehranDay} from './session-policy.ts';
 import {classIsPaused} from './class-suspension.ts';
 import {extendCourses} from './open-courses.ts';
 import {classroomConflictLookup,classroomRequestDays,type ClassroomConflict} from './classroom-conflicts.ts';
@@ -12,7 +12,7 @@ export const classroomActionSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
  z.object({action:z.literal('acceptProposal'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.literal('markRequestSeen'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
- z.object({action:z.literal('cancelSession'),id:z.string().uuid()}),
+ z.object({action:z.enum(['cancelSession','cancelScheduledClass']),id:z.string().min(1).max(80),reason:z.string().trim().min(1).max(1000)}).strict(),
  z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
  z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000),revision:z.string(),proposal:classroomProposalSchema.optional()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
@@ -36,7 +36,7 @@ function editableApprovedSession(request:ClassRequest,session:Session|undefined,
 
 type TrackedRequest=ClassRequest&{
  conflicts?:ClassroomConflict[];
- session?:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'paid'|'rate'|'currency'>&{paused:boolean};
+ session?:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'paid'|'rate'|'currency'|'cancellationNote'>&{paused:boolean};
 };
 
 export function classroomFiles(w:Workspace,studentId:string,role:Actor,sessionId?:string){
@@ -62,8 +62,8 @@ export function classroomData(w:Workspace,studentId:string,role:Actor){
   if(conflicts&&request.status==='pending')return {...request,conflicts:conflicts(request)};
   const session=request.sessionId?sessions.get(request.sessionId):undefined;
   if(!session)return request;
-  const {date,time,duration,type,status,paid,rate,currency}=session;
-  return {...request,session:{date,time,duration,type,status,paid,rate,currency,paused:classIsPaused(session,student)}};
+  const {date,time,duration,type,status,paid,rate,currency,cancellationNote}=session;
+  return {...request,session:{date,time,duration,type,status,paid,rate,currency,cancellationNote,paused:classIsPaused(session,student)}};
  });
  const now=Date.now();
  const editableFees=Object.fromEntries(requests.flatMap(request=>{
@@ -123,6 +123,23 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
    events:[...(row?.events??[]),{action:row?.status==='pending'?'requestEdited':row?'resubmitted':'requested',at:now,note:'',schedule:action.schedule,quote}].slice(-100)};
   return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
  }
+ if(action.action==='cancelSession'||action.action==='cancelScheduledClass'){
+  const sessionId=action.action==='cancelSession'&&row?.status==='approved'&&!row.hidden?row.sessionId:
+   action.action==='cancelScheduledClass'?action.id:undefined;
+  const session=w.sessions.find(item=>item.id===sessionId&&item.studentId===studentId);
+  if(role!=='student'||!student||!session||session.status!=='scheduled'||session.paid)
+   throw Error('امکان لغو این جلسه وجود ندارد. / This class cannot be cancelled.');
+  if(!studentCanCancelSession(session,Date.parse(now)))
+   throw Error('مهلت لغو گذشته است. لغو فقط تا ۱۲ ساعت پیش از شروع کلاس امکان دارد. / The 12-hour cancellation window has closed.');
+  const linkedRequest=requests.find(item=>item.id===session.sourceRequestId&&item.studentId===studentId&&item.sessionId===session.id);
+  const prior=linkedRequest?.events.at(-1)?.at;
+  const stamp=prior&&Date.parse(prior)>=Date.parse(now)?new Date(Date.parse(prior)+1).toISOString():now;
+  const cancelled=changeSessionStatus({...session,cancelReason:'student',cancellationNote:action.reason,charge:false},'cancelled',stamp);
+  return {...w,sessions:w.sessions.map(item=>item===session?cancelled:item),classRequests:requests.map(item=>
+   item===linkedRequest?{
+    ...item,status:'cancelled',events:[...item.events,{action:'cancelled',at:stamp,note:action.reason}].slice(-100),
+   }:item)};
+ }
  if(!row||(role==='student'&&row.hidden))throw Error('درخواست پیدا نشد.');
  const previousTime=Date.parse(row.events.at(-1)?.at??'');
  if(previousTime>=Date.parse(now))now=new Date(previousTime+1).toISOString();
@@ -157,12 +174,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  const changingFee=action.action==='approve'&&linked&&editableApprovedSession(row,linked,Date.parse(now));
  const changingReason=action.action==='reject'&&row.status==='rejected';
  let sessions=w.sessions;
- if(action.action==='cancelSession'){
-  const session=sessions.find(session=>session.id===row.sessionId&&session.studentId===studentId);
-  if(role!=='student'||row.status!=='approved'||!session||session.status!=='scheduled'||session.paid||!upcoming(session,Date.parse(now)))throw Error('امکان لغو این جلسه وجود ندارد.');
-  const cancelled=changeSessionStatus({...session,cancelReason:'student',charge:false},'cancelled',now);
-  sessions=sessions.map(item=>item===session?cancelled:item);
- }else if(action.action==='cancel'){
+ if(action.action==='cancel'){
   if(role!=='student'||!['pending','rejected'].includes(row.status))throw Error('امکان لغو این درخواست وجود ندارد.');
  }else if(role==='student'||(row.status!=='pending'&&!changingFee&&!changingReason))throw Error('درخواست در انتظار بررسی نیست.');
  let openCourses=w.openCourses;

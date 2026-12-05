@@ -43,7 +43,7 @@ import {ClassroomMaterials} from '@/components/classroom-materials';
 import {TeacherClassMaterials} from '@/components/teacher-class-materials';
 import {ClassroomTools} from '@/components/classroom-tools';
 import {OpenCourseManager} from '@/components/open-course-manager';
-import {PaymentRequestDialog,PaymentTemplateSettings,type PaymentDraft} from '@/components/payment-request';
+import {PaymentRequests,type PaymentDraft} from '@/components/payment-request';
 import {paymentRequestText} from '@/lib/payment-request';
 import {classIsPaused} from '@/lib/class-suspension';
 import {ClassSessionForm as SessionForm} from '@/components/class-session-form';
@@ -122,6 +122,9 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
     </div>}
    </div>
   </div>
+  {s.status==='cancelled'&&s.cancellationNote&&<div className="session-note"><FileText size={16} aria-hidden="true"/><div>
+   <span className="session-note-label">{t('دلیل لغو کلاس','Cancellation reason')}</span><div className="session-note-text" dir="auto">{s.cancellationNote}</div>
+  </div></div>}
   {notes.length>0&&<div className="session-note"><FileText size={16} aria-hidden="true"/><div>
    <span className="session-note-label">{t('یادداشت‌های جلسه','Class notes')} ({n(notes.length)})</span>
    <div className="session-note-text"><BlogContent content={notes[notes.length-1].text}/></div>
@@ -387,14 +390,11 @@ function StudentDetail({student:s,w,save,busy,onEdit,onSession,onAssessment,edit
  </AlertDialog></>}</>}
 
 function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,studentId?:string}){
- const {t,n,date,lang}=useL();const router=useRouter();
- const [recipientIds,setRecipientIds]=useState<string[]>([]),[studentQuery,setStudentQuery]=useState(''),[usePersonal,setUsePersonal]=useState(false);
- const [selected,setSelected]=useState<string[]>([]),[confirm,setConfirm]=useState(false);
- const [paymentOpen,setPaymentOpen]=useState(false),[paymentDrafts,setPaymentDrafts]=useState<PaymentDraft[]>([]);
- const draftSelection=useRef('');
+ const {t,n,date,lang}=useL();
+ const [recipientIds,setRecipientIds]=useState<string[]>([]),[studentQuery,setStudentQuery]=useState('');
+ const [excluded,setExcluded]=useState<string[]>([]),[confirm,setConfirm]=useState(false);
  const roster=new Map(w.students.map(student=>[student.id,student]));
  const recipients=(studentId?[studentId]:recipientIds).filter(id=>roster.has(id));
- const oneStudent=recipients.length===1;
  const sessions=w.sessions.filter(s=>!recipients.length||recipients.includes(s.studentId));
  const due=sessions.filter(s=>billable(s)&&!s.paid).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
  const pending=recipients.length?due:[];
@@ -404,37 +404,37 @@ function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,stu
  const paidPage=usePagination(paid.length,scope);
  const matches=w.students.filter(student=>student.name.toLocaleLowerCase().includes(studentQuery.trim().toLocaleLowerCase()));
  const recipientsPage=usePagination(matches.length,studentQuery);
- const chosen=pending.filter(s=>selected.includes(s.id));
+ const chosen=pending.filter(s=>!excluded.includes(s.id));
  const amount=formatTotals(chosen,lang),total=formatTotals(due,lang);
 
- function requestFor(id:string,custom:boolean){
-  const items=chosen.filter(s=>s.studentId===id);
+ const itemsByStudent=new Map<string,Session[]>();
+ for(const session of chosen){
+  const items=itemsByStudent.get(session.studentId)??[];
+  items.push(session);itemsByStudent.set(session.studentId,items);
+ }
+ const paymentDrafts:PaymentDraft[]=Array.from(itemsByStudent,([id,items])=>{
   const studentName=roster.get(id)?.name??'';
   const labels=items.map(s=>date(s.date)+' '+n(s.time));
   const list=labels.slice(0,50).join(lang==='fa'?'، ':', ')+(labels.length>50?' …':'');
-  const template=custom?w.paymentTemplate:undefined;
-  return {studentId:id,studentName,text:paymentRequestText(lang,{student:studentName,count:n(items.length),total:formatTotals(items,lang),sessions:list},template)};
- }
+  const total=formatTotals(items,lang);
+  return {key:JSON.stringify([id,items.map(s=>s.id).sort(),total,lang]),studentId:id,studentName,total,count:items.length,
+   text:paymentRequestText(lang,{student:studentName,count:n(items.length),total,sessions:list})};
+ });
  function chooseRecipient(id:string,checked:boolean){
   setRecipientIds(checked?[...recipientIds,id]:recipientIds.filter(item=>item!==id));
-  if(!checked)setSelected(values=>values.filter(sessionId=>!w.sessions.some(s=>s.id===sessionId&&s.studentId===id)));
-  setUsePersonal(false);
-  draftSelection.current='';
+  if(!checked)setExcluded(values=>values.filter(sessionId=>!w.sessions.some(s=>s.id===sessionId&&s.studentId===id)));
  }
- async function settle(){const now=new Date().toISOString();if(await save({...w,sessions:w.sessions.map(s=>chosen.some(x=>x.id===s.id)?{...s,paid:true,paidAt:now}:s)},t('دریافت شهریه ثبت شد.','Payment recorded.'))){setSelected([]);setConfirm(false)}}
- function reviewPayment(){
-  const personal=usePersonal&&oneStudent;
-  const selection=chosen.map(s=>s.id).sort().join(',')+':'+personal;
-  if(draftSelection.current!==selection||!paymentDrafts.length){
-   setPaymentDrafts([...new Set(chosen.map(s=>s.studentId))].map(id=>({id:uid(),...requestFor(id,personal)})));
-   draftSelection.current=selection;
-  }
-  setPaymentOpen(true);
+ async function settle(){
+  const now=new Date().toISOString(),ids=new Set(chosen.map(s=>s.id));
+  if(await save({...w,sessions:w.sessions.map(s=>ids.has(s.id)?{...s,paid:true,paidAt:now}:s)},
+   t('دریافت شهریه ثبت شد.','Payment recorded.')))setConfirm(false);
  }
 
  return <>
   {!studentId&&<section className="panel finance-student-step">
-   <SectionHead title={t('انتخاب شاگرد','Select students')}/>
+   <SectionHead title={t('انتخاب شاگرد','Select students')} action={<button type="button" className="btn compact" disabled={!w.students.length} onClick={()=>{
+    setRecipientIds(recipients.length===w.students.length?[]:w.students.map(student=>student.id));setExcluded([]);
+   }}>{recipients.length===w.students.length?t('برداشتن همه','Clear all'):t('انتخاب همهٔ شاگردان','Select all students')}</button>}/>
    <div className="panel-body"><label className="field"><span>{t('جست‌وجوی شاگرد','Find a student')}</span>
     <input type="search" value={studentQuery} onChange={event=>setStudentQuery(event.target.value)}/></label>
     <div className="finance-student-options">
@@ -449,10 +449,10 @@ function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,stu
    {!recipients.length?<div className="panel-body"><p className="muted">{t('ابتدا یک یا چند شاگرد را انتخاب کنید.','Select one or more students first.')}</p></div>:
     pending.length?<Table className="roster-table finance-table">
      <TableHeader><TableRow><TableHead><Checkbox checked={chosen.length===pending.length}
-      onCheckedChange={v=>setSelected(v?pending.map(s=>s.id):[])} aria-label={t('انتخاب همه جلسات','Select all sessions')}/></TableHead>
+      onCheckedChange={v=>setExcluded(v?[]:pending.map(s=>s.id))} aria-label={t('انتخاب همه جلسات','Select all sessions')}/></TableHead>
       <TableHead>{t('زبان‌آموز / جلسه','Student / class')}</TableHead><TableHead>{t('وضعیت','Status')}</TableHead><TableHead>{t('شهریه و واحد پول','Fee & currency')}</TableHead></TableRow></TableHeader>
      <TableBody>{pending.slice(pendingPage.start,pendingPage.end).map(s=>{const student=roster.get(s.studentId);return <TableRow key={s.id}>
-      <TableCell><Checkbox checked={selected.includes(s.id)} onCheckedChange={v=>setSelected(values=>v?[...values,s.id]:values.filter(id=>id!==s.id))}
+      <TableCell><Checkbox checked={!excluded.includes(s.id)} onCheckedChange={v=>setExcluded(values=>v?values.filter(id=>id!==s.id):[...values,s.id])}
        aria-label={t('انتخاب جلسه ','Select class ')+student?.name+' '+date(s.date)}/></TableCell>
       <TableCell><div className="student-cell"><Avatar student={student}/><span><strong>{student?.name}</strong><small>{date(s.date)} · {n(s.time)}</small></span></div></TableCell>
       <TableCell><Status session={s}/></TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell>
@@ -460,39 +460,20 @@ function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,stu
     </Table>:<Empty text={t('برای شاگردان انتخاب‌شده شهریهٔ تسویه‌نشده‌ای ثبت نشده است.','The selected students have no outstanding fees.')}/>}
    <div className="panel-body finance-selection-summary"><Pagination value={pendingPage} lang={lang}/><div className="balance-summary">
     <div><p>{n(chosen.length)} {t('جلسه انتخاب شده','sessions selected')}</p><strong>{amount}</strong></div>
-    <button className="btn primary" disabled={!chosen.length||busy} onClick={()=>setConfirm(true)} data-action="save"><Check/>{t('ثبت دریافت شهریه','Record payment')}</button>
    </div></div>
   </section>
-  <section className="panel finance-personal-step">
-   <SectionHead title={t('متن درخواست تسویه','Payment request message')}/>
-   <div className="panel-body">
-    <label className="payment-template-toggle"><input type="checkbox" checked={usePersonal&&oneStudent} disabled={!oneStudent}
-     aria-describedby="payment-personal-help" onChange={event=>setUsePersonal(event.target.checked)}/>{t('درخواست تسویهٔ شخصی‌شده','Personalized payment request')}</label>
-    <p id="payment-personal-help" className="small muted">
-     {recipients.length>1?t('متن شخصی فقط برای یک شاگرد فعال است. برای چند شاگرد می‌توانید درخواست معمولی بفرستید.','Personalized text is available for one student. For multiple students, use the standard message.'):
-      !oneStudent?t('برای فعال شدن متن شخصی، یک شاگرد انتخاب کنید.','Select one student to enable personalized text.'):
-      !chosen.length?t('جلسه‌ها را انتخاب کنید تا اطلاعات همین شاگرد در متن قرار بگیرد.','Select sessions to fill in this student’s details.'):
-      t('نام، جلسه‌های انتخاب‌شده و مبلغ به‌صورت خودکار در متن قرار می‌گیرند.','The name, selected classes and amount fill in automatically.')}
-    </p>
-    {usePersonal&&oneStudent&&chosen.length>0&&<div className="finance-payment-preview" dir="auto">{requestFor(recipients[0],true).text}</div>}
-    <div className="actions"><button className="btn" disabled={!chosen.length||busy} onClick={reviewPayment} data-action="save">
-     <MessageSquare/>{t('پیش‌نمایش درخواست تسویه','Review payment request')}</button></div>
-   </div>
+  <PaymentRequests lang={lang} busy={busy} drafts={paymentDrafts} onSent={()=>toast.success(t('درخواست تسویه در گفت‌وگو ارسال شد.','Payment request sent in the conversation.'))}/>
+  <section className="panel finance-record-step">
+   <SectionHead title={t('ثبت دریافت شهریه','Record payment')} sub={t('این مرحله را بعد از دریافت وجه انجام دهید.','Record payment after you have received it.')}
+    action={<button className="btn" type="button" disabled={!chosen.length||busy} onClick={()=>setConfirm(true)}><Check/>{t('ثبت دریافت شهریه','Record payment')}</button>}/>
   </section>
-  {!studentId&&<PaymentTemplateSettings template={w.paymentTemplate} busy={busy} lang={lang} onSave={async paymentTemplate=>{
-   const saved=await save({...w,paymentTemplate},t('تنظیمات متن درخواست ذخیره شد.','Payment message settings saved.'));
-   if(saved&&!paymentDrafts.some(draft=>draft.sent))draftSelection.current='';
-   return saved;
-  }}/>}
   <div className="metrics stats-three finance-totals">
    <Metric label={t('مانده قابل تسویه','Outstanding balance')} value={<span className="money-value">{total}</span>} foot={n(due.length)+' '+t('جلسه تسویه‌نشده','unpaid sessions')} Icon={Wallet} emphasis/>
    <Metric label={t('شهریه دریافت‌شده','Fees received')} value={<span className="money-value">{formatTotals(paid,lang)}</span>} foot={n(paid.length)+' '+t('جلسه تسویه‌شده','paid sessions')} Icon={CheckCheck}/>
    <Metric label={t('جلسات مشمول شهریه','Billable classes')} value={n(sessions.filter(billable).length)} foot={t('برگزارشده یا لغوشده با شهریه','Completed or charged cancellations')} Icon={CalendarCheck}/>
   </div>
- <section className="panel" style={{marginTop:22}}><SectionHead title={t('سابقه دریافت‌ها','Payment history')}/><FeeSummary sessions={paid} lang={lang}/>{paid.length?<Table className="roster-table"><TableHeader><TableRow><TableHead>{t('زبان‌آموز','Student')}</TableHead><TableHead>{t('تاریخ جلسه','Class date')}</TableHead><TableHead>{t('تاریخ ثبت دریافت','Payment date')}</TableHead><TableHead>{t('مبلغ و واحد پول','Amount & currency')}</TableHead></TableRow></TableHeader><TableBody>{paid.slice(paidPage.start,paidPage.end).map(s=><TableRow key={s.id}><TableCell>{w.students.find(x=>x.id===s.studentId)?.name}</TableCell><TableCell>{date(s.date)}</TableCell><TableCell>{date(s.paidAt)}</TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell></TableRow>)}</TableBody></Table>:<Empty text={t('هنوز دریافتی ثبت نشده است.','No payments recorded yet.')}/>}<div className="panel-body"><Pagination value={paidPage} lang={lang}/></div></section>
- <PaymentRequestDialog open={paymentOpen} lang={lang} editable={oneStudent&&usePersonal} drafts={paymentDrafts} onChange={setPaymentDrafts} onOpenChange={setPaymentOpen}
-  onSent={()=>{setPaymentOpen(false);setPaymentDrafts([]);draftSelection.current='';toast.success(t('درخواست تسویه در گفتگو ارسال شد.','Payment request sent in the conversation.'));router.push('/messages')}}/>
- <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t('دریافت شهریه ثبت شود؟','Record this payment?')}</AlertDialogTitle><AlertDialogDescription>{t(`دریافت ${amount} برای ${n(chosen.length)} جلسه ثبت می‌شود. تنها پس از دریافت وجه تأیید کنید؛ این کار پرداخت بانکی انجام نمی‌دهد و جلسات تسویه‌شده قابل ویرایش نخواهند بود.`,`Record ${amount} for ${chosen.length} classes. Confirm only after receiving payment. This does not charge a bank account, and settled classes will be locked.`)}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t('انصراف','Cancel')}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={e=>{e.preventDefault();settle()}}>{t('بله، دریافت شد','Yes, payment received')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>}
+ <section className="panel finance-history"><SectionHead title={t('سابقه دریافت‌ها','Payment history')} sub={t('جلسه‌های تسویه‌شده و جمع مبالغ دریافتی','Settled classes and totals')}/><div className="finance-history-body">{!!paid.length&&<FeeSummary sessions={paid} lang={lang}/>}{paid.length?<Table className="roster-table"><TableHeader><TableRow><TableHead>{t('زبان‌آموز','Student')}</TableHead><TableHead>{t('تاریخ جلسه','Class date')}</TableHead><TableHead>{t('تاریخ ثبت دریافت','Payment date')}</TableHead><TableHead>{t('مبلغ و واحد پول','Amount & currency')}</TableHead></TableRow></TableHeader><TableBody>{paid.slice(paidPage.start,paidPage.end).map(s=><TableRow key={s.id}><TableCell>{w.students.find(x=>x.id===s.studentId)?.name}</TableCell><TableCell>{date(s.date)}</TableCell><TableCell>{date(s.paidAt)}</TableCell><TableCell><FeeBreakdown session={s} lang={lang}/></TableCell></TableRow>)}</TableBody></Table>:<Empty text={t('هنوز دریافتی ثبت نشده است.','No payments recorded yet.')}/>}<Pagination value={paidPage} lang={lang}/></div></section>
+ <AlertDialog open={confirm} onOpenChange={setConfirm}><AlertDialogContent dir={lang==='fa'?'rtl':'ltr'}><AlertDialogHeader><AlertDialogTitle>{t('دریافت شهریه ثبت شود؟','Record this payment?')}</AlertDialogTitle><AlertDialogDescription>{t(`دریافت ${amount} برای ${n(chosen.length)} جلسه ثبت می‌شود. تنها پس از دریافت وجه تأیید کنید؛ این کار پرداخت بانکی انجام نمی‌دهد و جلسات تسویه‌شده قابل ویرایش نخواهند بود.`,`Record ${amount} for ${chosen.length} classes. Confirm only after receiving payment. This does not charge a bank account, and settled classes will be locked.`)}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t('انصراف','Cancel')}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={e=>{e.preventDefault();settle()}}>{t('بله، دریافت شد','Yes, payment received')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>}
 
 function Messages({w,studentId,onWorkspaceChange}:{w:Workspace;studentId?:string;onWorkspaceChange:()=>void}){
  const {lang}=useL();

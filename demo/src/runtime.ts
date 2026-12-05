@@ -1,3 +1,6 @@
+import {studentContactAction,studentContactExpiry,type StudentContactNotice} from '../../lib/student-contact-change';
+import {passwordValid,isVeryWeakPassword} from '../../lib/password-policy';
+import {AVATAR_MAX} from '../../lib/profile-media';
 import {messageAction,shareMessageFiles,visibleMessageFiles} from '../../lib/message-actions';
 import {learnerDashboard} from '../../lib/learner-dashboard';
 import {attachmentStorage,libraryActionSchema,libraryFiles,libraryFolder,libraryReport,updateLibrary} from '../../lib/class-library';
@@ -31,7 +34,10 @@ export function createState(){
   return [teacher.id,{data:extendCourses(workspace,day),version:1}];
  }));
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
- return {schema:1,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
+ return {schema:1,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
+  studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
+  studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
+  contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
 }
 export type DemoState=ReturnType<typeof createState>;
 export interface BlobStore{get(key:string):Promise<Blob|undefined>;put(key:string,blob:Blob):Promise<void>;remove(key:string):Promise<void>}
@@ -45,6 +51,9 @@ function owner(s:DemoState,url:URL,body:any={}):string{const a=account(s);const 
 function publicData(s:DemoState){return {teachers:s.teachers.filter(t=>t.published),articles:s.articles.filter(a=>a.status==='published'&&s.teachers.some(t=>t.id===a.teacherId&&t.published)),isAdmin:account(s)?.role==='admin'}}
 function policies(s:DemoState,id:string){return s.policies[id]??(s.policies[id]={percent:20,students:{},sessions:{},version:1})}
 function teacherDetail(s:DemoState,id:string){const p=s.teachers.find(t=>t.id===id);return {workspace:s.workspaces[id]||null,profile:p?{id:p.id,version:p.version,data:p}:null,articles:s.articles.filter(a=>a.teacherId===id)}}
+async function demoPassword(accountId:string,value:string){
+ return bytesBase64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(accountId+':'+value))));
+}
 function bytesBase64(bytes:Uint8Array){let text='';for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(text)}
 export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promise<Response>{
  try{
@@ -66,14 +75,63 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   const action=p.split('/').at(-1);
   if(action==='login'){
    const found=s.accounts.find(x=>x.username===String(b.username).trim()&&x.active);
-   if(!found||b.password!=='demo1234'||b.captchaCode!=='123456')throw new DemoError('برای دمو از نام کاربری teacher، admin یا student، رمز demo1234 و کد تصویر 123456 استفاده کنید.');
+   const valid=found&&typeof b.password==='string'&&(s.studentPasswords?.[found.id]?
+    await demoPassword(found.id,b.password)===s.studentPasswords[found.id]:b.password==='demo1234');
+   if(!found||!valid||b.captchaCode!=='123456')throw new DemoError('برای دمو از نام کاربری teacher، admin یا student، رمز demo1234 و کد تصویر 123456 استفاده کنید.');
    s.currentAccount=found.id;return json({next:found.role==='admin'?'/admin':found.role==='student'?'/student':'/dashboard'});
   }
   if(action==='logout'){s.currentAccount=null;return json({ok:true})}
   if(action==='recovery-request')return json({challenge:'demo-challenge',resendAfter:1,message:'این نسخه نمایشی است؛ ایمیلی ارسال نمی‌شود. کد نمونه: 123456'});
   if(action==='recovery-verify'){if(b.code!=='123456')throw new DemoError('کد نمونه 123456 است.');return json({grant:'demo-grant'})}
+  if(action==='change'&&a?.role==='student'){
+   if(typeof b.current!=='string'||(s.studentPasswords?.[a.id]?
+    await demoPassword(a.id,b.current)!==s.studentPasswords[a.id]:b.current!=='demo1234'))throw new DemoError('رمز فعلی معتبر نیست.',401);
+   if(typeof b.password!=='string'||!passwordValid(b.password)||isVeryWeakPassword(b.password))throw new DemoError('رمز عبور معتبر و قوی انتخاب کنید.');
+   (s.studentPasswords??={})[a.id]=await demoPassword(a.id,b.password);
+   if(s.studentContactDrafts)delete s.studentContactDrafts[a.id];
+   return json({next:'/student',message:'رمز عبور حساب نمونه در همین مرورگر تغییر کرد.'});
+  }
   if(['change','reset','recovery-reset'].includes(action??''))return json({reset:true,message:'بازیابی فقط نمایشی است؛ رمز ورود نمونه همچنان demo1234 است.'});
   throw new DemoError('این عملیات در نسخهٔ نمایشی به سرویس واقعی متصل نیست.');
+ }
+ if(p==='/api/student/profile'||p==='/api/student/photo'){
+  if(!a||a.role!=='student'||a.must_change)throw new DemoError('دسترسی ندارید.',403);
+  if(p.endsWith('/photo')){
+   const key='student-avatar:'+a.id;
+   if(method==='GET'){
+    const image=await blobs.get(key);
+    return image?new Response(image,{headers:{'Content-Type':'image/webp','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}}):new Response(null,{status:404});
+   }
+   if(method!=='POST')throw new DemoError('روش درخواست معتبر نیست.',405);
+   const image=await request.blob();
+   if(image.type!=='image/webp'||image.size<30||image.size>AVATAR_MAX)throw new DemoError('تصویر WebP معتبر نیست.');
+   const header=new Uint8Array(await image.slice(0,12).arrayBuffer());
+   if(String.fromCharCode(...header.slice(0,4))!=='RIFF'||String.fromCharCode(...header.slice(8))!=='WEBP')throw new DemoError('تصویر WebP معتبر نیست.');
+   await blobs.put(key,image);
+   const stamp=Date.now();(s.studentAvatars??={})[a.id]=stamp;
+   return json({url:'/api/student/photo?v='+stamp});
+  }
+  if(method==='GET')return json({name:a.name,email:a.email,phone:a.phone,photo:s.studentAvatars?.[a.id]?'/api/student/photo?v='+s.studentAvatars[a.id]:''});
+  if(method!=='POST')throw new DemoError('روش درخواست معتبر نیست.',405);
+  const input=studentContactAction.safeParse(b);
+  if(!input.success)throw new DemoError('اطلاعات تغییر حساب معتبر نیست.');
+  const command=input.data,drafts=s.studentContactDrafts??={};
+  if(command.action==='request'){
+   if(command.value===a[command.field])throw new DemoError('مقدار جدید با اطلاعات فعلی یکسان است.');
+   if(command.field==='email'&&s.accounts.some(account=>account.id!==a.id&&account.email.toLowerCase()===command.value))throw new DemoError('این ایمیل در دسترس نیست.',409);
+   const challenge=crypto.randomUUID();
+   drafts[a.id]={challenge,field:command.field,value:command.value,expires:Date.now()+studentContactExpiry,attempts:0};
+   return json({challenge,demo:true});
+  }
+  const draft=drafts[a.id];
+  if(!draft||draft.challenge!==command.challenge||draft.expires<=Date.now()||draft.attempts>=5)throw new DemoError('این کد دیگر قابل استفاده نیست.');
+  draft.attempts++;
+  if(command.emailCode!=='123456'||command.phoneCode!=='654321')throw new DemoError('کدهای نمونه معتبر نیستند.');
+  if(draft.field==='email'&&s.accounts.some(account=>account.id!==a.id&&account.email.toLowerCase()===draft.value))throw new DemoError('این ایمیل در دسترس نیست.',409);
+  a[draft.field]=draft.value;
+  (s.contactChanges??=[]).unshift({id:draft.challenge,name:a.name,field:draft.field,at:now()});
+  delete drafts[a.id];
+  return json({email:a.email,phone:a.phone});
  }
  if(p==='/api/catalogue')return json(publicData(s));
  if(p==='/api/translate'){const texts=b.texts||b.chunks||[];return json({translations:Object.fromEntries(texts.map((text:string)=>[text,(dictionary as any)[text.trim()]||text]))})}
@@ -242,7 +300,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(method==='PATCH'){versionCheck(b.version,s.copyVersion);for(const change of b.changes||[b]){const old=s.values[change.key]||{};if(change.value===null||change.value==='')delete old[change.locale];else old[change.locale]=change.value;s.values[change.key]=old}s.copyVersion++}
   return json({catalogue,values:s.values,version:s.copyVersion});
  }
- if(p==='/api/admin/overview')return json({counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});
+ if(p==='/api/admin/overview')return json({contactChanges:a?.role==='admin'?s.contactChanges?.slice(0,20)??[]:[],counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});
  if(p==='/api/admin/teachers'){
   if(method==='GET'){if(url.searchParams.has('article')){const article=requireValue(s.articles.find(x=>x.id===url.searchParams.get('article')));return json({article:{id:article.id,data:article,version:article.version}})}return url.searchParams.get('id')?json(teacherDetail(s,id)):json({teachers:s.teachers.map(t=>({id:t.id,name:t.name,published:Number(t.published),kind:'teacher',hasAccount:true,username:s.accounts.find(a=>a.id===t.id)?.username,email:s.workspaces[t.id]?.data.profile.email,active:1})),superAdmin:true})}
   if(b.kind==='workspace'||b.type==='workspace'){const doc=requireValue(s.workspaces[id]);versionCheck(b.version,doc.version);const data=workspaceSchema.parse(b.data);data.classRequests=doc.data.classRequests;data.classFiles=doc.data.classFiles;data.classLibrary=doc.data.classLibrary;data.classFolders=doc.data.classFolders;validateWorkspace(data,doc.data);doc.data=data;doc.version++;return json({ok:true,version:doc.version})}

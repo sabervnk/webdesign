@@ -1,3 +1,4 @@
+import {sql} from 'drizzle-orm';
 import { sqliteTable,text,integer,index,uniqueIndex } from 'drizzle-orm/sqlite-core';
 export const workspaces=sqliteTable('teacher_workspaces',{ownerId:text('owner_id').primaryKey(),data:text('data').notNull(),version:integer('version').notNull().default(1),updatedAt:text('updated_at').notNull()});
 export const teacherProfiles=sqliteTable('teacher_public_profiles',{id:text('id').primaryKey(),ownerId:text('owner_id').notNull().unique(),data:text('data').notNull(),published:integer('published').notNull().default(0),version:integer('version').notNull().default(1),updatedAt:text('updated_at').notNull()},t=>[index('public_profiles_listing_idx').on(t.published,t.updatedAt)]);
@@ -52,3 +53,12 @@ export const securityLimits=sqliteTable('classer_security_limits',{id:text('id')
 export const classroomSettings=sqliteTable('classer_classroom_settings',{
  feature:text('feature').primaryKey(),enabled:integer('enabled').notNull().default(1),
 });
+
+export const studentContactChanges=sqliteTable('classer_student_contact_changes',{
+ id:text('id').primaryKey(),accountId:text('account_id').notNull().references(()=>accounts.id,{onDelete:'cascade'}),
+ epoch:integer('epoch').notNull(),field:text('field',{enum:['email','phone']}).notNull(),
+ value:text('value').notNull(),emailBefore:text('email_before').notNull(),phoneBefore:text('phone_before').notNull(),
+ emailDigest:text('email_digest').notNull(),phoneDigest:text('phone_digest').notNull(),expires:integer('expires').notNull(),
+ attempts:integer('attempts').notNull().default(0),ready:integer('ready').notNull().default(0),completedAt:text('completed_at'),
+},t=>[index('classer_student_contact_by_account').on(t.accountId,t.expires),
+ index('classer_student_contact_recent').on(t.completedAt).where(sql`${t.completedAt} IS NOT NULL`)]);

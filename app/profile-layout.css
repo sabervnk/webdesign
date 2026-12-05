@@ -4,7 +4,7 @@
 .workspace .main-content .studio-account-content{display:grid;gap:16px;margin-block-start:16px;align-items:start}
 .workspace .main-content .studio-account-content>.panel,.workspace .main-content .studio-account-content>.settings-layout{margin:0}
 .workspace .main-content .settings-layout{gap:16px;align-items:stretch}
-.workspace .main-content .studio-tabs{inline-size:min(100%,420px)!important;grid-template-columns:repeat(2,minmax(0,1fr));justify-self:start}
+.workspace .main-content .studio-tabs{inline-size:min(100%,420px)!important;grid-template-columns:repeat(3,minmax(0,1fr));justify-self:start}
 .studio-layout .panel-head{padding:16px 20px;align-items:start}.studio-layout .panel-head h2{font-size:1.02rem;line-height:1.8}.studio-layout .panel-head p{max-inline-size:74ch;font-size:.78rem;line-height:1.85}
 .workspace .main-content .studio-layout :is(.studio-form,.settings-form){padding:16px 20px 20px}
 .workspace .main-content .studio-layout :is(.form-grid,.studio-text-pair){gap:14px;align-items:start}

@@ -5,9 +5,9 @@ import {useClassroomUpdates} from '@/hooks/use-classroom-updates';
 import {RequestUpdates} from '@/components/request-updates';
 import {useMessageUnread} from '@/hooks/use-message-unread';
 import {useEffect,useState} from 'react';
-import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,Wallet} from 'lucide-react';
+import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,UserRound,Wallet} from 'lucide-react';
 import {DashboardNotice} from '@/components/dashboard-notice';
-import {AccountLinks} from '@/components/account-links';
+import {StudentProfile} from './student-profile';
 import {ClassroomMaterials} from '@/components/classroom-materials';
 import {ClassroomTools} from '@/components/classroom-tools';
 import {DirectConversation} from '@/components/direct-messenger';
@@ -20,7 +20,7 @@ import {LearnerSchedule,LearnerSessionCard} from './learner-schedule';
 const views=[
  ['overview','نمای کلی',LayoutDashboard],['classes','برنامهٔ کلاس‌ها',CalendarDays],['skills','سطح و مهارت‌ها',GraduationCap],
  ['files','فایل‌های آموزشی',FolderOpen],['requests','درخواست تک‌جلسه',CalendarPlus],['fees','شهریه و پرداخت‌ها',Wallet],
- ['conversation','گفت‌وگو با معلم',MessageSquare],
+ ['conversation','گفت‌وگو با معلم',MessageSquare],['profile','پروفایل من',UserRound],
 ] as const;
 const skillNames=[
  ['listening','شنیدن',Headphones],['speaking','گفتار',Mic],['reading','خواندن',BookOpen],['writing','نوشتن',PenLine],
@@ -103,7 +103,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
    <div className="learner-banner-side">
     {data&&<div className="learner-teacher-card"><span className="learner-teacher-icon"><BookOpen size={19} aria-hidden="true"/></span>
      <div><small>معلم شما</small><strong dir="auto">{data.teacher}</strong></div></div>}
-    <div className="actions"><Link className="btn compact" href="/">صفحهٔ اصلی</Link><AccountLinks/></div>
+    <div className="actions"><Link className="btn compact" href="/">صفحهٔ اصلی</Link><Link className="btn compact" href={viewUrl('profile')}><UserRound size={16}/>پروفایل من</Link></div>
    </div>
   </header>
   <div className="learner-layout">
@@ -120,19 +120,20 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
     <RequestUpdates updates={requestUpdates} role="student"/>
     {unread.messages>0&&<DashboardNotice tone="message" title={number.format(unread.messages)+' پیام خوانده‌نشده از معلم'}
      action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}/>}
-    {error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
-    {!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
+    {current!=='profile'&&error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
+    {current!=='profile'&&!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
+    {current==='profile'&&<StudentProfile/>}
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title="برنامهٔ کلاس شما فعلاً معلق است"/>}
      {current==='overview'&&<div className="learner-overview">
       <section><header className="learner-section-heading"><div><h2>جلسهٔ بعدی</h2><p>زمان کلاس بعدی و اطلاعات جلسه</p></div>
        <CalendarDays size={23} aria-hidden="true"/></header>
-       {next?<LearnerSessionCard session={next} calendar={data.calendar} showDate/>:<p className="learner-empty">جلسهٔ پیش‌رویی ثبت نشده است.</p>}
+       {next?<LearnerSessionCard session={next} calendar={data.calendar} showDate onChange={()=>setRevision(value=>value+1)}/>:<p className="learner-empty">جلسهٔ پیش‌رویی ثبت نشده است.</p>}
        <Link className="learner-link" href={viewUrl('classes')}>باز کردن تقویم کلاس‌ها<ArrowUpLeft size={16}/></Link>
       </section>
       <Skills data={data} compact/>
      </div>}
-     {current==='classes'&&<LearnerSchedule sessions={data.sessions} calendar={data.calendar} today={tehranDay()}/>}
+     {current==='classes'&&<LearnerSchedule sessions={data.sessions} calendar={data.calendar} today={tehranDay()} onChange={()=>setRevision(value=>value+1)}/>}
      {current==='skills'&&<Skills data={data}/>}
      {current==='fees'&&<Fees data={data}/>}
      {current==='conversation'&&<section><header className="learner-section-heading"><h2>گفت‌وگو با معلم</h2></header><DirectConversation/></section>}

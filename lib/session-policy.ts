@@ -17,3 +17,6 @@ export function sessionEndTimestamp(session:Pick<Session,'date'|'time'|'duration
  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));const displayed=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute);return utc-(displayed-utc)+session.duration*60000;
 }
 export const sessionNeedsReview=(session:Session,now:number)=>now>0&&session.status==='scheduled'&&sessionEndTimestamp(session)<=now;
+export function studentCanCancelSession(session:Pick<Session,'date'|'time'|'duration'|'status'|'paid'>,now=Date.now()){
+ return session.status==='scheduled'&&!session.paid&&sessionEndTimestamp(session)-session.duration*60000-now>=12*3600000;
+}

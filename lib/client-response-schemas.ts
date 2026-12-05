@@ -57,6 +57,7 @@ const inquiry = person.extend({
 export const inboxResponse = z.object({requests: z.array(inquiry)});
 export const inquiryResponse = z.object({request: inquiry});
 export const overviewResponse = z.object({
+  contactChanges:z.array(z.object({id:string,name:string,field:z.enum(['email','phone']),at:string})).optional(),
   counts: z.record(string, number.nullable().transform(value => value ?? 0)),
   recent: z.array(person.extend({
     teacherName: string.nullish().transform(value => value ?? ''), status: string, kind: string, created_at: string, forwardedAt: string.nullish().transform(value => value ?? undefined),

@@ -202,3 +202,18 @@
  .schedule-day-head{flex-direction:column;gap:3px}
  .learner-schedule .learner-day-slot{font-size:.63rem;padding-inline:2px}
 }
+
+.learner-profile{display:grid;gap:16px;padding:clamp(14px,3vw,24px);background:var(--card);border:1px solid var(--border);border-radius:16px}
+.learner-profile-photo,.learner-profile-contact{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.learner-profile-photo>.btn,.learner-profile-contact .btn{margin-inline-start:auto}
+.learner-profile-avatar{inline-size:72px;block-size:72px;display:grid;place-items:center;border-radius:22px;overflow:hidden;background:var(--accent);color:var(--primary);flex:none}
+.learner-profile-avatar img{inline-size:100%;block-size:100%;object-fit:cover}
+.learner-profile-contacts,.learner-profile-code-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:10px}
+.learner-profile-code-grid>p{grid-column:1/-1}
+.learner-profile-contact,.learner-profile-form{padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--background)}
+.learner-profile-contact>div,.learner-profile-form{display:grid;gap:10px;min-inline-size:0}
+.learner-profile-contact bdi{overflow-wrap:anywhere}
+.learner-profile-form h3,.learner-profile-form .actions{display:flex;align-items:center;gap:8px}
+.learner-profile-form>.btn{justify-self:start}
+.student-cancel-dialog .actions{margin-block-start:14px}
+.student-cancel-deadline{line-height:1.75}
