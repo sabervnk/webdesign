@@ -5,6 +5,7 @@ import {FileText,FolderOpen,Send,Upload} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from './ui/dialog';
+import {ViewDensity,useViewDensity} from './view-density';
 import {displayDate} from '@/lib/date-display';
 import {maxClassFileBytes} from '@/lib/classroom-file';
 import type {classroomFiles,classroomFileSessions} from '@/lib/classroom';
@@ -24,6 +25,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
  const [filter,setFilter]=useState('');
  const [playing,setPlaying]=useState('');
  const [removing,setRemoving]=useState('');
+ const [density,setDensity]=useViewDensity(role+'-materials');
  const [reload,setReload]=useState(0);
  const [picker,setPicker]=useState(false);
  const [sent,setSent]=useState(false);
@@ -112,7 +114,8 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
     <strong>{t('هنوز فایلی برای این جلسه ارسال نشده','No files sent for this class yet')}</strong>
     {canSend&&<p>{t('از کتابخانهٔ خود انتخاب کنید یا فایل تازه‌ای بارگذاری کنید.','Choose from your library or upload a new file.')}</p>}
    </div>:<p className="small muted">{t('فایلی بارگذاری نشده است.','No files yet.')}</p>)}
-   <div className="classroom-file-list">
+   {files.length>0&&<ViewDensity value={density} onChange={setDensity} lang={lang}/>}
+   <div className="classroom-file-list" data-density={density}>
     {files.map(file=>{
      const url=base+'&file='+encodeURIComponent(file.id);
      const session=file.sessionId?sessions.get(file.sessionId):undefined;

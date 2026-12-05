@@ -10,6 +10,8 @@ import {timeNumber,validMoney,validateWorkspace,type Session,type Workspace} fro
 export const classroomActionSchema=z.discriminatedUnion('action',[
  z.object({action:z.literal('request'),id:z.string().uuid(),schedule,revision:z.string().optional()}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
+ z.object({action:z.literal('acceptProposal'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
+ z.object({action:z.literal('markRequestSeen'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.literal('cancelSession'),id:z.string().uuid()}),
  z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
  z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000),revision:z.string(),proposal:classroomProposalSchema.optional()}),
@@ -76,6 +78,30 @@ export function lastClassroomResponse(request:ClassRequest){
  return request.events.findLast(event=>event.action==='rejected'||event.action==='responseEdited');
 }
 
+type Participant='teacher'|'student';
+const studentActions=new Set(['approved','rejected','responseEdited','feeEdited']);
+const teacherActions=new Set(['requested','requestEdited','resubmitted','proposalAccepted','cancelled']);
+
+export function classroomUpdate(request:ClassRequest,role:Participant,sessionCancelled=false){
+ if(request.hidden)return;
+ const event=request.events.at(-1);
+ if(!event)return;
+ const closed=role==='student'&&sessionCancelled&&request.status==='approved';
+ const revision=closed?'cancelled:'+event.at:event.at;
+ if(request.seen?.[role]===revision||(!closed&&!(role==='student'?studentActions:teacherActions).has(event.action)))return;
+ return {id:request.id,revision,kind:closed?'cancelled':event.proposal&&role==='student'?'proposal':event.action};
+}
+
+export function classroomUpdates(workspace:Workspace,role:Participant,studentId?:string){
+ const roster=new Set(workspace.students.map(student=>student.id));
+ const cancelled=new Set(workspace.sessions.filter(session=>session.status==='cancelled').map(session=>session.id));
+ return (workspace.classRequests??[]).flatMap(request=>{
+  if(!roster.has(request.studentId)||(role==='student'&&request.studentId!==studentId))return [];
+  const update=classroomUpdate(request,role,!!request.sessionId&&cancelled.has(request.sessionId));
+  return update?[update]:[];
+ }).sort((left,right)=>right.revision.slice(-24).localeCompare(left.revision.slice(-24)));
+}
+
 export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:Action,today:string,now:string):Workspace{
  const student=w.students.find(s=>s.id===studentId);
  if(action.action==='fileVisibility'||action.action==='removeFile'){
@@ -87,7 +113,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
  const row=requests.find(item=>item.id===action.id&&item.studentId===studentId);
  if(action.action==='request'){
   if(role!=='student'||!student||student.suspended||(!row&&requests.some(item=>item.id===action.id))||
-     (row&&(row.hidden||!['pending','rejected'].includes(row.status))))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
+     (row&&(row.hidden||row.events.at(-1)?.action==='proposalAccepted'||!['pending','rejected'].includes(row.status))))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
   if(row&&(row.status==='pending'||action.revision!==undefined)&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
   if(action.schedule.date<today||!upcoming(action.schedule,Date.parse(now))||action.schedule.date>shiftDay(today,classroomRequestDays)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
   const next={...row,...action.schedule,id:action.id,studentId,status:'pending' as const,
@@ -95,6 +121,30 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
   return {...w,classRequests:[...requests.filter(item=>item!==row),next]};
  }
  if(!row||(role==='student'&&row.hidden))throw Error('درخواست پیدا نشد.');
+ const previousTime=Date.parse(row.events.at(-1)?.at??'');
+ if(previousTime>=Date.parse(now))now=new Date(previousTime+1).toISOString();
+ if(action.action==='markRequestSeen'){
+  if(role==='admin')throw Error('فقط طرف‌های درخواست می‌توانند اعلان را خوانده‌شده کنند.');
+  const cancelled=w.sessions.some(session=>session.id===row.sessionId&&session.studentId===studentId&&session.status==='cancelled');
+  const update=classroomUpdate(row,role,cancelled);
+  if(update?.revision!==action.revision)return w;
+  return {...w,classRequests:requests.map(item=>item===row?{...row,seen:{...row.seen,[role]:action.revision}}:item)};
+ }
+ if(action.action==='acceptProposal'){
+  const latest=row.events.at(-1);
+  if(role!=='student'||!student||student.suspended||row.status!=='rejected'||!latest?.proposal||
+     !['rejected','responseEdited'].includes(latest.action)||latest.at!==action.revision){
+   throw Error('این پیشنهاد تغییر کرده یا دیگر قابل پذیرش نیست. / The proposal changed or is no longer available.');
+  }
+  const slot={...latest.proposal,duration:row.duration};
+  if(slot.date<today||!upcoming(slot,Date.parse(now))||classroomConflictLookup(w,today,slot.date)(slot).length){
+   throw Error('زمان پیشنهادی دیگر آزاد نیست. / The proposed time is no longer available.');
+  }
+  return {...w,classRequests:requests.map(item=>item===row?{
+   ...row,date:slot.date,time:slot.time,status:'pending',
+   events:[...row.events,{action:'proposalAccepted',at:now,note:'',proposal:latest.proposal}].slice(-100),
+  }:item)};
+ }
  if(action.action==='requestVisibility'||action.action==='removeRequest'){
   if(role!=='admin')throw Error('این عملیات فقط در پنل مدیر مجاز است.');
   return {...w,classRequests:action.action==='removeRequest'?requests.filter(item=>item!==row):

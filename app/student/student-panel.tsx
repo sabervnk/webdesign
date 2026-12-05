@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import {useClassroomUpdates} from '@/hooks/use-classroom-updates';
+import {RequestUpdates} from '@/components/request-updates';
 import {useMessageUnread} from '@/hooks/use-message-unread';
 import {useEffect,useState} from 'react';
 import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,Wallet} from 'lucide-react';
@@ -75,11 +77,12 @@ function Fees({data}:{data:LearnerDashboard}){
  </section>;
 }
 
-export default function StudentPanel({view,sessionId}:{view?:string|null;sessionId?:string|null}={}){
+export default function StudentPanel({view,sessionId,requestId}:{view?:string|null;sessionId?:string|null;requestId?:string|null}={}){
  const current=views.find(([key])=>key===view)?.[0]??(view==='classroom'?'requests':'overview');
  const [data,setData]=useState<LearnerDashboard|null>(null),[error,setError]=useState('');
  const [revision,setRevision]=useState(0);
  const unread=useMessageUnread();
+ const requestUpdates=useClassroomUpdates();
  useEffect(()=>{
   const abort=new AbortController();
   fetch('/api/student',{cache:'no-store',signal:abort.signal}).then(async response=>{
@@ -106,9 +109,15 @@ export default function StudentPanel({view,sessionId}:{view?:string|null;session
   <div className="learner-layout">
    <nav className="learner-nav" aria-label="منوی پنل شاگرد">
     {views.map(([key,label,Icon])=><Link className="learner-nav-link" key={key} href={viewUrl(key)}
-     aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}{key==='conversation'&&unread.messages>0&&<span className="unread-badge">{number.format(unread.messages)}</span>}</Link>)}
+     aria-current={key===current?'page':undefined}><Icon size={18} aria-hidden="true"/>{label}{key==='conversation'&&unread.messages>0&&<span className="unread-badge">{number.format(unread.messages)}</span>}{key==='requests'&&requestUpdates.length>0&&<span className="unread-badge">{number.format(requestUpdates.length)}</span>}</Link>)}
    </nav>
    <div className="learner-content">
+    {current!=='overview'&&<nav className="learner-crumb" aria-label="مسیر صفحه">
+     <Link href="/student">پنل زبان‌آموز</Link><span aria-hidden="true">‹</span>
+     {current==='files'&&sessionId?<><Link href={viewUrl('files')}>فایل‌های آموزشی</Link><span aria-hidden="true">‹</span><strong aria-current="page">فایل‌های جلسه</strong></>:
+      <strong aria-current="page">{views.find(([key])=>key===current)?.[1]}</strong>}
+    </nav>}
+    <RequestUpdates updates={requestUpdates} role="student"/>
     {unread.messages>0&&<DashboardNotice tone="message" title={number.format(unread.messages)+' پیام خوانده‌نشده از معلم'}
      action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}/>}
     {error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
@@ -127,7 +136,8 @@ export default function StudentPanel({view,sessionId}:{view?:string|null;session
      {current==='skills'&&<Skills data={data}/>}
      {current==='fees'&&<Fees data={data}/>}
      {current==='conversation'&&<section><header className="learner-section-heading"><h2>گفت‌وگو با معلم</h2></header><DirectConversation/></section>}
-     {current==='requests'&&<ClassroomTools role="student" section="requests" trackSession onChange={()=>setRevision(value=>value+1)}/>}
+     {current==='requests'&&<ClassroomTools role="student" section="requests" trackSession highlightId={requestId??undefined}
+      refreshKey={requestUpdates.map(update=>update.revision).join(",")} onChange={()=>setRevision(value=>value+1)}/>}
      {current==='files'&&<section className="learner-files">
       <header className="learner-section-heading"><div><h2>{fileSession?'فایل‌های جلسه':'فایل‌های آموزشی'}</h2>
        <p>{fileSession?displayDate(fileSession.date,'fa',{calendar:data.calendar,weekday:'long',day:'numeric',month:'long'})+' · '+fileSession.time:'فایل‌هایی که معلم برای شما فرستاده است.'}</p></div>

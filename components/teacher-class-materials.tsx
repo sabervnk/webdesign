@@ -1,5 +1,7 @@
 'use client';
 
+import {useRouter,useSearchParams} from 'next/navigation';
+import {ViewDensity,useViewDensity} from './view-density';
 import {useEffect,useMemo,useState} from 'react';
 import {FolderOpen,Send,Trash2,Upload,Pencil,FolderInput} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
@@ -47,9 +49,14 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const [page,setPage]=useState(0);
  const [folder,setFolder]=useState<string|null>(null),[organize,setOrganize]=useState<OrganizeAction>();
  const folders=data?.folders??[];
- const activeFolder=folders.find(item=>item.id===folder)??null;
+ const routeFolder=useSearchParams().get('folder');
+ const router=useRouter();
+ const activeFolder=folders.find(item=>item.id===(target?folder:routeFolder))??null;
+ const [density,setDensity]=useViewDensity(target?'file-picker':'teacher-files');
+ const folderHref=(id:string|null)=>'/class-materials'+(id?'?folder='+encodeURIComponent(id):'');
  function openFolder(id:string|null){
-  setFolder(id);setPage(0);setQuery('');setPlaying('');setDeleting('');
+  if(target)setFolder(id);else router.push(folderHref(id),{scroll:false});
+  setPage(0);setQuery('');setPlaying('');setDeleting('');
  }
  function openOrganization(action:OrganizeAction){setError('');setOrganize(action)}
  function organizeLibrary(command:LibraryAction){
@@ -138,7 +145,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
   {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading files…')}</p>}
   {data&&<>
    {(!target||folders.length>0)&&<LibraryFolderNav folders={folders} current={activeFolder?.id??null} lang={lang} busy={busy}
-    onNavigate={openFolder} onAction={target?undefined:openOrganization}/>}
+    onNavigate={openFolder} hrefFor={target?undefined:folderHref} onAction={target?undefined:openOrganization}/>}
    {!data.enabled&&<p className="status-help">{t('بارگذاری و ارسال فایل موقتاً غیرفعال است.','Uploading and sharing are temporarily disabled.')}</p>}
    {data.enabled&&<label className="classroom-upload library-upload">
     <Upload size={19} aria-hidden="true"/>
@@ -191,10 +198,11 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      <button type="button" className="btn compact" disabled={busy} onClick={()=>{setSelected([]);setRecipients([])}}>{t('پاک کردن انتخاب','Clear selection')}</button>
     </div>
    </section>}
+   <ViewDensity value={density} onChange={setDensity} lang={lang}/>
    <p className="small muted library-count">{number.format(filtered.length)} {t('فایل','files')}</p>
    {!filtered.length&&<div className="library-empty"><FolderOpen size={23} aria-hidden="true"/>
     <p>{data.files.length?t('فایلی در این نما پیدا نشد.','No files in this view.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
-   <div className="classroom-file-list library-file-grid">
+   <div className="classroom-file-list library-file-grid" data-density={density}>
     {filtered.slice(currentPage*pageSize,(currentPage+1)*pageSize).map(file=>{
      const isSelected=selected.includes(file.id);
      const sent=!onChatShare&&target&&file.recipients.some(recipient=>recipient.studentId===target.studentId&&recipient.sessionId===target.sessionId&&!recipient.hidden);

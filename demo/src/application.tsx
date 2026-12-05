@@ -51,7 +51,7 @@ function Application(){
  if(path==='/signin'||path.startsWith('/signin-with-chatgpt'))page=<><p className="classer-demo-credentials">ورود نمونه <bdi>teacher / admin / student</bdi> · رمز <bdi>demo1234</bdi> · کد تصویر <bdi>123456</bdi></p><LocalLogin key={url} initial={params.get('mode')==='change'?'change':params.get('mode')==='reset'?'reset':'login'} forced={false}/></>;
  else if(path==='/admin/content')page=<main><ContentWorkbench/></main>;
  else if(section==='admin')page=<AdminPanel local me={data.account?.id||'demo-admin'} superAdmin displayName={data.account?.name||'مدیر نمونه'}/>;
- else if(section==='student')page=data.account?.role==='student'?<StudentPanel view={params.get('view')} sessionId={params.get('session')}/>:<main className="classer-console"><h1>پنل شاگرد دمو</h1><p>برای مشاهدهٔ پروندهٔ نمونه، «پنل شاگرد» را از نوار بالای صفحه انتخاب کنید.</p></main>;
+ else if(section==='student')page=data.account?.role==='student'?<StudentPanel view={params.get('view')} sessionId={params.get('session')} requestId={params.get('request')}/>:<main className="classer-console"><h1>پنل شاگرد دمو</h1><p>برای مشاهدهٔ پروندهٔ نمونه، «پنل شاگرد» را از نوار بالای صفحه انتخاب کنید.</p></main>;
  else if(['dashboard','students','schedule','class-requests','class-materials','finance','messages','studio','journal'].includes(section))page=<TeacherWorkspace/>;
  else if(path==='/')page=<PublicSite view="home" initialCatalogue={catalogue}/>;
  else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;

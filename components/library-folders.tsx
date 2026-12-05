@@ -1,4 +1,6 @@
 'use client';
+import Link from 'next/link';
+import type {ReactNode} from 'react';
 import {useState} from 'react';
 import {Folder,FolderInput,FolderPlus,House,Pencil,Trash2} from 'lucide-react';
 import type {Workspace} from '@/lib/model';
@@ -26,19 +28,24 @@ function pathTo(folders:FolderEntry[],id?:string){
  return trail;
 }
 
-export function LibraryFolderNav({folders,current,lang,onNavigate,onAction,busy}:{
- folders:FolderEntry[];current:string|null;lang:Lang;onNavigate:(folder:string|null)=>void;onAction?:(action:OrganizeAction)=>void;busy:boolean;
+export function LibraryFolderNav({folders,current,lang,onNavigate,onAction,busy,hrefFor}:{
+ folders:FolderEntry[];current:string|null;lang:Lang;onNavigate:(folder:string|null)=>void;onAction?:(action:OrganizeAction)=>void;busy:boolean;hrefFor?:(folder:string|null)=>string;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const trail=pathTo(folders,current??undefined),open=trail.at(-1);
  const children=folders.filter(folder=>folder.parentId===(open?.id)).sort((a,b)=>a.name.localeCompare(b.name,lang,{numeric:true}));
+ function crumb(id:string|null,active:boolean,label:string,icon?:ReactNode){
+  const content=<>{icon}<bdi>{label}</bdi></>;
+  const current=active?'location':undefined;
+  return hrefFor?<Link className="btn compact" key={id??'root'} href={hrefFor(id)} scroll={false} aria-current={current}
+   title={label} onClick={event=>{if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;event.preventDefault();onNavigate(id)}}>{content}</Link>:
+   <button type="button" className="btn compact" key={id??'root'} aria-current={current} title={label} onClick={()=>onNavigate(id)}>{content}</button>;
+ }
  return <section className="library-folders" aria-label={t('پوشه‌ها','Folders')}>
   <div className="library-folders-heading">
    <nav aria-label={t('مسیر پوشه','Folder path')}>
-    <button type="button" className="btn compact" aria-current={!open?'location':undefined} onClick={()=>onNavigate(null)}>
-     <House size={15}/>{t('کتابخانه','Library')}</button>
-    {trail.map((folder,index)=><button type="button" className="btn compact" aria-current={index===trail.length-1?'location':undefined}
-     key={folder.id} onClick={()=>onNavigate(folder.id)} title={folder.name}><bdi>{folder.name}</bdi></button>)}
+    {crumb(null,!open,t('کتابخانه','Library'),<House size={15}/>)}
+    {trail.map((folder,index)=>crumb(folder.id,index===trail.length-1,folder.name))}
    </nav>
    {onAction&&<div className="actions">
     <button type="button" className="btn compact" disabled={busy} onClick={()=>onAction({kind:'create',id:crypto.randomUUID(),parentId:current})}><FolderPlus size={16}/>{t('پوشهٔ جدید','New folder')}</button>

@@ -3,7 +3,7 @@ import {learnerDashboard} from '../../lib/learner-dashboard';
 import {attachmentStorage,libraryActionSchema,libraryFiles,libraryFolder,libraryReport,updateLibrary} from '../../lib/class-library';
 import {byteRange} from '../../lib/byte-range';
 import {classroomProposalDay} from '../../lib/classroom-conflicts';
-import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '../../lib/classroom';
+import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,classroomUpdates,updateClassroom} from '../../lib/classroom';
 import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/classroom-file';
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
 import {extendCourses} from '../../lib/open-courses';
@@ -88,6 +88,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p==='/api/classroom'){
   if(!a)throw new DemoError('ورود لازم است.',401);
+  if(method==='GET'&&url.searchParams.has('updates')){
+   if(a.role==='admin')throw new DemoError('دسترسی ندارید.',403);
+   const doc=requireValue(s.workspaces[(a.role==='teacher'?a.id:a.teacher_id)??'']);
+   return json({updates:classroomUpdates(doc.data,a.role,a.student_id??undefined)});
+  }
   if(method==='GET'&&url.searchParams.has('pending')){
    if(a.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
    const requests=s.workspaces[a.id]?.data.classRequests??[];
@@ -165,7 +170,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    doc.data=next;
   }else{
    const action=classroomActionSchema.parse(b);
-   if(a.role!=='admin'&&!settings.requests&&['request','approve','reject'].includes(action.action)){
+   if(a.role!=='admin'&&!settings.requests&&['request','acceptProposal','approve','reject'].includes(action.action)){
     throw new DemoError('درخواست جلسه فعلاً غیرفعال است.',403);
    }
    if(sessionId!==undefined&&(action.action==='removeFile'||action.action==='fileVisibility')&&

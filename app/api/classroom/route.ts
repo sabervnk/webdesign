@@ -3,7 +3,7 @@ import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {database,bucket,deleteVideo,readVideo} from '@/db/storage';
 import {identity,teacherIdentity,validOrigin,payload,json} from '@/lib/server/access';
 import {RequestError,requestFailure} from '@/lib/server/http';
-import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,updateClassroom} from '@/lib/classroom';
+import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,classroomUpdates,updateClassroom} from '@/lib/classroom';
 import {classFileHeaders,classFileFormat,maxClassFileBytes} from '@/lib/classroom-file';
 import {financialWorkspace} from '@/lib/server/finance';
 import {normalizeFinance} from '@/lib/finance';
@@ -48,6 +48,16 @@ function report({data,actor,studentId,student,settings,url,library}:Scope){
 }
 export async function GET(r:Request){
  try{
+  if(new URL(r.url).searchParams.has('updates')){
+   const user=await identity(r);
+   if(!user||user.mustChange||user.role==='admin')return json({},403);
+   if(user.role==='student'){
+    const context=await scope(r);
+    return json({updates:classroomUpdates(context.data,'student',context.studentId)});
+   }
+   const record=await database().prepare('SELECT data FROM teacher_workspaces WHERE owner_id=?').bind(user.id).first<{data:string}>();
+   return json({updates:record?classroomUpdates(JSON.parse(record.data),'teacher'):[]});
+  }
   if(new URL(r.url).searchParams.has('pending')){
    const teacher=await teacherIdentity(r);
    if(!teacher)return json({},403);
@@ -145,7 +155,7 @@ export async function POST(r:Request){
    const action=classroomActionSchema.safeParse(await payload(r,10000));
    if(!action.success)return json({error:'اطلاعات درخواست معتبر نیست.'},400);
    const command=action.data;
-   if(command.action==='request'||command.action==='approve'||command.action==='reject')feature='requests';
+   if(command.action==='request'||command.action==='acceptProposal'||command.action==='approve'||command.action==='reject')feature='requests';
    if(feature&&!actor.isAdmin&&!settings[feature])return json({error:'درخواست جلسه فعلاً غیرفعال است.'},403);
    if(sessionId!==undefined&&(command.action==='removeFile'||command.action==='fileVisibility')&&
       !classroomFiles(data,studentId,actor.role,sessionId).some(file=>file.id===command.id))return json({},404);

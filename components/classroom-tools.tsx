@@ -1,8 +1,10 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {FileText,CalendarPlus} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
-import {lastClassroomResponse} from '@/lib/classroom';
+import {notifyClassroomUpdate} from '@/hooks/use-classroom-updates';
+import {ViewDensity,useViewDensity} from './view-density';
+import {lastClassroomResponse,classroomUpdate} from '@/lib/classroom';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
 import {AmountInput} from './amount-input';
 import {ClassDatePicker} from './class-date-picker';
@@ -27,14 +29,16 @@ const actions:Record<string,[string,string]> = {
  feeEdited:['ویرایش شهریه','Fee edited'],cancelled:['لغو درخواست','Cancelled'],
 };
 
-export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests',requestId,section}:{
- role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';requestId?:string;section?:'requests';
+export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests',requestId,section,highlightId,refreshKey}:{
+ role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';requestId?:string;section?:'requests';highlightId?:string;refreshKey?:string;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const base='/api/classroom?'+new URLSearchParams({...(owner?{owner}:{}),...(student?{student}:{})});
  const [data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [requestView,setRequestView]=useState<'pending'|'archive'>('pending');
  const [tab,setTab]=useState<'requests'|'files'>(initialTab);
+ const highlightedCard=useRef<HTMLElement|null>(null);
+ const [density,setDensity]=useViewDensity(role+'-requests');
  const [today]=useState(tehranDay);
  const [draft,setDraft]=useState<{id:string;revision?:string;date:string;hour:string;minute:string;dh:string;dm:string;type:'online'|'in-person';note:string}|null>(null);
  const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
@@ -49,13 +53,24 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
   }).catch(e=>{if(active)setError(e.message)});
   return()=>{active=false};
  },[base]);
+ useEffect(()=>{
+  if(!refreshKey)return;
+  const abort=new AbortController();
+  fetch(base,{cache:'no-store',signal:abort.signal}).then(async response=>{
+   if(response.ok){
+    const next=await response.json() as Data;
+    if(!abort.signal.aborted)setData(next);
+   }
+  }).catch(()=>{});
+  return()=>abort.abort();
+ },[base,refreshKey]);
  async function post(url:string,options:RequestInit){
   if(busy)return false;
   setBusy(true);setError('');
   try{
    const response=await fetch(url,{...options,method:'POST'}),body=await response.json() as Data&{error?:string};
    if(!response.ok)throw Error(body.error||t('ذخیره انجام نشد.','Could not save.'));
-   setData(body);onChange?.();return true;
+   setData(body);notifyClassroomUpdate();onChange?.();return true;
   }catch(e){setError((e as Error).message);return false}
   finally{setBusy(false)}
  }
@@ -79,10 +94,15 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  }
  const visibleRequests=[...(data?.requests??[])].reverse().filter(item=>{
   if(requestId)return item.id===requestId;
+  if(highlightId&&item.id===highlightId)return true;
   const active=item.status==='pending'||(trackSession&&(item.status==='rejected'||item.session?.status==='scheduled'));
   return active===(requestView==='pending');
  });
- return <section className={requestId?"classroom-tools classroom-review-inline":"panel classroom-tools"}>
+ const highlightedVisible=visibleRequests.some(item=>item.id===highlightId);
+ useEffect(()=>{
+  if(highlightedVisible)highlightedCard.current?.scrollIntoView({block:'nearest'});
+ },[highlightId,highlightedVisible]);
+ return <section data-density={density} className={requestId?"classroom-tools classroom-review-inline":"panel classroom-tools"}>
   {!requestId&&
   <div className="panel-head"><h2>{(section?t('درخواست تک‌جلسه','Extra class requests'):t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials'))}</h2></div>}
   <div className={requestId?undefined:"panel-body"}>
@@ -113,9 +133,12 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{trackSession?t('در جریان','In progress'):t('در انتظار بررسی','Pending')}</button>
      <button type="button" className="btn compact" aria-pressed={requestView==='archive'} onClick={()=>setRequestView('archive')}>{t('آرشیو درخواست‌ها','Request archive')}</button>
     </div>}
+    {!requestId&&visibleRequests.length>0&&<ViewDensity value={density} onChange={setDensity} lang={lang}/>}
     {!visibleRequests.length&&<p className="small muted">{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}
     {visibleRequests.map(item=>{
      const lastResponse=lastClassroomResponse(item);
+     const latest=item.events.at(-1),accepted=latest?.action==='proposalAccepted';
+     const update=role==='admin'?undefined:classroomUpdate(item,role,item.session?.status==='cancelled');
      const proposal=item.status==='rejected'?lastResponse?.proposal:undefined;
      const usableProposal=proposal&&sessionEndTimestamp({...proposal,duration:0})>Date.now();
      const approvedFee=item.events.findLast(event=>event.fee)?.fee;
@@ -123,12 +146,16 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      const canReview=role!=='student'&&(role==='admin'||data.settings.requests);
      const session=trackSession?item.session:undefined;
      const schedule=session??item;
-     const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):(lang==='fa'?labels:english)[item.status];
+     const status=session?.paused?t('معلق','Paused'):session?.status==='held'?t('برگزارشده','Completed'):session?.status==='cancelled'?t('لغوشده','Cancelled'):session?.status==='scheduled'?t('برنامه‌ریزی‌شده','Scheduled'):proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):accepted?t('پذیرفته‌شده، منتظر تأیید معلم','Accepted, awaiting teacher confirmation'):(lang==='fa'?labels:english)[item.status];
      const canCancelSession=session?.status==='scheduled'&&!session.paid&&sessionEndTimestamp(session)-session.duration*60000>Date.now();
-     return <article className="classroom-item" key={item.id}>
+     return <article className="classroom-item" data-highlight={highlightId===item.id} key={item.id}
+       ref={highlightId===item.id?highlightedCard:undefined}>
      {!requestId&&<><header><strong>{date(schedule.date)} · <bdi>{schedule.time}</bdi></strong><span className="badge">{status}{item.hidden?' · '+t('پنهان','Hidden'):''}</span></header>
      <p>{schedule.duration} {t('دقیقه','minutes')} · {schedule.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</p>
      {item.note&&<p dir="auto">{item.note}</p>}</>}
+     {update&&<div className="actions"><span className="badge request-update-badge">{t('به‌روزرسانی جدید','New update')}</span>
+      <button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'markRequestSeen',id:item.id,revision:update.revision})}>{t('خوانده شد','Mark as read')}</button></div>}
+     {requestId&&accepted&&<p className="classroom-proposed-time">{t('شاگرد زمان پیشنهادی را پذیرفته است. برای ثبت کلاس تأیید نهایی کنید.','The student has accepted the proposed slot. Confirm to schedule the class.')}</p>}
      {item.conflicts&&<ClassroomConflictNotice conflicts={item.conflicts} lang={lang}/>}
      {proposal&&<div className="classroom-proposed-time">
       <strong>{t('زمان پیشنهادی معلم','Teacher’s proposed time')}</strong>
@@ -144,8 +171,8 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
       {['requested','resubmitted','requestEdited'].includes(event.action)&&(()=>{try{const old=event.schedule??JSON.parse(event.note);return <><p>{date(old.date)} · <bdi>{old.time}</bdi> · {old.duration} {t('دقیقه','min')}</p>{old.note&&<p dir="auto">{old.note}</p>}</>}catch{return null}})()}
      </li>)}</ul></details>
      <div className="actions">
-      {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item)}>{item.status==='pending'?t('ویرایش درخواست','Edit request'):t('ویرایش و ارسال دوباره','Edit and resubmit')}</button>}
-      {role==='student'&&usableProposal&&<button type="button" className="btn compact primary" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item,proposal)}>{t('استفاده از زمان پیشنهادی','Use proposed time')}</button>}
+      {role==='student'&&!accepted&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item)}>{item.status==='pending'?t('ویرایش درخواست','Edit request'):t('ویرایش و ارسال دوباره','Edit and resubmit')}</button>}
+      {role==='student'&&usableProposal&&latest&&<button type="button" className="btn compact primary" disabled={data.paused||busy||!data.settings.requests} onClick={()=>void act({action:'acceptProposal',id:item.id,revision:latest.at})}>{t('پذیرش زمان پیشنهادی','Accept proposed time')}</button>}
       {canReview&&item.status==='rejected'&&<button type="button" className="btn compact" disabled={busy} onClick={()=>openReview(item,proposal?'propose':'reject',lastResponse?.note??'')}>{proposal?t('ویرایش پیشنهاد','Edit proposal'):t('ویرایش پاسخ','Edit response')}</button>}
       {canReview&&editableFee&&<button type="button" className="btn compact" disabled={busy||data.paused} onClick={()=>openReview(item,'approve',String(editableFee.rate),editableFee.currency)}>{t('ویرایش شهریه','Edit fee')}</button>}
       {role==='student'&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'cancel',id:item.id})}>{t('لغو درخواست','Cancel request')}</button>}

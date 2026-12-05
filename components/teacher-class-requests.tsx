@@ -1,9 +1,10 @@
 'use client';
 
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {CalendarDays,ChevronDown,Clock,RefreshCw} from 'lucide-react';
 import {lastClassroomResponse} from '@/lib/classroom';
+import {ViewDensity,useViewDensity} from './view-density';
 import {ClassroomTools} from './classroom-tools';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
 import {classroomConflictLookup} from '@/lib/classroom-conflicts';
@@ -12,8 +13,8 @@ import {endTime,type Workspace} from '@/lib/model';
 
 type View='pending'|'conflicts'|'archive';
 
-export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
- workspace:Workspace;today:string;enabled:boolean;lang:'fa'|'en';onRefresh:()=>Promise<void>;
+export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,highlightId}:{
+ workspace:Workspace;today:string;enabled:boolean;lang:'fa'|'en';onRefresh:()=>Promise<void>;highlightId?:string;
 }){
  const [view,setView]=useState<View>('pending');
  const [open,setOpen]=useState('');
@@ -28,6 +29,14 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
   const conflicts=classroomConflictLookup(workspace,today,through);
   return visible.map(request=>({...request,name:students.get(request.studentId)!,conflicts:request.status==='pending'?conflicts(request):[]}));
  },[workspace,today]);
+ const highlightedCard=useRef<HTMLLIElement|null>(null);
+ const [density,setDensity]=useViewDensity('teacher-request-inbox');
+ const highlighted=requests.find(item=>item.id===highlightId);
+ const highlightedStatus=highlighted?.status;
+ useEffect(()=>{
+  if(!highlightId||!highlightedStatus)return;
+  setView(highlightedStatus==='pending'?'pending':'archive');setOpen(highlightId);
+ },[highlightId,highlightedStatus]);
  const pending=requests.filter(request=>request.status==='pending');
  const conflicting=pending.filter(request=>request.conflicts.length>0);
  const archive=requests.filter(request=>request.status!=='pending');
@@ -35,6 +44,10 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
   view==='archive'
    ?(b.events.at(-1)?.at??'').localeCompare(a.events.at(-1)?.at??'')
    :(a.date+a.time).localeCompare(b.date+b.time));
+ const highlightedVisible=visible.some(item=>item.id===highlightId);
+ useEffect(()=>{
+  if(highlightedVisible&&open===highlightId)highlightedCard.current?.scrollIntoView({block:'nearest'});
+ },[highlightedVisible,highlightId,open]);
  const status={pending:t('در انتظار بررسی','Awaiting review'),approved:t('تأییدشده','Approved'),rejected:t('ردشده','Declined'),cancelled:t('لغوشده','Cancelled')};
  const filters=[
   ['pending',t('در انتظار بررسی','Awaiting review'),pending.length],
@@ -56,17 +69,18 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh}:{
     {label}<span className="badge" aria-label={t('تعداد','Count')}>{number.format(count)}</span>
    </button>)}
   </div>
+  <ViewDensity value={density} onChange={setDensity} lang={lang}/>
   {!enabled&&<p className="status-help">{t('ثبت و بررسی درخواست جلسه موقتاً غیرفعال است.','New requests and reviews are temporarily disabled.')}</p>}
   {visible.length===0&&<div className="panel class-request-empty">{view==='conflicts'
    ?t('هیچ درخواست بازی با برنامهٔ کلاس‌ها تداخل ندارد.','No pending requests overlap the schedule.')
    :view==='archive'?t('هنوز درخواستی در بایگانی نیست.','There are no archived requests yet.')
    :t('درخواستی در انتظار بررسی نیست.','No requests are awaiting review.')}</div>}
-  <ul className="class-request-list">
+  <ul className="class-request-list" data-density={density}>
    {visible.map(item=>{
     const expanded=open===item.id;
-    return <li className="panel class-request-card" key={item.id} data-conflict={item.conflicts.length>0}>
+    return <li className="panel class-request-card" key={item.id} data-conflict={item.conflicts.length>0} ref={highlightId===item.id?highlightedCard:undefined}>
      <div className="class-request-card-head">
-      <div><h2 dir="auto">{item.name}</h2><span className="badge">{item.status==='rejected'&&lastClassroomResponse(item)?.proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):status[item.status]}</span></div>
+      <div><h2 dir="auto">{item.name}</h2><span className="badge">{item.events.at(-1)?.action==='proposalAccepted'&&item.status==='pending'?t('پذیرفته‌شده، منتظر تأیید نهایی','Accepted, awaiting confirmation'):item.status==='rejected'&&lastClassroomResponse(item)?.proposal?t('زمان دیگری پیشنهاد شد','New time proposed'):status[item.status]}</span></div>
       <button className="btn" type="button" aria-expanded={expanded} aria-controls={'review-'+item.id} onClick={()=>setOpen(expanded?'':item.id)}>
        {expanded?t('بستن بررسی','Close review'):t('بررسی درخواست','Review request')}<ChevronDown size={16}/>
       </button>

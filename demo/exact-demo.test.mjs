@@ -280,7 +280,7 @@ test('teachers see overlaps in pending extra-class requests before review and co
  assert.match((await (await approve(next)).json()).error,/تداخل/);
 });
 
-test('a structured alternative uses the teacher schedule, survives edits and can be sent back by the student',async()=>{
+test('an alternative notifies both parties and is accepted on the same request before final scheduling',async()=>{
  const state=createState();
  const student=state.accounts.find(account=>account.role==='student');
  const teacher=state.accounts.find(account=>account.id===student.teacher_id);
@@ -313,12 +313,35 @@ test('a structured alternative uses the teacher schedule, survives edits and can
  assert.deepEqual(received.events.at(-2).proposal,{date,time:'21:00'});
  assert.deepEqual(received.events.at(-1).proposal,{date,time:'21:30'});
  assert.equal(doc.data.sessions.filter(item=>item.sourceRequestId===id).length,0);
- response=await call(state,path,'POST',{action:'request',id,revision:received.events.at(-1).at,schedule:{...schedule,...received.events.at(-1).proposal}});
+ const updates=()=>call(state,'/api/classroom?updates=1').then(response=>response.json()).then(result=>result.updates);
+ const receivedRevision=received.events.at(-1).at;
+ assert.equal((await updates())[0].kind,'proposal');
+ const stale=await call(state,path,'POST',{action:'acceptProposal',id,revision:'outdated'});
+ assert.equal(stale.status,400);
+ const seen=await call(state,path,'POST',{action:'markRequestSeen',id,revision:receivedRevision});
+ assert.equal(seen.status,200);
+ assert.deepEqual(await updates(),[]);
+ const accept={action:'acceptProposal',id,revision:receivedRevision};
+ response=await call(state,path,'POST',accept);
  assert.equal(response.status,200,await response.clone().text());
- const updated=(await response.json()).requests[0];
+ const result=await response.json(),updated=result.requests[0];
+ assert.equal(result.requests.length,1);
  assert.equal(updated.status,'pending');
  assert.equal(updated.time,'21:30');
  assert.equal(updated.duration,45);
+ assert.equal(updated.events.at(-1).action,'proposalAccepted');
+ assert.equal(doc.data.sessions.filter(item=>item.sourceRequestId===id).length,0);
+ assert.equal((await call(state,path,'POST',accept)).status,400);
+ state.currentAccount=teacher.id;
+ assert.equal((await updates())[0].kind,'proposalAccepted');
+ response=await call(state,path,'POST',{action:'approve',id,revision:updated.events.at(-1).at,rate:300000});
+ assert.equal(response.status,200,await response.clone().text());
+ assert.equal(doc.data.sessions.filter(item=>item.sourceRequestId===id).length,1);
+ state.currentAccount=student.id;
+ assert.equal((await updates())[0].kind,'approved');
+ const final=await (await call(state,path)).json();
+ assert.equal(final.requests[0].session.time,'21:30');
+
 });
 
 test('per-session materials retain legacy files, restrict access and support ranged playback',async()=>{

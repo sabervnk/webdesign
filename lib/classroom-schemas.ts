@@ -10,6 +10,7 @@ export const classRequestSchema=classroomScheduleSchema.extend({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),
  status:z.enum(['pending','approved','rejected','cancelled']),
  hidden:z.boolean().optional(),sessionId:z.string().uuid().optional(),
+ seen:z.object({teacher:z.string().max(80).optional(),student:z.string().max(80).optional()}).optional(),
  events:z.array(z.object({action:z.string(),at:z.string(),note:z.string().max(2000),schedule:classroomScheduleSchema.optional(),proposal:classroomProposalSchema.optional(),fee:z.object({rate:z.number(),currency:z.enum(['TOMAN','USD'])}).optional()})).max(100),
 });
 const fileMetadataSchema=z.object({
