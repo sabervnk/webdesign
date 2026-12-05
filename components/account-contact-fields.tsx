@@ -22,14 +22,14 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
    a.code==='IR'?-1:b.code==='IR'?1:a.name.localeCompare(b.name,lang));
  },[lang]);
  return <>
-  <label className="field account-contact-field" data-no-translate>
-   {t('ایمیل','Email')}
-   <input type="email" name="email" dir="ltr" autoComplete="email" required maxLength={200} value={mail}
+  <div className="field account-contact-field" data-no-translate>
+   <label htmlFor={id+'-email'}>{t('ایمیل','Email')}</label>
+   <input id={id+'-email'} type="email" name="email" dir="ltr" autoComplete="email" required maxLength={200} value={mail}
     onBlur={()=>setMailTouched(true)} onChange={event=>setMail(event.target.value)}
     aria-invalid={showEmail||undefined} aria-describedby={showEmail?id+'-email-error':undefined}/>
    <input type="hidden" name="contactEmailValid" value={validEmail?'yes':''}/>
    {showEmail&&<small className="form-error" id={id+'-email-error'} role="status">{t('نشانی ایمیل را کامل و درست وارد کنید.','Enter a complete, valid email address.')}</small>}
-  </label>
+  </div>
   <div className="field account-contact-field" data-no-translate>
    <label htmlFor={id+'-phone'}>{t('شمارهٔ تلفن همراه','Mobile number')}</label>
    <div className="account-phone-line" dir="ltr">
