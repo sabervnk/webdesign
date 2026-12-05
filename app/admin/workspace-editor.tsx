@@ -1,4 +1,5 @@
 'use client';
+import {SearchInput} from '@/components/search-input';
 import {NumberInput} from '@/components/number-input';
 import {CommissionSettings} from '@/components/commission-settings';
 import {TeacherMessenger} from '@/components/direct-messenger';
@@ -49,7 +50,7 @@ function Records<T extends {id:string}>({rows,title,subtitle,empty,children}:{ro
  const [selected,setSelected]=useState(''),[query,setQuery]=useState(''),[limit,setLimit]=useState(20);
  const filtered=rows.filter(r=>(title(r)+' '+subtitle(r)).toLowerCase().includes(query.trim().toLowerCase()));
  return <div className="account-fields">
- {rows.length>0&&<label className="field">جست‌وجوی پرونده<input value={query} onChange={e=>{setQuery(e.target.value);setLimit(20)}} placeholder="نام یا جزئیات…"/></label>}
+ {rows.length>0&&<label className="field">جست‌وجوی پرونده<SearchInput value={query} onChange={e=>{setQuery(e.target.value);setLimit(20)}} placeholder="نام یا جزئیات…"/></label>}
  {!filtered.length&&<p className="status-help">{rows.length?'نتیجه‌ای پیدا نشد.':empty}</p>}
  {filtered.slice(0,limit).map(row=><div className="admin-record" key={row.id}><button type="button" className="admin-record-toggle" aria-expanded={selected===row.id} onClick={()=>setSelected(selected===row.id?'':row.id)}><span><strong dir="auto">{title(row)}</strong><small dir="auto">{subtitle(row)}</small></span><span className="badge">{selected===row.id?'بستن':'مشاهده و ویرایش'}</span></button>{selected===row.id&&children(row)}</div>)}
  {filtered.length>limit&&<button className="btn" type="button" onClick={()=>setLimit(l=>l+20)}>نمایش موارد بیشتر ({filtered.length-limit})</button>}

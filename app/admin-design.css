@@ -49,16 +49,6 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
   border-radius: 12px;
 }
 .admin-directory-filters .field { margin: 0; min-width: 0; }
-.admin-directory-search > span { position: relative; display: block; }
-.admin-directory-search input { width: 100%; padding-inline-start: 32px; }
-.admin-directory-search svg {
-  position: absolute;
-  inset-inline-start: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #5c6c7c;
-  pointer-events: none;
-}
 .admin-directory-list { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
 .admin-directory-row { border: 1px solid var(--admin-line); border-radius: 12px; min-width: 0; }
 .admin-directory-row-main {

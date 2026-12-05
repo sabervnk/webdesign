@@ -1,7 +1,8 @@
 'use client';
 
+import {SearchInput} from '@/components/search-input';
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {ArrowUpRight, Search, Users, Wallet} from 'lucide-react';
+import {ArrowUpRight, Users, Wallet} from 'lucide-react';
 import {CommissionSettings} from '@/components/commission-settings';
 import {Pagination,usePagination} from '@/components/pagination';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
@@ -132,7 +133,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
   </div>{!loading&&!failure&&<span className="admin-directory-count"><Users size={16}/>{number.format(rows.length)} {learners?'زبان‌آموز':'معلم'}</span>}</div>
   <div className="panel-body">
    <div className="admin-directory-filters">
-    <label className="field admin-directory-search">جست‌وجو<span><Search size={16}/><input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?'نام زبان‌آموز یا معلم':'نام، تخصص یا اطلاعات تماس'}/></span></label>
+    <label className="field admin-directory-search">جست‌وجو<SearchInput value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?'نام زبان‌آموز یا معلم':'نام، تخصص یا اطلاعات تماس'}/></label>
     {learners&&<label className="field">معلم<select value={owner} onChange={event=>setOwner(event.target.value)}><option value="">همهٔ معلم‌ها</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
     <label className="field">{learners?'سطح':'سطح زبان‌آموزان'}<select value={level} onChange={event=>setLevel(event.target.value)}><option value="">همهٔ سطوح</option>{levels.map(value=><option key={value}>{value}</option>)}</select></label>
     <label className="field">جنسیت<select value={gender} onChange={event=>setGender(event.target.value)}><option value="">همه</option>{(learners?['female','male','unspecified']:['female','male','other','unspecified']).map(value=><option key={value} value={value}>{genderLabel[value]}</option>)}</select></label>

@@ -1,5 +1,6 @@
 'use client';
 
+import {SearchInput} from '@/components/search-input';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
@@ -164,9 +165,9 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
    </label>}
    {data.files.length>0&&<div className="library-filters">
     <label className="field"><span>{t('جست‌وجوی فایل','Find a file')}</span>
-     <input type="search" value={query} onChange={event=>{setQuery(event.target.value)}}/></label>
+     <SearchInput value={query} onChange={event=>{setQuery(event.target.value)}}/></label>
     {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>
-     <input type="search" value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value)}}/></label>}
+     <SearchInput value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value)}}/></label>}
     <label className="field"><span>{t('نوع فایل','File type')}</span>
      <select aria-label={t('نوع فایل','File type')} value={type} onChange={event=>{setType(event.target.value)}}>
       <option value="">{t('همهٔ انواع','All types')}</option>
@@ -183,7 +184,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
     {!target&&selected.length>0&&<fieldset>
      <legend>{t('گیرندگان فایل','File recipients')}</legend>
      <label className="field"><span>{t('جست‌وجوی گیرنده','Find a recipient')}</span>
-      <input type="search" value={recipientSearch} onChange={event=>setRecipientSearch(event.target.value)}/></label>
+      <SearchInput value={recipientSearch} onChange={event=>setRecipientSearch(event.target.value)}/></label>
      <div className="library-recipient-options">{students.map(student=><label key={student.id} className="library-check">
       <input type="checkbox" checked={recipients.includes(student.id)} disabled={busy} onChange={()=>setRecipients(values=>toggle(values,student.id))}/>{student.name}
      </label>)}

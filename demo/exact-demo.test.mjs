@@ -676,3 +676,13 @@ test('admin directory separates account status and finance from private conversa
   assert.equal(teachers.find(teacher=>teacher.id===teacherId).active,active);
  }
 });
+
+test('every supported teaching language has a locally published flag',async()=>{
+ const {languageCodes,languageFlagCountries}=await import('../lib/teaching-languages.ts');
+ assert.equal(languageFlagCountries.en,'us');
+ for(const language of languageCodes){
+  const country=languageFlagCountries[language];
+  const asset=await readFile(new URL('./dist/language-flags/'+country+'.svg',import.meta.url),'utf8');
+  assert.match(asset,/<svg\b/,language);
+ }
+});

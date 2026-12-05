@@ -263,7 +263,35 @@
 
 .teacher-month .learner-calendar-grid button{min-block-size:clamp(55px,9vw,100px);gap:5px}
 .teacher-month .learner-day-count{font-size:clamp(.65rem,1.5vw,.82rem);white-space:nowrap}
-.teacher-agenda-day{scroll-margin-block-start:calc(88px + var(--classer-demo-notice-height,0px))}
+.panel.teacher-week-panel,.panel.teacher-month{overflow:visible}
+.teacher-calendar-header{
+ position:sticky;
+ inset-block-start:var(--classer-demo-notice-height,0px);
+ z-index:15;
+ background:var(--card);
+ border-start-start-radius:inherit;
+ border-start-end-radius:inherit;
+}
+.teacher-calendar-header .week-strip{box-shadow:0 5px 10px -9px #14223850}
+.teacher-month>.teacher-calendar-header{border-block-end:1px solid var(--border)}
+.teacher-agenda-day{
+ scroll-margin-block-start:calc(var(--teacher-calendar-header-height,0px) + var(--classer-demo-notice-height,0px) + 8px);
+}
+.teacher-agenda-day:last-child{
+ min-block-size:calc(100svh - var(--teacher-calendar-header-height,0px) - var(--classer-demo-notice-height,0px) - 8px);
+}
+.teacher-agenda-day:focus-visible{outline:2px solid var(--primary);outline-offset:-3px}
+.teacher-schedule-top{
+ position:fixed;
+ z-index:20;
+ inset-inline-end:clamp(12px,3vw,32px);
+ inset-block-end:max(16px,env(safe-area-inset-bottom));
+ min-block-size:44px;
+ border-color:var(--primary);
+ background:var(--card);
+ color:var(--primary);
+ box-shadow:0 4px 18px #14223822;
+}
 .teacher-agenda-day-header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .teacher-agenda-day[data-selected=true]>.teacher-agenda-day-header h3{color:var(--primary)}
 @media(max-width:480px){.teacher-month .learner-day-count span{display:none}}

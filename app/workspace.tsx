@@ -1,4 +1,5 @@
 'use client';
+import {SearchInput} from '@/components/search-input';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {SettlementBadge} from '@/components/settlement-badge';
 import {languageCodes,languages,type TeachingLanguage} from '@/lib/teaching-languages';
@@ -22,10 +23,10 @@ import {AccountLinks} from '@/components/account-links';
 import {AmountInput} from '@/components/amount-input';
 import {PhotoCrop} from '@/components/profile-media';
 import type {PortfolioIdentity} from '@/lib/catalogue';
-import React,{useEffect,useState,createContext,useContext,useMemo,useRef} from 'react';
+import React,{useEffect,useLayoutEffect,useState,createContext,useContext,useMemo,useRef} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
-import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ChevronLeft,ChevronRight,ArrowLeft,Search,Sun,Moon,Globe,Clock,Video,MapPin,Check,GraduationCap,TrendingUp,Mail,Phone,Pencil,Send,Copy,LoaderCircle,RefreshCw,LogOut,ShieldCheck,Sparkles,ArrowUpRight,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,MoreHorizontal,CalendarCheck,CalendarPlus,FolderOpen,Trash2,Info,Pause,Play,X} from 'lucide-react';
+import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ArrowUp,ChevronLeft,ChevronRight,ArrowLeft,Search,Sun,Moon,Globe,Clock,Video,MapPin,Check,GraduationCap,TrendingUp,Mail,Phone,Pencil,Send,Copy,LoaderCircle,RefreshCw,LogOut,ShieldCheck,Sparkles,ArrowUpRight,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,MoreHorizontal,CalendarCheck,CalendarPlus,FolderOpen,Trash2,Info,Pause,Play,X} from 'lucide-react';
 import {SidebarProvider,Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupContent,SidebarMenu,SidebarMenuItem,SidebarMenuButton,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Dialog,DialogClose,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
@@ -144,7 +145,7 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
   </footer>
  </article>;
 }
-function WeekStrip({selected,onSelect,sessions}:{selected:string,onSelect:(s:string)=>void,sessions:Session[]}){const {date,n}=useL();const start=weekStart(selected);return <div className="week-strip">{Array.from({length:7},(_,i)=>addDays(start,i)).map(d=><button key={d} className={`day-pill ${selected===d?'selected':''} ${sessions.some(s=>s.date===d&&s.status!=='cancelled')?'has-class':''}`} onClick={()=>onSelect(d)} aria-pressed={selected===d}><span>{date(d,{weekday:'short'})}</span><b>{date(d,{day:'numeric'})}</b><span className="day-dot"/></button>)}</div>}
+function WeekStrip({selected,onSelect,sessions,agenda=false}:{selected:string,onSelect:(s:string)=>void,sessions:Session[],agenda?:boolean}){const {date}=useL();const start=weekStart(selected);return <div className="week-strip">{Array.from({length:7},(_,i)=>addDays(start,i)).map(d=><button type="button" key={d} aria-label={date(d,{weekday:'long',day:'numeric',month:'long'})} aria-controls={agenda?'teacher-agenda-'+d:undefined} className={`day-pill ${selected===d?'selected':''} ${sessions.some(s=>s.date===d&&s.status!=='cancelled')?'has-class':''}`} onClick={()=>onSelect(d)} aria-pressed={selected===d}><span>{date(d,{weekday:'short'})}</span><b>{date(d,{day:'numeric'})}</b><span className="day-dot"/></button>)}</div>}
 function TeacherMonth({selected,today,calendar,sessions,onNavigate,onOpen}:{
  selected:string;today:string;calendar:'persian'|'gregory';sessions:Session[];onNavigate:(day:string)=>void;onOpen:(day:string)=>void;
 }){
@@ -156,12 +157,12 @@ function TeacherMonth({selected,today,calendar,sessions,onNavigate,onOpen}:{
   counts.set(session.date,(counts.get(session.date)??0)+1);
  }
  return <section className="panel teacher-month">
-  <SectionHead title={date(selected,{month:'long',year:'numeric'})}
+  <div className="teacher-calendar-header"><SectionHead title={date(selected,{month:'long',year:'numeric'})}
    action={<div className="week-controls">
     <button type="button" className="icon-button" onClick={()=>onNavigate(calendarMonth(addDays(first,-1),calendar).first)} aria-label={t('ماه قبل','Previous month')}><ChevronRight/></button>
     <button type="button" className="btn compact" onClick={()=>onNavigate(today)}>{t('امروز','Today')}</button>
     <button type="button" className="icon-button" onClick={()=>onNavigate(next)} aria-label={t('ماه بعد','Next month')}><ChevronLeft/></button>
-   </div>}/>
+   </div>}/></div>
   <div className="panel-body"><div className="learner-calendar teacher-month-calendar" data-mode="month">
    <div className="learner-calendar-weekdays" aria-hidden="true">{Array.from({length:7},(_,i)=>addDays(start,i)).map(day=><span key={day}>{date(day,{weekday:'short'})}</span>)}</div>
    <div className="learner-calendar-grid">{calendarDays(start,end).map(day=>{
@@ -203,12 +204,40 @@ export default function TeacherWorkspace(){
  const unread=useMessageUnread(loaded);
  const [scheduleView,setScheduleView]=useState<'week'|'month'>('week');
  const [scrollDay,setScrollDay]=useState<string>();
+ const [showScheduleTop,setShowScheduleTop]=useState(false);
+ const schedulePanel=useRef<HTMLDivElement>(null);
+ const stickyWeekHeader=useRef<HTMLDivElement>(null);
  const dayNodes=useRef(new Map<string,HTMLElement>());
- useEffect(()=>{
+ const scrollBehavior=():ScrollBehavior=>window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth';
+ function openScheduleDay(day:string){
+  setSelectedDay(day);
+  setScheduleView('week');
+  setScrollDay(day);
+ }
+ useLayoutEffect(()=>{
+  if(route!=='schedule'||scheduleView!=='week')return;
+  const panel=schedulePanel.current,header=stickyWeekHeader.current;
+  if(!panel||!header)return;
+  const measure=()=>panel.style.setProperty('--teacher-calendar-header-height',header.getBoundingClientRect().height+'px');
+  measure();
+  const observer=new ResizeObserver(measure);
+  observer.observe(header);
+  return()=>observer.disconnect();
+ },[route,scheduleView]);
+ useLayoutEffect(()=>{
   if(route!=='schedule'||scheduleView!=='week'||!scrollDay)return;
-  dayNodes.current.get(scrollDay)?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  const day=dayNodes.current.get(scrollDay);
+  day?.focus({preventScroll:true});
+  day?.scrollIntoView({block:'start',behavior:scrollBehavior()});
   setScrollDay(undefined);
  },[route,scheduleView,scrollDay]);
+ useEffect(()=>{
+  if(route!=='schedule')return;
+  const track=()=>setShowScheduleTop(window.scrollY>96);
+  track();
+  window.addEventListener('scroll',track,{passive:true});
+  return()=>window.removeEventListener('scroll',track);
+ },[route]);
  const editSession=(session:Session)=>setModal({type:'session',session,student:w.students.find(s=>s.id===session.studentId)});
  const student=w.students.find(s=>s.id===studentId);const visibleStudents=w.students.filter(s=>(s.name+' '+s.email).toLowerCase().includes(search.toLowerCase())&&(level==='all'||s.level===level));
  const rosterPage=usePagination(visibleStudents.length,search+'|'+level);
@@ -274,7 +303,7 @@ export default function TeacherWorkspace(){
  <section className="panel overview-students"><SectionHead title={t('زبان‌آموزان شما','Your students')} action={<Link className="text-link" href="/students">{t('مشاهده همه','View all')}<ChevronLeft/></Link>}/>{w.students.length?<RosterTable students={w.students.slice(0,4)} w={w}/>:<Empty text={t('اولین زبان‌آموزتان را اضافه کنید.','Add your first student.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/>}</section></div>
  <div className="stack"><section className="panel"><SectionHead title={t('ریتم آموزش شما','Your teaching rhythm')} action={<span className="badge gray">{t('این هفته','This week')}</span>}/><div className="panel-body"><div className="month-summary"><span className="month-number">{n(weekSessions.length)}</span><div><span className="small">{t('جلسه آموزشی','teaching sessions')}</span><p className="stat-subtitle">{t('توزیع کلاس‌ها در طول هفته','Your week, at a glance')}</p></div></div><div className="chart-wrap" role="img" aria-label={t('نمودار تعداد کلاس‌ها در هر روز هفته','Number of classes each day this week')}>{Array.from({length:7},(_,i)=>{const d=addDays(start,i),count=weekSessions.filter(s=>s.date===d).length,max=Math.max(1,...Array.from({length:7},(_,j)=>weekSessions.filter(s=>s.date===addDays(start,j)).length));return <div className="bar-column" key={d} title={date(d,{weekday:'long'})+': '+n(count)}><span className="small muted">{count?n(count):''}</span><div className="bar" style={{height:count/max*96+'px'}}/><small>{date(d,{weekday:'narrow'})}</small></div>})}</div><div className="chart-caption"><span><i className="chart-key"/>{t('تعداد جلسات','Sessions')}</span><Link className="text-link" href="/schedule">{t('جزئیات','Details')}<ArrowUpLeft/></Link></div></div></section>
  </div></div></>}
- {route==='students'&&!studentId&&<><PageHeading title={t('زبان‌آموزان شما','Your students')} subtitle={t('هر زبان‌آموز، یک مسیر منحصربه‌فرد.','A unique learning journey for every student.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/><div className="filters"><div className="search-field"><Search/><input aria-label={t('جستجوی زبان‌آموز','Search students')} placeholder={t('جستجوی نام یا ایمیل…','Search name or email…')} value={search} onChange={e=>setSearch(e.target.value)}/></div><Choice label={t('فیلتر سطح','Filter by level')} value={level} onChange={setLevel} options={[["all",t('همه سطوح','All levels')],...levels.map(l=>[l,l] as const)]}/><span className="small muted">{n(visibleStudents.length)} {t('زبان‌آموز','students')}</span><ViewDensity value={rosterDensity} onChange={setRosterDensity} lang={lang}/></div>
+ {route==='students'&&!studentId&&<><PageHeading title={t('زبان‌آموزان شما','Your students')} subtitle={t('هر زبان‌آموز، یک مسیر منحصربه‌فرد.','A unique learning journey for every student.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/><div className="filters"><div className="search-field"><Search aria-hidden="true"/><input type="search" aria-label={t('جستجوی زبان‌آموز','Search students')} placeholder={t('جستجوی نام یا ایمیل…','Search name or email…')} value={search} onChange={e=>setSearch(e.target.value)}/></div><Choice label={t('فیلتر سطح','Filter by level')} value={level} onChange={setLevel} options={[["all",t('همه سطوح','All levels')],...levels.map(l=>[l,l] as const)]}/><span className="small muted">{n(visibleStudents.length)} {t('زبان‌آموز','students')}</span><ViewDensity value={rosterDensity} onChange={setRosterDensity} lang={lang}/></div>
  {rosterDensity==='list'?<section className="panel"><RosterTable students={pageStudents} w={w}/></section>:<div className="student-grid">{pageStudents.map(s=><Link className="student-card" href={'/students/'+s.id} key={s.id}><div className="student-card-top"><Avatar student={s}/><div style={{flex:1}}><h3>{s.name}</h3>{s.language&&<TeachingLanguageBadge code={s.language} lang={lang}/>}</div><span className="badge purple">{s.level}</span></div>{skillKeys.map(k=><div className="skill-progress-row" key={k}><span>{t(skillNames[k][0],skillNames[k][1])}</span><Progress value={s.skills[k]/9*100} aria-label={t(skillNames[k][0],skillNames[k][1])}/><b className="ltr">{n(s.skills[k])}</b></div>)}<div className="student-card-foot"><span className="small muted">{formatMoney(s.rate,s.currency,lang)} {t('/ جلسه','/ class')}</span><span className="text-link">{t('پرونده','Profile')}<ChevronLeft/></span></div></Link>)}</div>}<Pagination value={rosterPage} lang={lang}/>{!visibleStudents.length&&<Empty text={search||level!=='all'?t('زبان‌آموزی با این مشخصات پیدا نشد.','No students match your search.'):t('هنوز زبان‌آموزی ندارید.','No students yet.')} action={<button className="btn primary" onClick={addStudent} data-action="save"><Plus/>{t('افزودن زبان‌آموز','Add student')}</button>}/>}</>}
  {route==='students'&&studentId&&(student?<StudentDetail student={student} w={w} save={save} busy={busy} onEdit={()=>setModal({type:'student',student})} onSession={()=>addSession(student)} onAssessment={()=>setModal({type:'assessment',student})} editSession={editSession} onClassroomChange={load} availabilityEnabled={classroomSettings.availability}/>:<Empty text={t('این زبان‌آموز پیدا نشد.','Student not found.')} action={<Link className="btn" href="/students">{t('بازگشت به زبان‌آموزان','Back to students')}</Link>}/>)}
  {route==='schedule'&&<>
@@ -287,20 +316,22 @@ export default function TeacherWorkspace(){
     <button className="btn compact classroom-quick-action" onClick={()=>addSession()} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button>
    </div>}/>
   {scheduleView==='month'?<TeacherMonth selected={selectedDay} today={today} calendar={calendar} sessions={w.sessions}
-   onNavigate={setSelectedDay} onOpen={day=>{setSelectedDay(day);setScheduleView('week');setScrollDay(day)}}/>:
-   <div className="panel">
+   onNavigate={setSelectedDay} onOpen={openScheduleDay}/>:
+   <div ref={schedulePanel} className="panel teacher-week-panel">
+    <div className="teacher-calendar-header" ref={stickyWeekHeader}>
     <SectionHead title={date(weekStart(selectedDay))+' — '+date(addDays(weekStart(selectedDay),6),{day:'numeric',month:'long',year:'numeric'})}
      action={<div className="week-controls">
       <button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,-7))} aria-label={t('هفته قبل','Previous week')}><ChevronRight/></button>
       <button className="btn compact" onClick={()=>setSelectedDay(today)}>{t('امروز','Today')}</button>
       <button className="icon-button" onClick={()=>setSelectedDay(addDays(selectedDay,7))} aria-label={t('هفته بعد','Next week')}><ChevronLeft/></button>
      </div>}/>
-    <WeekStrip selected={selectedDay} onSelect={setSelectedDay} sessions={w.sessions}/>
+    <WeekStrip selected={selectedDay} onSelect={openScheduleDay} sessions={w.sessions} agenda/>
+    </div>
     {Array.from({length:7},(_,i)=>addDays(weekStart(selectedDay),i)).map(day=>{
      const sessions=w.sessions.filter(s=>s.date===day).sort((a,b)=>a.time.localeCompare(b.time));
-     return <section className="agenda-day teacher-agenda-day" data-day={day} data-selected={day===selectedDay} key={day}
+     return <section className="agenda-day teacher-agenda-day" id={'teacher-agenda-'+day} tabIndex={-1} aria-labelledby={'teacher-agenda-heading-'+day} data-day={day} data-selected={day===selectedDay} key={day}
       ref={node=>{if(node)dayNodes.current.set(day,node);else dayNodes.current.delete(day)}}>
-      <div className="teacher-agenda-day-header"><h3>{date(day,{weekday:'long',day:'numeric',month:'long'})} {day===today&&<span className="badge">{t('امروز','Today')}</span>}</h3>
+      <div className="teacher-agenda-day-header"><h3 id={'teacher-agenda-heading-'+day}>{date(day,{weekday:'long',day:'numeric',month:'long'})} {day===today&&<span className="badge">{t('امروز','Today')}</span>}</h3>
        {day>=today&&<button className="btn compact classroom-quick-action" onClick={()=>{setSelectedDay(day);addSession()}} data-action="save"><Plus size={15}/>{t('کلاس جدید','Add class')}</button>}
       </div>
       {sessions.length?sessions.map(s=><SessionRow s={s} w={w} onEdit={editSession} onFiles={()=>setMaterialsSession(s)} key={s.id}/>):
@@ -317,7 +348,12 @@ export default function TeacherWorkspace(){
  {route==='admin'&&(isAdmin?<AdminInbox lang={lang}/>:<Empty text={t('این بخش فقط برای مدیر سایت است.','This section is for the site administrator.')}/>)}
  {!labels[route]&&<Empty text={t('صفحه مورد نظر پیدا نشد.','This page could not be found.')} action={<Link className="btn" href="/dashboard">{t('بازگشت به پیشخوان','Back to overview')}</Link>}/>}
  <footer className="dashboard-bottom"><span dir="auto">{brand} © {new Date().getFullYear()}</span><span className="icon-with-text"><ShieldCheck size={13}/>{w.demo?t('فضای نمونه · ویژه معلم','Sample workspace · Teacher view'):t('فضای شخصی معلم','Your private teaching workspace')}</span></footer></>}
- </main></div>
+ </main>
+  {route==='schedule'&&showScheduleTop&&<button type="button" className="btn teacher-schedule-top"
+   onClick={()=>window.scrollTo({top:0,behavior:scrollBehavior()})}>
+   <ArrowUp size={17} aria-hidden="true"/>{t('ابتدای صفحه','Back to top')}
+  </button>}
+ </div>
  {materialsSession&&<Dialog open onOpenChange={open=>{if(!open)setMaterialsSession(null)}}>
   <DialogContent showCloseButton={false} className="session-material-dialog session-material-sheet" dir={lang==='fa'?'rtl':'ltr'}>
    <DialogHeader className="session-material-header">
@@ -441,7 +477,7 @@ function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,stu
     setRecipientIds(recipients.length===w.students.length?[]:w.students.map(student=>student.id));setExcluded([]);
    }}>{recipients.length===w.students.length?t('برداشتن همه','Clear all'):t('انتخاب همهٔ شاگردان','Select all students')}</button>}/>
    <div className="panel-body"><label className="field"><span>{t('جست‌وجوی شاگرد','Find a student')}</span>
-    <input type="search" value={studentQuery} onChange={event=>setStudentQuery(event.target.value)}/></label>
+    <SearchInput value={studentQuery} onChange={event=>setStudentQuery(event.target.value)}/></label>
     <div className="finance-student-options">
      {matches.slice(recipientsPage.start,recipientsPage.end).map(student=><label key={student.id}>
       <input type="checkbox" checked={recipients.includes(student.id)} onChange={event=>chooseRecipient(student.id,event.target.checked)}/>{student.name}
