@@ -29,10 +29,16 @@
 .direct-bubble .classroom-file{margin-block:5px 0;background:var(--card);line-height:1.55}
 .direct-bubble .classroom-file :is(audio,video,img){max-inline-size:100%;inline-size:100%}
 .chat-attachment-unavailable{display:block;color:var(--muted-foreground)}
-.editor-emoji{padding:4px 8px;border-block-start:1px solid var(--border)}
-.editor-emoji-options{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:5px}
-.editor-emoji-options button{inline-size:37px;block-size:37px;border:1px solid var(--border);border-radius:7px;font-size:1.15rem}
-.editor-emoji-options button:hover{background:var(--accent)}
+.standard-rich-editor .ql-toolbar:has(.editor-emoji-tools){position:relative}
+.standard-rich-editor .ql-toolbar .editor-emoji-tools{display:inline-flex;align-items:center;margin-inline-end:0!important}
+.standard-rich-editor .ql-toolbar .editor-emoji-toggle[aria-expanded=true]{border-radius:5px;background:var(--accent);color:var(--primary)}
+.standard-rich-editor .ql-toolbar .editor-emoji-options{
+ position:absolute;z-index:4;inset-block-start:calc(100% + 5px);inset-inline-end:8px;max-inline-size:calc(100% - 16px);
+ display:grid;grid-template-columns:repeat(6,minmax(28px,1fr));gap:3px;padding:6px;border:1px solid var(--border);
+ border-radius:10px;background:var(--card);box-shadow:0 10px 28px #15282025;
+}
+.standard-rich-editor .ql-toolbar .editor-emoji-options button{display:grid;place-items:center;inline-size:31px;block-size:31px;padding:0;border-radius:6px;font-size:1.06rem}
+.standard-rich-editor .ql-toolbar .editor-emoji-options button:hover{background:var(--accent)}
 .unread-notice{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-block-end:14px;padding:11px 13px;border:1px solid color-mix(in srgb,var(--primary) 25%,var(--border));border-radius:11px;background:var(--accent);color:var(--foreground);font-size:.87rem}
 .unread-notice>svg{color:var(--primary)}
 .unread-notice .btn{margin-inline-start:auto}

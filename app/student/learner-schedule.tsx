@@ -1,7 +1,7 @@
 'use client';
 
 import {useMemo,useState} from 'react';
-import {CalendarDays,ChevronLeft,ChevronRight,Clock,FolderOpen,MapPin,Video} from 'lucide-react';
+import {CalendarDays,ChevronLeft,ChevronRight,Clock,FolderOpen,MapPin,Video,CalendarRange,Calendar, List} from 'lucide-react';
 import Link from 'next/link';
 import {shiftDay} from '@/lib/class-form';
 import {displayDate} from '@/lib/date-display';
@@ -10,7 +10,7 @@ import {calendarDays,calendarMonth,calendarWeekStart,type LearnerCalendar} from 
 import type {LearnerSession} from '@/lib/learner-dashboard';
 
 const digits=new Intl.NumberFormat('fa-IR');
-export function learnerDate(day:string,calendar:LearnerCalendar,options?:Intl.DateTimeFormatOptions){
+export function learnerDate(day:string,calendar:LearnerCalendar,options:Intl.DateTimeFormatOptions={weekday:'long',day:'numeric',month:'long',year:'numeric'}){
  return displayDate(day,'fa',{calendar,...options});
 }
 const localTime=(time:string)=>time.replace(/\d/g,digit=>digits.format(Number(digit)));
@@ -47,7 +47,7 @@ export function LearnerSessionCard({session,calendar,showDate=false}:{session:Le
 }
 
 type Mode='week'|'month'|'list';
-const modes=[['week','هفته'],['month','ماه'],['list','فهرست']] as const;
+const modes=[['week','هفته',CalendarRange],['month','ماه',Calendar],['list','فهرست',List]] as const;
 const weekdays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
 
 export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSession[];calendar:LearnerCalendar;today:string}){
@@ -76,16 +76,19 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
  }
 
  return <section className="learner-schedule">
-  <header className="learner-section-heading"><div><h2>برنامهٔ کلاس‌ها</h2><p>زمان و وضعیت هر جلسه را در تقویم ببینید.</p></div>
-   <div className="learner-segments" role="group" aria-label="نمای برنامه">{modes.map(([key,label])=>
-    <button type="button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}>{label}</button>)}</div>
+  <header className="learner-section-heading schedule-heading">
+   <div className="schedule-heading-title"><span><CalendarDays size={22} aria-hidden="true"/></span><h2>برنامهٔ کلاس‌ها</h2></div>
+   <div className="learner-segments" role="group" aria-label="نمای برنامه">{modes.map(([key,label,Icon])=>
+    <button type="button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}><Icon size={16} aria-hidden="true"/>{label}</button>)}</div>
   </header>
   <div className="learner-schedule-toolbar">
    {mode!=='list'&&<div className="learner-calendar-nav">
-    <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ قبل':'ماه قبل'} onClick={()=>move(-1)}><ChevronRight size={17}/></button>
-    <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ بعد':'ماه بعد'} onClick={()=>move(1)}><ChevronLeft size={17}/></button>
-    <button className="btn compact" type="button" onClick={()=>setSelected(today)}>امروز</button>
     <strong aria-live="polite">{mode==='week'?dayLabel(week)+' تا '+dayLabel(shiftDay(week,6)):monthLabel}</strong>
+    <div className="schedule-nav-buttons">
+     <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ قبل':'ماه قبل'} onClick={()=>move(-1)}><ChevronRight size={17}/></button>
+     <button className="btn compact" type="button" onClick={()=>setSelected(today)}>امروز</button>
+     <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ بعد':'ماه بعد'} onClick={()=>move(1)}><ChevronLeft size={17}/></button>
+    </div>
    </div>}
    <label className="learner-filter"><span>وضعیت جلسه</span><select value={filter} onChange={event=>setFilter(event.target.value)}>
     <option value="">همهٔ وضعیت‌ها</option>
@@ -104,16 +107,22 @@ export function LearnerSchedule({sessions,calendar,today}:{sessions:LearnerSessi
     <div className="learner-calendar-grid">{days.map(day=>{
      const items=daysBySession.get(day)??[],outside=mode==='month'&&(day<month.first||day>=month.next);
      return <button type="button" key={day} aria-pressed={selected===day} aria-current={day===today?'date':undefined}
-      aria-label={learnerDate(day,calendar)+'، '+digits.format(items.length)+' جلسه'} data-outside={outside}
+      aria-label={learnerDate(day,calendar)+'، '+digits.format(items.length)+' جلسه'} data-outside={outside} data-has-lessons={items.length>0}
       onClick={()=>setSelected(day)}>
-      <b>{learnerDate(day,calendar,{day:'numeric'})}</b>
-      {!!items.length&&<span className="learner-day-count" title={digits.format(items.length)+' جلسه'}>{digits.format(items.length)}</span>}
-      {mode==='week'&&items.slice(0,2).map(item=><span key={item.id} className="learner-day-slot" data-status={learnerSessionState(item)} dir="ltr">{localTime(item.time)}</span>)}
+      <span className="schedule-day-head"><b>{learnerDate(day,calendar,{day:'numeric'})}</b>
+       {!!items.length&&<span className="learner-day-count" title={digits.format(items.length)+' جلسه'}>{digits.format(items.length)}</span>}
+      </span>
+      {mode==='week'&&items.slice(0,2).map(item=><span key={item.id} className="learner-day-slot" data-status={learnerSessionState(item)}
+       title={statusText[learnerSessionState(item)]} dir="ltr">{localTime(item.time)}</span>)}
      </button>;
     })}</div>
    </div>
    <div className="learner-selected-day" aria-live="polite">
-    <h3><CalendarDays size={17} aria-hidden="true"/>{learnerDate(selected,calendar)}</h3>
+    <header className="schedule-day-title">
+     <span className="schedule-day-icon"><CalendarDays size={20} aria-hidden="true"/></span>
+     <div><p>جلسه‌های روز انتخاب‌شده</p><h3><time dateTime={selected}>{learnerDate(selected,calendar)}</time></h3></div>
+     <span className="schedule-day-total">{digits.format(selectedSessions.length)} جلسه</span>
+    </header>
     {selectedSessions.length?<div className="learner-lessons">{selectedSessions.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar}/>)}</div>:
      <p className="learner-empty">{filter?'در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.':'برای این روز جلسه‌ای ثبت نشده است.'}</p>}
    </div>

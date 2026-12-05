@@ -1,15 +1,21 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useId,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {Smile} from 'lucide-react';
 import type QuillType from 'quill';
+import type {Delta} from 'quill';
 import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
 import {safeLink} from '@/lib/blog';
 type Props={value:string;onChange:(value:string)=>void;lang?:string;maxLength?:number;disabled?:boolean;required?:boolean;placeholder?:string;label?:string;id?:string;compact?:boolean;onMedia?:()=>void;emoji?:boolean};
 export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disabled=false,required=false,placeholder,label,id,compact=false,onMedia,emoji=false}:Props){
  const host=useRef<HTMLDivElement>(null),quill=useRef<QuillType|null>(null),last=useRef(value),latest=useRef(value),change=useRef(onChange),media=useRef(onMedia);latest.current=value;change.current=onChange;media.current=onMedia;
+ const delta=useRef<typeof Delta|null>(null);
+ const [emojiHost,setEmojiHost]=useState<HTMLElement|null>(null);
+ const emojiButton=useRef<HTMLButtonElement>(null),emojiOptions=useRef<HTMLDivElement>(null),emojiRange=useRef<{index:number;length:number}|null>(null);
+ const emojiId=useId();
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  useEffect(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
- import('quill').then(({default:Quill})=>{if(!alive)return;
+ import('quill').then(({default:Quill,Delta})=>{if(!alive)return;
  if(!Quill.imports['formats/lessonImage']){
  const Block=Quill.import('blots/block/embed') as any;
  class LessonImage extends Block{static blotName='lessonImage';static tagName='IMG';static create(v:MediaValue){const node=super.create() as HTMLImageElement;node.src=safeLink(v?.src)??'';node.alt=v?.caption??'';return node}static value(node:HTMLImageElement){return {src:node.getAttribute('src')??'',caption:node.alt}}}
@@ -24,26 +30,57 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  q.setContents(richDelta(latest.current) as any,'silent');last.current=latest.current;
  q.on('text-change',(_delta,_old,source)=>{if(source!=='user')return;const next=richStorage(q.getContents() as any);if(next.length>maxLength){q.setContents(richDelta(last.current) as any,'silent');setError(t('متن از حد مجاز طولانی‌تر است.','Text exceeds the allowed length.'));return}last.current=next;setError('');change.current(next)});
  for(const button of wrapper.querySelectorAll('button')){button.type='button';const key=button.className.replace('ql-','');const names:Record<string,string>={bold:'پررنگ',italic:'مورب',header:'عنوان',list:'فهرست',blockquote:'نقل قول',link:'پیوند',clean:'پاک‌کردن قالب',lessonImage:'افزودن عکس',lessonVideo:'افزودن ویدئو'};const name=lang==='fa'?(names[key]??key):key;button.setAttribute('aria-label',name);button.title=name}
+ if(emoji){
+  delta.current=Delta;
+  const toolbar=q.getModule('toolbar') as {container:HTMLElement};
+  const slot=document.createElement('span');
+  slot.className='ql-formats editor-emoji-tools';
+  toolbar.container.appendChild(slot);
+  setEmojiHost(slot);
+  q.on('selection-change',range=>{if(range)emojiRange.current=range});
+ }
  setReady(true);
  }).catch(()=>{if(alive)setError(t('ویرایشگر بارگیری نشد؛ صفحه را تازه کنید.','Editor could not load. Refresh the page.'))});
  return()=>{alive=false;quill.current?.disable();quill.current=null;wrapper.replaceChildren()};
- },[lang,compact]);
+ },[lang,compact,emoji]);
  useEffect(()=>{const q=quill.current;if(q&&last.current!==value){const range=q.getSelection();q.setContents(richDelta(value) as any,'silent');last.current=value;if(range)q.setSelection(Math.min(range.index,Math.max(0,q.getLength()-1)),0,'silent')}},[value,ready]);
  useEffect(()=>{quill.current?.enable(!disabled&&!host.current?.closest('fieldset[disabled]'))},[disabled,ready,value]);
+ useEffect(()=>{
+  if(!emojiOpen)return;
+  function closeOutside(event:PointerEvent){
+   const target=event.target;
+   if(target instanceof Node&&!emojiButton.current?.contains(target)&&!emojiOptions.current?.contains(target))setEmojiOpen(false);
+  }
+  function closeOnEscape(event:KeyboardEvent){
+   if(event.key==='Escape'){event.preventDefault();setEmojiOpen(false);emojiButton.current?.focus()}
+  }
+  document.addEventListener('pointerdown',closeOutside);
+  document.addEventListener('keydown',closeOnEscape);
+  return()=>{document.removeEventListener('pointerdown',closeOutside);document.removeEventListener('keydown',closeOnEscape)};
+ },[emojiOpen]);
  function insertEmoji(value:string){
   const q=quill.current;
-  if(!q||disabled)return;
-  const index=q.getSelection(true)?.index??Math.max(0,q.getLength()-1);
-  q.insertText(index,value,'user');
-  q.setSelection(Math.min(index+value.length,Math.max(0,q.getLength()-1)),0,'silent');
+  if(!q||disabled||!delta.current)return;
+  const selection=q.getSelection()??emojiRange.current;
+  const index=Math.min(selection?.index??q.getLength()-1,q.getLength()-1);
+  const length=Math.min(selection?.length??0,q.getLength()-index-1);
+  q.updateContents(new delta.current().retain(index).delete(length).insert(value),'user');
+  q.setSelection(Math.min(index+value.length,Math.max(0,q.getLength()-1)),0,'user');
   setEmojiOpen(false);
  }
- return <div className={'standard-rich-editor' +(compact?' compact':'')} aria-busy={!ready}>{!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}<div ref={host}/>
- {emoji&&ready&&<div className="editor-emoji">
-  <button type="button" className="btn compact" disabled={disabled} aria-expanded={emojiOpen}
-   onClick={()=>setEmojiOpen(open=>!open)}><Smile size={16}/>{t('ایموجی','Emoji')}</button>
-  {emojiOpen&&<div className="editor-emoji-options" role="group" aria-label={t('انتخاب ایموجی','Choose emoji')}>
-   {['😊','😂','👍','❤️','🙏','👏','🎉','🤔','🙂','✅','📚','✨'].map(value=><button type="button" key={value} onClick={()=>insertEmoji(value)}>{value}</button>)}
-  </div>}
- </div>}{error&&<p role="alert" className="form-error">{error}</p>}<small className="rich-editor-count">{value.length.toLocaleString()} / {maxLength.toLocaleString()}</small></div>;
+ return <div className={'standard-rich-editor'+(compact?' compact':'')} aria-busy={!ready}>
+  {!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}
+  <div ref={host}/>
+  {emoji&&ready&&emojiHost&&createPortal(<>
+   <button type="button" className="editor-emoji-toggle" ref={emojiButton} disabled={disabled}
+    aria-label={t('ایموجی','Emoji')} title={t('ایموجی','Emoji')} aria-controls={emojiId} aria-expanded={emojiOpen}
+    onPointerDown={event=>{if(quill.current?.hasFocus())event.preventDefault()}}
+    onClick={()=>setEmojiOpen(open=>!open)}><Smile size={17} aria-hidden="true"/></button>
+   {emojiOpen&&<div id={emojiId} className="editor-emoji-options" ref={emojiOptions} role="group" aria-label={t('انتخاب ایموجی','Choose emoji')}>
+    {['😊','😂','👍','❤️','🙏','👏','🎉','🤔','🙂','✅','📚','✨'].map(value=><button type="button" key={value} onClick={()=>insertEmoji(value)}>{value}</button>)}
+   </div>}
+  </>,emojiHost)}
+  {error&&<p role="alert" className="form-error">{error}</p>}
+  <small className="rich-editor-count">{value.length.toLocaleString()} / {maxLength.toLocaleString()}</small>
+ </div>;
 }

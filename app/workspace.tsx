@@ -69,7 +69,23 @@ function SectionHead({title,sub,action}:{title:string,sub?:string,action?:React.
 function Status({session}:{session:Session}){const {t}=useL();return <span className={'badge '+(session.status==='cancelled'?'gray':session.status==='scheduled'?'purple':'')}>{session.status==='held'?t('برگزار شده','Completed'):session.status==='cancelled'?t('لغو شده','Cancelled'):t('برنامه‌ریزی شده','Scheduled')}</span>}
 function SidebarNav({route,w,lang,isAdmin,account,unread}:{route:string,w:Workspace,lang:Lang,isAdmin:boolean,account:ReturnType<typeof localizedAccount>,unread:number}){const {t,n}=useL();const brand=useCopyValue('site.brand',lang,'Classer');const {setOpenMobile}=useSidebar();const items=[['dashboard',LayoutDashboard,'/dashboard'],['students',Users,'/students'],['schedule',CalendarDays,'/schedule'],['class-requests',CalendarPlus,'/class-requests'],['class-materials',FolderOpen,'/class-materials'],['finance',Wallet,'/finance'],['messages',MessageSquare,'/messages'],['studio',Settings,'/studio'],['journal',BookOpen,'/journal'],['admin',ShieldCheck,'/admin']] as const;return <Sidebar side={lang==='fa'?'right':'left'}>
  <Link target="_blank" rel="noopener noreferrer" className="brand" href="/" onClick={()=>setOpenMobile(false)}><span className="brand-mark"><BookOpen size={25} strokeWidth={1.7}/></span><div><div className="brand-name" dir="auto">{brand==='Classer'?<>Class<b>er</b></>:brand}<span style={{color:'var(--primary)'}}>.</span></div><p>{t('فضای رشد و یادگیری','A SPACE FOR LEARNING')}</p></div></Link>
- <SidebarContent><div className="nav-label">{t('فضای کار معلم','TEACHER WORKSPACE')}</div><SidebarGroup className="px-4 py-0"><SidebarGroupContent><SidebarMenu className="gap-2">{items.filter(([key])=>key!=='admin'||isAdmin).map(([key,Icon,url])=><SidebarMenuItem key={key}><SidebarMenuButton asChild isActive={route===key} className="nav-link"><Link href={url} onClick={()=>setOpenMobile(false)}><Icon/><span>{t(labels[key][0],labels[key][1])}</span>{key==='class-requests'&&w.classRequests?.some(x=>x.status==='pending'&&!x.hidden)&&<span className="nav-count">{n(w.classRequests.filter(x=>x.status==='pending'&&!x.hidden).length)}</span>}{key==='messages'&&unread>0&&<span className="nav-count unread-badge" title={t('شاگردان با پیام خوانده‌نشده','Students with unread messages')}>{n(unread)}</span>}{key==='students'&&<span className="nav-count">{n(w.students.length)}</span>}</Link></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarGroupContent></SidebarGroup>
+ <SidebarContent><div className="nav-label">{t('فضای کار معلم','TEACHER WORKSPACE')}</div>
+  <SidebarGroup className="px-4 py-0"><SidebarGroupContent><SidebarMenu className="gap-2">
+   {items.filter(([key])=>key!=='admin'||isAdmin).map(([key,Icon,url])=>{
+    const count=key==='class-requests'?(w.classRequests??[]).filter(x=>x.status==='pending'&&!x.hidden).length:
+     key==='messages'?unread:key==='students'?w.students.length:0;
+    const label=key==='class-requests'?t('درخواست تک‌جلسه','Extra class requests'):t(labels[key][0],labels[key][1]);
+    const countLabel=key==='class-requests'?t('درخواست در انتظار بررسی','Pending requests'):
+     key==='messages'?t('شاگردان با پیام خوانده‌نشده','Students with unread messages'):t('زبان‌آموزان','Students');
+    return <SidebarMenuItem key={key}><SidebarMenuButton asChild isActive={route===key} className="nav-link workspace-menu-link">
+     <Link href={url} title={label} onClick={()=>setOpenMobile(false)} data-item={key}><Icon aria-hidden="true"/>
+      <span className="workspace-menu-label">{label}</span>
+      {(count>0||key==='students')&&<span className={'nav-count'+(key==='messages'?' unread-badge':'')} title={countLabel}
+       aria-label={countLabel+' '+n(count)}>{count>999?n(999)+'+':n(count)}</span>}
+     </Link>
+    </SidebarMenuButton></SidebarMenuItem>;
+   })}
+  </SidebarMenu></SidebarGroupContent></SidebarGroup>
 
  <div className="sidebar-note"><GraduationCap className="note-icon" size={25} strokeWidth={1.5}/><h3 style={{fontSize:'.86rem'}}>{t('هر قدم، یک پیشرفت','Every step is progress')}</h3><p>{t('مسیر یادگیری هر زبان‌آموز را با ارزیابی‌های منظم دنبال کنید.','Keep every student’s learning journey moving with regular assessments.')}</p><Link className="text-link" href="/students" onClick={()=>setOpenMobile(false)} style={{marginTop:13}}>{t('مشاهده زبان‌آموزان','View students')}<ChevronLeft/></Link></div></SidebarContent>
  <SidebarFooter className="p-0"><Link href="/studio?tab=account" onClick={()=>setOpenMobile(false)} className="profile-small"><Avatar name={account.name} photo={w.profile.photo}/><div className="profile-small-copy"><strong dir="auto">{account.name}</strong><p dir="auto">{account.specialty}</p></div><Settings size={16}/></Link></SidebarFooter>

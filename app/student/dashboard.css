@@ -133,3 +133,72 @@
  .learner-banner-side .actions{gap:5px}
  .learner-nav .unread-badge{margin:0}
 }
+
+.learner-schedule .schedule-heading{align-items:center;margin-block-end:16px;gap:12px}
+.schedule-heading-title{display:flex;align-items:center;gap:10px}
+.schedule-heading-title>span,.schedule-day-icon{
+ display:grid;place-items:center;flex:none;inline-size:40px;block-size:40px;border-radius:12px;
+ color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,var(--card));
+}
+.learner-schedule .learner-segments button{display:flex;align-items:center;gap:6px}
+.learner-schedule .learner-schedule-toolbar{
+ padding:9px 11px;background:color-mix(in srgb,var(--primary) 4%,var(--card));
+ border:1px solid var(--border);border-radius:12px;margin-block-end:11px;
+}
+.learner-schedule .learner-calendar-nav strong{font-size:.92rem;color:var(--foreground)}
+.schedule-nav-buttons{display:flex;align-items:center;gap:4px}
+.schedule-nav-buttons .btn{min-inline-size:38px;min-block-size:38px;padding-inline:7px;justify-content:center}
+.learner-schedule .learner-filter{gap:7px}
+.learner-schedule .learner-calendar,.teacher-month .learner-calendar{
+ border-radius:15px;background:color-mix(in srgb,var(--primary) 5%,var(--card));padding:6px;
+}
+.learner-schedule .learner-calendar-weekdays,.teacher-month .learner-calendar-weekdays{
+ background:transparent;color:var(--muted-foreground);font-weight:700;font-size:.82rem;gap:4px;
+}
+.learner-schedule .learner-calendar-grid,.teacher-month .learner-calendar-grid{gap:4px}
+.learner-schedule .learner-calendar-grid button,.teacher-month .learner-calendar-grid button{
+ border:1px solid color-mix(in srgb,var(--border) 81%,transparent);border-radius:9px;background:var(--card);
+ padding:6px;gap:5px;text-align:center;transition:background-color .15s,border-color .15s;
+}
+.learner-schedule .learner-calendar[data-mode=week] .learner-calendar-grid button{min-block-size:112px}
+.learner-schedule .learner-calendar[data-mode=month] .learner-calendar-grid button{min-block-size:59px}
+.learner-schedule .learner-calendar-grid button[data-outside=true],.teacher-month .learner-calendar-grid button[data-outside=true]{
+ background:transparent;color:var(--muted-foreground);
+}
+.learner-schedule .learner-calendar-grid button:is(:hover,[aria-pressed=true]),.teacher-month .learner-calendar-grid button:hover{
+ background:var(--accent);border-color:color-mix(in srgb,var(--primary) 60%,var(--border));
+}
+.learner-schedule .learner-calendar-grid button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--primary)}
+.schedule-day-head{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.schedule-day-head b{display:grid;place-items:center;min-inline-size:24px;min-block-size:24px;font-size:.94rem;line-height:1}
+.learner-schedule .learner-day-count,.teacher-month .learner-day-count{
+ min-inline-size:17px;padding:2px 5px;font-weight:750;line-height:1.2;
+ background:color-mix(in srgb,var(--primary) 13%,var(--card));
+}
+.learner-schedule .learner-day-slot{
+ display:block;padding:4px 5px;border-radius:6px;min-inline-size:0;max-inline-size:100%;
+ font-size:.78rem;font-weight:750;line-height:1.05;background:color-mix(in srgb,var(--primary) 12%,var(--card));
+}
+.learner-schedule .learner-day-slot[data-status=cancelled]{background:color-mix(in srgb,var(--destructive) 9%,var(--card))}
+.learner-schedule .learner-day-slot[data-status=paused]{background:var(--muted)}
+.schedule-day-title{
+ display:flex;align-items:center;gap:10px;padding:10px 0 12px;margin-block-start:15px;
+ border-block-end:1px solid var(--border);margin-block-end:12px;
+}
+.schedule-day-title p{font-size:.75rem;color:var(--muted-foreground);margin:0 0 3px}
+.learner-selected-day .schedule-day-title h3{font-size:1rem;line-height:1.5;margin:0}
+.schedule-day-total{margin-inline-start:auto;padding:4px 8px;border-radius:999px;background:var(--muted);color:var(--muted-foreground);font-size:.76rem;white-space:nowrap}
+.learner-schedule .learner-lesson{border-inline-start:3px solid color-mix(in srgb,var(--primary) 60%,var(--border));border-radius:12px}
+.learner-schedule .learner-lesson[data-status=cancelled]{border-inline-start-color:var(--destructive)}
+.learner-schedule .learner-lesson[data-status=paused]{border-inline-start-color:var(--muted-foreground)}
+@media(max-width:560px){
+ .learner-schedule .learner-segments button{padding-inline:7px;gap:4px}
+ .learner-schedule .learner-calendar-nav{inline-size:100%;justify-content:space-between}
+ .learner-schedule .learner-calendar-nav strong{font-size:.82rem}
+ .learner-schedule .learner-calendar-weekdays,.teacher-month .learner-calendar-weekdays{font-size:.57rem}
+ .learner-schedule .learner-calendar-grid,.teacher-month .learner-calendar-grid{gap:3px}
+ .learner-schedule .learner-calendar-grid button,.teacher-month .learner-calendar-grid button{padding:5px 1px;gap:4px}
+ .learner-schedule .learner-calendar[data-mode=week] .learner-calendar-grid button{min-block-size:100px}
+ .schedule-day-head{flex-direction:column;gap:3px}
+ .learner-schedule .learner-day-slot{font-size:.63rem;padding-inline:2px}
+}

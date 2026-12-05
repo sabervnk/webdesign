@@ -280,3 +280,11 @@
 .finance-personal-step :is(p,.payment-template-toggle){margin:0}
 .finance-payment-preview{padding:10px 12px;border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--muted)}
 .finance-totals{margin-block-start:16px}
+
+.nav-link.workspace-menu-link{display:grid;grid-template-columns:19px minmax(0,1fr) max-content;align-items:center;column-gap:9px!important}
+.workspace-menu-link .workspace-menu-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.workspace-menu-link .nav-count{margin:0;padding-inline:4px;min-inline-size:24px;white-space:nowrap}
+.workspace-menu-link[data-item=class-requests] .nav-count{
+ color:var(--primary);border-color:color-mix(in srgb,var(--primary) 25%,var(--border));
+ background:color-mix(in srgb,var(--primary) 10%,var(--card));border-radius:999px;font-weight:750;
+}
