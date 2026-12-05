@@ -1,3 +1,4 @@
+import {publicTeachingProfile} from '@/lib/catalogue';
 import {classerDemoUrl} from '@/lib/classer-origins';
 import {teachingOwner} from '@/lib/server/teacher-roles';
 import {richPlain} from '@/lib/rich-text';
@@ -22,7 +23,7 @@ export async function PublicPage({view,id}:{view:'home'|'teachers'|'teacher'|'bl
   // Detail URLs must resolve independently of the 500-item discovery listing.
   if(teacherId&&!data.teachers.some(t=>t.id===teacherId)){
    const row=await db.prepare(`SELECT * FROM teacher_public_profiles WHERE id=? AND published=1 AND ${teachingOwner('teacher_public_profiles.owner_id')}`).bind(teacherId).first<ProfileRow>();
-   if(row)data.teachers=[profileView(row),...data.teachers];
+   if(row)data.teachers=[publicTeachingProfile(profileView(row)),...data.teachers];
   }
   if(view==='teacher'&&id&&data.teachers.some(t=>t.id===id)){
    const posts=await db.prepare(`SELECT id,owner_id,teacher_id,${articleSummary('data')} AS data,status,version,created_at,updated_at FROM teacher_articles WHERE teacher_id=? AND status='published' ORDER BY created_at DESC LIMIT 500`).bind(id).all<ArticleRow>();

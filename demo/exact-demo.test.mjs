@@ -622,3 +622,33 @@ test('a scheduled class needs a reason and uses a twelve-hour deadline on the se
  assert.equal(classes.find(item=>item.id===later.id).cancellationNote,'Schedule conflict');
  assert.equal(classes.find(item=>item.id===later.id).status,'cancelled');
 });
+
+test('saved teaching languages govern public availability and preserve previously defined class options',async()=>{
+ const state=createState();
+ state.currentAccount='sample-sara';
+ const path='/api/studio/profile';
+ const initial=(await (await call(state,'/api/studio')).json()).profile;
+ const languages=['fr','en'];
+ let response=await call(state,path,'PATCH',{version:initial.version,teachingLanguages:languages});
+ assert.equal(response.status,200,await response.clone().text());
+ const {version}=await response.json();
+ const published=async()=>(await (await call(state,'/api/catalogue')).json()).teachers.find(teacher=>teacher.id===initial.id);
+ let card=await published();
+ assert.deepEqual(card.languages,languages);
+ assert.deepEqual([...new Set(card.offers.map(offer=>offer.language))],['en']);
+ const kept=card.offers;
+ const fee={id:'fr-online-demo',language:'fr',format:'online',rate:300000,duration:60,currency:'TOMAN'};
+ const studio=(await (await call(state,'/api/studio')).json()).profile;
+ response=await call(state,path,'PUT',{version,profile:{...studio,languages,offers:[...kept,fee]}});
+ assert.equal(response.status,200,await response.clone().text());
+ const saved=await response.json();
+ assert.equal((await published()).offers.some(offer=>offer.id===fee.id),true);
+ response=await call(state,path,'PATCH',{version:saved.version,teachingLanguages:['fr']});
+ assert.equal(response.status,200,await response.clone().text());
+ card=await published();
+ assert.deepEqual(card.languages,['fr']);
+ assert.deepEqual(card.offers.map(offer=>offer.id),[fee.id]);
+ const own=(await (await call(state,'/api/studio')).json()).profile;
+ assert.deepEqual(own.offers.filter(offer=>offer.language==='en'),kept);
+ assert.equal((await call(state,path,'PATCH',{version:saved.version,teachingLanguages:['en']})).status,409);
+});

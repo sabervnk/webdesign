@@ -9,7 +9,7 @@
 .workspace .main-content :is(.field,.studio-fee-language,.studio-fee-row,.studio-article-row>div:first-child,.panel-head>div:first-child){min-inline-size:0}
 .workspace .main-content :is(.page-heading,.studio-tabs,.detail-tabs,.filters,.panel-head){flex-wrap:wrap}
 .workspace .main-content :is(.page-heading h1,.panel-head h2,.studio-article-row h3,.studio-fee-language>strong,.form-error,.save-error){overflow-wrap:anywhere}
-.workspace .main-content .studio-tabs{inline-size:100%!important;max-inline-size:100%;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))}
+.workspace .main-content .studio-tabs{inline-size:100%!important;max-inline-size:100%;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}
 .workspace .studio-tabs [data-slot=tabs-trigger]{min-inline-size:0;white-space:normal;text-align:center}
 .workspace .studio-tabs [data-slot=tabs-trigger] svg{flex:none}
 .workspace .main-content [data-slot=table-container]{overflow-x:auto}

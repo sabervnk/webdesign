@@ -1,5 +1,4 @@
 'use client';
-import {CalendarPlus} from 'lucide-react';
 import {readJson} from '@/lib/client-json';
 import {z} from 'zod';
 import {NumberInput} from '@/components/number-input';
@@ -23,7 +22,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {Empty,EmptyHeader,EmptyDescription,EmptyContent} from '@/components/ui/empty';
 import {toast} from 'sonner';
-import {languages,languageCodes,localizeArticle,portfolioIdentity,classOffers,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
+import {languages,languageCodes,localizeArticle,portfolioIdentity,storedClassOffers,teachingLanguages,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
 import {formatMoney,profileNameFields,type Workspace} from '@/lib/model';
 type Lang='fa'|'en';
 function SelectField({value,onChange,label,id,options,lang}:{value:string,onChange:(v:string)=>void,label:string,id?:string,options:(readonly [string,string])[],lang:Lang}){return <Select value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'}><SelectTrigger className="select-input" id={id} aria-label={label}><SelectValue/></SelectTrigger><SelectContent>{options.map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>}
@@ -42,13 +41,13 @@ function defaultOffer(p:PublicProfileInput,language:ContentLocale,format:ClassOf
  return {id:crypto.randomUUID(),language,format,rate:p.rate,currency:p.currency,duration:p.duration};
 }
 export function FeeMatrix({p,lang,t,onChange}:{p:PublicProfileInput,lang:Lang,t:T,onChange:(o:DisplayOffer[])=>void}){
- const rows=classOffers(p);
+ const rows=storedClassOffers(p);
  const bases=useRef<Record<string,{rate:number;duration:number;currency:ClassOffer['currency']}>>({});
  const base=(o:DisplayOffer)=>{const id=o.id!;if(!bases.current[id]||bases.current[id].currency!==o.currency)bases.current[id]={rate:o.rate,duration:o.duration,currency:o.currency};return bases.current[id]};
  const change=(offer:DisplayOffer)=>onChange(rows.map(x=>x.id===offer.id?offer:x));
  const add=(language:ContentLocale)=>onChange([...rows,defaultOffer(p,language,'online')]);
  return <fieldset className="studio-fees field wide"><legend>{t('مدل‌های کلاس و نرخ هر جلسه','Class options & session fees')}</legend><p className="small muted">{t('برای هر زبان چند کلاس با نام، نوع، مدت و واحد پول مستقل اضافه کنید؛ مثلاً یک کلاس آنلاین با تومان و یک کلاس آنلاین با دلار.','Add multiple named options per language, each with its own format, duration and currency.')}</p>
- {p.languages.map(language=><div className="studio-fee-language" key={language}><div className="studio-language-heading"><strong>{t(languages[language][0],languages[language][1])}</strong><button className="btn compact" type="button" disabled={rows.length>=64} onClick={()=>add(language)} data-action="save">{t('افزودن مدل کلاس','Add class option')}</button></div>
+ {teachingLanguages(p).map(language=><div className="studio-fee-language" key={language}><div className="studio-language-heading"><strong>{t(languages[language][0],languages[language][1])}</strong><button className="btn compact" type="button" disabled={rows.length>=64} onClick={()=>add(language)} data-action="save">{t('افزودن مدل کلاس','Add class option')}</button></div>
  {rows.filter(o=>o.language===language).map((o,index)=><div className="studio-fee-row class-option-row" key={o.id}>
  <div className="class-option-heading"><span className="class-option-number">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB').format(index+1)}</span><div><strong>{o.title||t('مدل کلاس','Class option')}</strong><small>{o.format==='online'?t('آنلاین · از هر کجا','Online · from anywhere'):t('حضوری · در شهر شما','In person · in your city')}</small></div><span className="class-currency-tag">{o.currency==='USD'?'USD':t('تومان','Toman')}</span></div><label className="field"><span>{t('نام کلاس','Class name')}</span><input maxLength={100} value={o.title??''} placeholder={t('مثلاً مکالمهٔ خصوصی','e.g. Private conversation')} onChange={e=>change({...o,title:e.target.value})}/></label>
  <label className="field"><span>{t('نوع کلاس','Class format')}</span><select value={o.format} onChange={e=>change({...o,format:e.target.value as ClassOffer['format']})}><option value="online">{t('آنلاین','Online')}</option><option value="in-person">{t('حضوری','In person')}</option></select></label>
@@ -56,7 +55,7 @@ export function FeeMatrix({p,lang,t,onChange}:{p:PublicProfileInput,lang:Lang,t:
  <label className="field"><span>{t('مدت (دقیقه)','Duration (minutes)')}</span><NumberInput type="number" placeholder={t('مثلاً ۶۰ دقیقه','e.g. 60 minutes')} dir="ltr" required min={15} max={300} step={1} value={o.duration||''} onChange={e=>{const duration=Number(e.target.value),b=base(o);change({...o,duration,...(duration>=15&&duration<=300?{rate:proportionalFee(b.rate,b.duration,duration,o.currency)}:{})})}}/></label>
  <label className="field"><span>{t('واحد پول','Currency')}</span><select value={o.currency} onChange={e=>{const currency=e.target.value as ClassOffer['currency'];bases.current[o.id!]={rate:0,duration:o.duration>=15?o.duration:(bases.current[o.id!]?.duration??p.duration),currency};change({...o,currency,rate:0})}}><option value="TOMAN">{t('تومان','Toman')}</option><option value="USD">{t('دلار آمریکا','US dollar')}</option></select></label>
  <button className="btn danger" type="button" onClick={()=>onChange(rows.filter(x=>x.id!==o.id))} data-action="danger">{t('حذف مدل کلاس','Remove option')}</button></div>)}
- {!rows.some(o=>o.language===language)&&<p className="status-help">{t('برای این زبان حداقل یک مدل کلاس اضافه کنید.','Add at least one option for this language.')}</p>}</div>)}</fieldset>;
+ {!rows.some(o=>o.language===language)&&<p className="status-help">{t('هنوز مدلی برای این زبان تعریف نشده است.','No class options have been added for this language yet.')}</p>}</div>)}</fieldset>;
 }
 const alternate=(source:ContentLocale,picked:ContentLocale):ContentLocale=>source===picked?(source==='en'?'fa':'en'):picked;
 function LanguageSettings({source,target,lang,t,prefix,setSource,setTarget}:{source:ContentLocale,target:ContentLocale,lang:Lang,t:T,prefix:string,setSource:(v:ContentLocale)=>void,setTarget:(v:ContentLocale)=>void}){
@@ -74,9 +73,14 @@ function TextPair({label,base,translated,source,target,t,max,area=false,required
 function Placeholder({text,children}:{text:string,children?:React.ReactNode}){return <Empty className="pub-empty"><EmptyHeader><BookOpen/><EmptyDescription>{text}</EmptyDescription></EmptyHeader>{children&&<EmptyContent>{children}</EmptyContent>}</Empty>}
 export type AccountGenderEditor={gender:NonNullable<PublicProfileInput['gender']>;onSaveGender:(gender:NonNullable<PublicProfileInput['gender']>)=>Promise<boolean>};
 type TeacherStudioProps={lang:Lang;workspaceProfile:Workspace['profile'];onIdentity:(v:PortfolioIdentity)=>void;account:(editor:AccountGenderEditor)=>React.ReactNode;access:React.ReactNode;extraClasses:React.ReactNode;section?:'settings'|'blog'};
-export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,extraClasses,section='settings'}:TeacherStudioProps){const t=useSiteText(lang);const [profile,setProfile]=useState<Teacher|null>(null),[articles,setArticles]=useState<Article[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);const router=useRouter();const requestedTab=useSearchParams().get('tab');const tab=requestedTab==='account'||requestedTab==='extra-classes'?requestedTab:'portfolio';useEffect(()=>{if(requestedTab==='articles')router.replace('/journal')},[requestedTab]);const setTab=(v:string)=>router.replace(v==='portfolio'?'/studio':'/studio?tab='+v,{scroll:false});const [picked,setPicked]=useState<ContentLocale>('en');const [editor,setEditor]=useState<Article|{new:true}|null>(null);const [remove,setRemove]=useState<Article|null>(null);const [deleting,setDeleting]=useState(false);
+export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,extraClasses,section='settings'}:TeacherStudioProps){const t=useSiteText(lang);const [profile,setProfile]=useState<Teacher|null>(null),[articles,setArticles]=useState<Article[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);const router=useRouter();const requestedTab=useSearchParams().get('tab');const tab=requestedTab==='account'?'account':'portfolio';useEffect(()=>{if(requestedTab==='articles')router.replace('/journal')},[requestedTab]);const setTab=(v:string)=>router.replace(v==='portfolio'?'/studio':'/studio?tab='+v,{scroll:false});const [picked,setPicked]=useState<ContentLocale>('en');const [editor,setEditor]=useState<Article|{new:true}|null>(null);const [remove,setRemove]=useState<Article|null>(null);const [deleting,setDeleting]=useState(false);
+ const [languageSaving,setLanguageSaving]=useState(false);
+ const [languageDraft,setLanguageDraft]=useState<ContentLocale[]|null>(null);
+ useEffect(()=>{
+  if(!loading&&profile&&requestedTab==='extra-classes')document.getElementById('extra-class-settings')?.scrollIntoView({block:'start'});
+ },[loading,profile?.id,requestedTab]);
  async function load(){setLoading(true);setError('');try{const r=await fetch('/api/studio',{cache:'no-store'});const j=await r.json() as {profile:Teacher,articles:Article[],error?:string};if(!r.ok)throw Error(j.error);setProfile(j.profile);onIdentity(portfolioIdentity(j.profile));setArticles(j.articles)}catch(e){setError((e as Error).message)}finally{setLoading(false)}}useEffect(()=>{load()},[]);
- async function publishProfile(e:React.FormEvent){e.preventDefault();if(!profile)return;setError('');const offers=classOffers(profile);const p=publicProfileSchema.safeParse({...profile,formats:availableFormats.filter(f=>offers.some(o=>o.format===f)),offers});if(!p.success){setError(p.error.issues[0].message);return}setSaving(true);try{const r=await fetch('/api/studio/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:p.data,version:profile.version})});const j=await r.json() as {version:number,error?:string};if(!r.ok)throw Error(j.error);setProfile({...profile,...p.data,version:j.version});onIdentity(portfolioIdentity(p.data));toast.success(profile.published?t('پرتفولیو منتشر شد.','Portfolio published.'):t('پرتفولیو به‌صورت پیش‌نویس ذخیره شد.','Portfolio saved as a draft.'))}catch(e){setError((e as Error).message)}finally{setSaving(false)}}
+ async function publishProfile(e:React.FormEvent){e.preventDefault();if(!profile)return;setError('');const offers=storedClassOffers(profile);const p=publicProfileSchema.safeParse({...profile,formats:availableFormats.filter(f=>offers.some(o=>o.format===f)),offers});if(!p.success){setError(p.error.issues[0].message);return}setSaving(true);try{const r=await fetch('/api/studio/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:p.data,version:profile.version})});const j=await r.json() as {version:number,error?:string};if(!r.ok)throw Error(j.error);setProfile({...profile,...p.data,version:j.version});onIdentity(portfolioIdentity(p.data));toast.success(profile.published?t('پرتفولیو منتشر شد.','Portfolio published.'):t('پرتفولیو به‌صورت پیش‌نویس ذخیره شد.','Portfolio saved as a draft.'))}catch(e){setError((e as Error).message)}finally{setSaving(false)}}
  async function editArticle(article:Article){setError('');try{const r=await fetch('/api/studio/posts?id='+encodeURIComponent(article.id));const j=await r.json() as {article:Article,error?:string};if(!r.ok)throw Error(j.error);setEditor(j.article)}catch(e){setError((e as Error).message)}}
  async function deleteArticle(){if(!remove)return;setDeleting(true);try{const r=await fetch('/api/studio/posts',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:remove.id,version:remove.version})});const j=await r.json() as {error?:string};if(!r.ok)throw Error(j.error);setArticles(articles.filter(a=>a.id!==remove.id));setRemove(null);toast.success(t('مقاله حذف شد.','Article deleted.'))}catch(e){toast.error((e as Error).message)}finally{setDeleting(false)}}
  if(loading)return <PageSkeleton compact label={t('در حال دریافت پرتفولیو و مقاله‌ها…','Loading your portfolio and articles…')}/>;
@@ -86,15 +90,32 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
  const update=(key:keyof PublicProfileInput,value:unknown)=>setProfile({...profile,[key]:value});
  const source=profile.contentLocale??'fa',target=alternate(source,picked),translated=profile.translations?.[target]??{};
  const translate=(key:keyof ProfileTranslation,value:unknown)=>update('translations',{...profile.translations,[target]:{...translated,[key]:value}});
- const updateOffers=(offers:DisplayOffer[])=>setProfile({...profile,offers,formats:availableFormats.filter(f=>offers.some(o=>o.format===f))});
+ const selectedLanguages=teachingLanguages(profile);
+ const chosenLanguages=languageDraft??selectedLanguages;
+ const updateOffers=(offers:DisplayOffer[])=>setProfile({
+  ...profile,offers,teachingLanguages:selectedLanguages,
+  languages:offers.length?[...new Set(offers.map(offer=>offer.language))]:selectedLanguages,
+  formats:availableFormats.filter(f=>offers.some(o=>o.format===f)),
+ });
+ async function saveTeachingLanguages(event:React.FormEvent){
+  event.preventDefault();
+  if(!profile||!languageDraft?.length||languageSaving)return;
+  setLanguageSaving(true);
+  try{
+   const response=await fetch('/api/studio/profile',{method:'PATCH',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({version:profile.version,teachingLanguages:languageDraft})});
+   const saved=await readJson(response,z.object({version:z.number()}));
+   setProfile(current=>current?{...current,version:saved.version,teachingLanguages:languageDraft}:current);
+   setLanguageDraft(null);
+   toast.success(t('زبان‌های تدریس ذخیره شدند.','Teaching languages saved.'));
+  }catch(error){toast.error((error as Error).message)}
+  finally{setLanguageSaving(false)}
+ }
  const toggleLanguage=(language:ContentLocale,enabled:boolean)=>{
-  const languages=enabled?[...profile.languages,language]:profile.languages.filter(l=>l!==language);
-  const rows=classOffers(profile);
-  const offers=enabled?[...rows,defaultOffer(profile,language,'online')]:rows.filter(o=>o.language!==language);
-  setProfile({...profile,languages,offers,formats:availableFormats.filter(f=>offers.some(o=>o.format===f))});
+  setLanguageDraft(enabled?[...chosenLanguages,language]:chosenLanguages.filter(value=>value!==language));
  };
  const pair={source,target,t};
- const saveButton=(profileLabel=false)=><>{error&&<div className="form-error" role="alert">{error}</div>}<div className="form-actions"><button className="btn primary" disabled={saving} data-action="save">{saving?<LoaderCircle className="animate-spin"/>:<Check/>}{saving?t('در حال ذخیره…','Saving…'):profileLabel?t('ذخیرهٔ پروفایل','Save profile'):profile.published?t('ذخیره و انتشار پرتفولیو','Save & publish portfolio'):t('ذخیرهٔ پیش‌نویس','Save draft')}</button></div></>;
+ const saveButton=(profileLabel=false,form?:string)=><>{error&&<div className="form-error" role="alert">{error}</div>}<div className="form-actions"><button className="btn primary" type="submit" form={form} disabled={saving||languageSaving} data-action="save">{saving?<LoaderCircle className="animate-spin"/>:<Check/>}{saving?t('در حال ذخیره…','Saving…'):profileLabel?t('ذخیرهٔ پروفایل','Save profile'):profile.published?t('ذخیره و انتشار پرتفولیو','Save & publish portfolio'):t('ذخیرهٔ پیش‌نویس','Save draft')}</button></div></>;
  function reuseAccountText(){
   if(!profile)return;
   const old=profileNameFields(workspaceProfile), next={...profile,translations:{...profile.translations}};
@@ -119,18 +140,37 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
   setProfile(next);
   toast.success(t('فیلدهای خالی از اطلاعات قبلی حساب پر شدند. پیش از انتشار بازبینی کنید.','Blank fields were filled from your account. Review before publishing.'));
  }
- return <div className="studio-layout"><div className="page-heading"><div><h1>{t('تنظیمات کلاس و پروفایل','Class & profile settings')}</h1><p>{t('کلاس‌ها، نرخ‌ها، معرفی و تنظیمات حساب خود را مدیریت کنید.','Manage your class options, fees, public profile and account preferences.')}</p></div><div className="actions">{profile.published&&<Link className="btn primary" href={'/teachers/'+profile.id} target="_blank" rel="noopener noreferrer"><ExternalLink/>{t('دیدن پرتفولیو','View portfolio')}</Link>}</div></div><Tabs value={tab} onValueChange={v=>{setTab(v);setEditor(null);setError('')}} dir={lang==='fa'?'rtl':'ltr'}><TabsList className="studio-tabs"><TabsTrigger value="portfolio"><Languages size={16}/>{t('پرتفولیوی تخصصی معلم','Teaching portfolio')}</TabsTrigger><TabsTrigger value="extra-classes"><CalendarPlus size={16}/>{t('تک‌جلسه','Extra classes')}</TabsTrigger><TabsTrigger value="account"><UserRound size={16}/>{t('پروفایل','Profile')}</TabsTrigger></TabsList>
+ return <div className="studio-layout"><div className="page-heading"><div><h1>{t('تنظیمات کلاس و پروفایل','Class & profile settings')}</h1><p>{t('کلاس‌ها، نرخ‌ها، معرفی و تنظیمات حساب خود را مدیریت کنید.','Manage your class options, fees, public profile and account preferences.')}</p></div><div className="actions">{profile.published&&<Link className="btn primary" href={'/teachers/'+profile.id} target="_blank" rel="noopener noreferrer"><ExternalLink/>{t('دیدن پرتفولیو','View portfolio')}</Link>}</div></div><Tabs value={tab} onValueChange={v=>{setTab(v);setEditor(null);setError('')}} dir={lang==='fa'?'rtl':'ltr'}><TabsList className="studio-tabs"><TabsTrigger value="portfolio"><Languages size={16}/>{t('پرتفولیوی تخصصی معلم','Teaching portfolio')}</TabsTrigger><TabsTrigger value="account"><UserRound size={16}/>{t('پروفایل','Profile')}</TabsTrigger></TabsList>
  <TabsContent value="portfolio"><section className="panel studio-account-content"><div className="panel-head"><div><h2>{t('پرتفولیوی تخصصی معلم','Teaching portfolio')}</h2><p>{t('کلاس‌ها، نرخ‌ها و سوابق تخصصی شما برای زبان‌آموزان.','Classes, rates and qualifications for prospective learners.')}</p></div><span className={'badge '+(profile.published?'':'gray')}>{profile.published?t('منتشرشده','Published'):t('پیش‌نویس','Draft')}</span></div>
- <form className="studio-form" onSubmit={publishProfile}>
+ <div className="studio-form">
   <fieldset className="studio-group studio-class-section"><legend>{t('زبان‌ها، نوع کلاس و نرخ','Languages, formats & fees')}</legend>
-   <fieldset className="field wide"><legend className="small">{t('زبان‌های تدریس','Languages taught')}</legend><div className="studio-languages">{languageCodes.map(k=><label key={k}><Checkbox checked={profile.languages.includes(k)} onCheckedChange={v=>toggleLanguage(k,v===true)}/>{t(languages[k][0],languages[k][1])}</label>)}</div></fieldset>
+   <div className="studio-teaching-language-summary">
+    <div>{selectedLanguages.map(code=><span className="badge" key={code}>{t(languages[code][0],languages[code][1])}</span>)}</div>
+    <button type="button" className="text-link" onClick={()=>setTab('account')}>{t('ویرایش زبان‌های تدریس در پروفایل','Edit teaching languages in your profile')}</button>
+   </div>
+   <form id="studio-portfolio-classes" onSubmit={publishProfile}>
    <FeeMatrix p={profile} lang={lang} t={t} onChange={updateOffers}/>
    {profile.formats.includes('in-person')&&<section className="studio-location-section"><div className="studio-section-icon"><MapPin size={22}/></div><div><h3>{t('محل برگزاری کلاس حضوری','In-person class location')}</h3><p>{t('شهر برگزاری را مشخص کنید تا زبان‌آموزان بتوانند شما را پیدا کنند.','Set your city so nearby learners can find your classes.')}</p><TextPair {...pair} label={t('شهر کلاس حضوری','City for in-person classes')} base={profile.city} translated={translated.city} max={100} required onBase={v=>update('city',v)} onTranslated={v=>translate('city',v)}/></div></section>}
+   </form>
+   {extraClasses}
   </fieldset>
 
-  <div className="studio-publish-row"><Checkbox id="publish-portfolio" checked={profile.published} onCheckedChange={v=>update('published',!!v)}/><div><label htmlFor="publish-portfolio">{t('پرتفولیوی من در فهرست معلم‌ها نمایش داده شود','Show my portfolio in the teacher directory')}</label><p>{t('پس از ذخیره با این گزینه، معرفی، عکس حساب، قیمت کلاس و مقاله‌های منتشرشده شما برای بازدیدکنندگان قابل مشاهده خواهد بود. اطلاعات زبان‌آموزان و امور مالی خصوصی نمایش داده نمی‌شود.','Saving with this option publishes your bio, account photo, class price and published articles to visitors. Your private students and financial records stay private.')}</p></div></div>{saveButton()}</form></section></TabsContent>
- <TabsContent value="extra-classes">{extraClasses}</TabsContent>
- <TabsContent value="account"><div className="studio-account-content"><section className="panel"><div className="panel-head"><div><h2>{t('پروفایل عمومی','Public profile')}</h2><p>{t('نام، عنوان و معرفی که زبان‌آموزان در پروفایل می‌بینند.','Name, headline and introduction shown to learners.')}</p></div></div>
+  <div className="studio-publish-row"><Checkbox id="publish-portfolio" checked={profile.published} onCheckedChange={v=>update('published',!!v)}/><div><label htmlFor="publish-portfolio">{t('پرتفولیوی من در فهرست معلم‌ها نمایش داده شود','Show my portfolio in the teacher directory')}</label><p>{t('پس از ذخیره با این گزینه، معرفی، عکس حساب، قیمت کلاس و مقاله‌های منتشرشده شما برای بازدیدکنندگان قابل مشاهده خواهد بود. اطلاعات زبان‌آموزان و امور مالی خصوصی نمایش داده نمی‌شود.','Saving with this option publishes your bio, account photo, class price and published articles to visitors. Your private students and financial records stay private.')}</p></div></div>{saveButton(false,'studio-portfolio-classes')}</div></section></TabsContent>
+ <TabsContent value="account"><div className="studio-account-content">
+ <section className="panel studio-teaching-languages">
+  <div className="panel-head"><div><h2>{t('زبان‌های تدریس','Teaching languages')}</h2>
+   <p>{t('زبان‌هایی را انتخاب کنید که تدریس می‌کنید. همین زبان‌ها برای تعریف کلاس در پرتفولیو و در پروفایل عمومی نمایش داده می‌شوند.','Choose the languages you teach. These are the languages shown in your class editor and public profile.')}</p></div></div>
+  <form className="studio-form" onSubmit={saveTeachingLanguages}>
+   <fieldset className="studio-languages" aria-label={t('زبان‌های قابل تدریس','Languages you can teach')} disabled={languageSaving||saving}>
+    {languageCodes.map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
+     <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/>{t(languages[code][0],languages[code][1])}
+    </label>)}
+   </fieldset>
+   {!chosenLanguages.length&&<p className="small muted">{t('دست‌کم یک زبان انتخاب کنید.','Select at least one language.')}</p>}
+   <div className="form-actions"><button type="submit" className="btn primary" disabled={!languageDraft?.length||languageSaving||saving}><Check size={16}/>{t('ذخیرهٔ زبان‌های تدریس','Save teaching languages')}</button></div>
+  </form>
+ </section>
+ <section className="panel"><div className="panel-head"><div><h2>{t('پروفایل عمومی','Public profile')}</h2><p>{t('نام، عنوان و معرفی که زبان‌آموزان در پروفایل می‌بینند.','Name, headline and introduction shown to learners.')}</p></div></div>
  <form className="studio-form" onSubmit={publishProfile}><LanguageSettings source={source} target={target} lang={lang} t={t} prefix="profile-text" setSource={v=>update('contentLocale',v)} setTarget={setPicked}/><div className="studio-profile-intro form-grid">
   <TextPair {...pair} label={t('نام نمایشی','Display name')} base={profile.name} translated={translated.name} max={100} required onBase={v=>update('name',v)} onTranslated={v=>translate('name',v)}/>
   <TextPair {...pair} label={t('عنوان معرفی','Headline')} base={profile.headline} translated={translated.headline} max={150} onBase={v=>update('headline',v)} onTranslated={v=>translate('headline',v)}/>

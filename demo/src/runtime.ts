@@ -12,7 +12,7 @@ import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
 import {sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
-import {sampleTeachers,sampleArticles,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
+import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,classOffers,offerFor,inquirySchema} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
 import {captchaImage} from '../../lib/captcha-image';
@@ -48,7 +48,7 @@ const requireValue=<T>(value:T|null|undefined,message='این رکورد نمو�
 const versionCheck=(sent:unknown,actual:number)=>{if(sent!==undefined&&Number(sent)!==actual)throw new DemoError('نسخهٔ اطلاعات تغییر کرده است؛ صفحه را تازه کنید. / Refresh the changed record.',409)};
 function account(s:DemoState){return s.accounts.find(a=>a.id===s.currentAccount)||null}
 function owner(s:DemoState,url:URL,body:any={}):string{const a=account(s);const requested=body.ownerId||body.teacherId||body.id&&url.pathname==='/api/admin/teachers'&&body.id||url.searchParams.get('ownerId')||url.searchParams.get('owner')||url.searchParams.get('teacherId')||url.searchParams.get('id')&&url.pathname==='/api/admin/teachers'&&url.searchParams.get('id');return requested||((a?.role==='teacher'&&s.workspaces[a.id])?a.id:a?.teacher_id)||s.teachers[0].id}
-function publicData(s:DemoState){return {teachers:s.teachers.filter(t=>t.published),articles:s.articles.filter(a=>a.status==='published'&&s.teachers.some(t=>t.id===a.teacherId&&t.published)),isAdmin:account(s)?.role==='admin'}}
+function publicData(s:DemoState){return {teachers:s.teachers.filter(t=>t.published).map(publicTeachingProfile),articles:s.articles.filter(a=>a.status==='published'&&s.teachers.some(t=>t.id===a.teacherId&&t.published)),isAdmin:account(s)?.role==='admin'}}
 function policies(s:DemoState,id:string){return s.policies[id]??(s.policies[id]={percent:20,students:{},sessions:{},version:1})}
 function teacherDetail(s:DemoState,id:string){const p=s.teachers.find(t=>t.id===id);return {workspace:s.workspaces[id]||null,profile:p?{id:p.id,version:p.version,data:p}:null,articles:s.articles.filter(a=>a.teacherId===id)}}
 async function demoPassword(accountId:string,value:string){
@@ -250,7 +250,13 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/studio')return json({profile:requireValue(s.teachers.find(t=>t.id===id)),articles:s.articles.filter(x=>x.teacherId===id)});
  if(p==='/api/studio/profile'){
   const profile=requireValue(s.teachers.find(t=>t.id===id));versionCheck(b.version,profile.version);
-  const values=method==='PATCH'?{gender:b.gender}:publicProfileSchema.parse(b.profile);
+  if(a?.role!=='teacher'||a.id!==id)throw new DemoError('دسترسی ندارید.',403);
+  let values;
+  if(method==='PATCH'){
+   const {version,...patch}=profilePatchSchema.parse(b);
+   values=patch;
+  }else if(method==='PUT')values=publicProfileSchema.parse(b.profile);
+  else throw new DemoError('روش درخواست معتبر نیست.',405);
   Object.assign(profile,values,{version:profile.version+1,updatedAt:now()});return json({version:profile.version,profile});
  }
  if(p==='/api/studio/posts'){

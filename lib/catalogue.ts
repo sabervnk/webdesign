@@ -8,6 +8,12 @@ const educationCodes=['middle','diploma','associate','bachelor','master','doctor
 export const PROFILE_ITEMS_MAX=30;
 const profileItems=z.array(z.string().trim().max(2000)).max(PROFILE_ITEMS_MAX).transform(items=>items.filter(Boolean)).optional();
 const languageSchema=z.enum(languageCodes);
+export const teachingLanguagesSchema=z.array(languageSchema).min(1).max(languageCodes.length)
+ .refine(values=>new Set(values).size===values.length,{message:'زبان‌های تدریس باید یکتا باشند. / Teaching languages must be unique.'});
+export const profilePatchSchema=z.union([
+ z.object({version:z.number().int().positive(),gender:z.enum(['man','woman','other','unspecified'])}).strict(),
+ z.object({version:z.number().int().positive(),teachingLanguages:teachingLanguagesSchema}).strict(),
+]);
 const formatSchema=z.enum(['online','in-person']);
 export const classOfferSchema=z.object({id:z.string().regex(/^[a-zA-Z0-9:_-]{1,100}$/).optional(),title:z.string().trim().max(100).optional(),language:languageSchema,format:formatSchema,rate:z.number().min(0).max(100000000),duration:z.number().int().min(15).max(300).optional(),currency:z.enum(['TOMAN','USD'])}).refine(p=>validMoney(p.rate,p.currency),{message:'مبلغ هر کلاس را بررسی کنید. / Check the fee for each class.'});
 export type ClassOffer=z.infer<typeof classOfferSchema>;
@@ -17,7 +23,7 @@ export type ProfileTranslation=z.infer<typeof profileTranslation>;
 const articleTranslation=z.object({title:z.string().trim().max(180).optional(),excerpt:z.string().trim().max(350).optional(),content:z.string().trim().max(50000).optional()});
 export type ArticleTranslation=z.infer<typeof articleTranslation>;
 export type ContentLocale=typeof languageCodes[number];
-export const publicProfileSchema=z.object({name:z.string().trim().min(2).max(100),gender:z.enum(['man','woman','other','unspecified']).optional(),headline:z.string().trim().max(150),bio:z.string().trim().max(5000),languages:z.array(z.enum(languageCodes)).min(1).max(8),formats:z.array(z.enum(['online','in-person'])).min(1).max(2),city:z.string().trim().max(100),experience:z.number().int().min(0).max(70),education:z.string().trim().max(2000),certificates:z.string().trim().max(2000),specialties:z.string().trim().max(600),educationLevel:z.enum(educationCodes).optional(),educationField:z.string().trim().max(2000).optional(),certificateItems:profileItems,specialtyItems:profileItems,offers:z.array(classOfferSchema).max(64).optional(),contentLocale:languageSchema.optional(),translations:z.partialRecord(languageSchema,profileTranslation).optional(),rate:z.number().min(0).max(100000000),currency:z.enum(['TOMAN','USD']),duration:z.number().int().min(15).max(300),published:z.boolean()}).superRefine((p,c)=>{
+export const publicProfileSchema=z.object({name:z.string().trim().min(2).max(100),gender:z.enum(['man','woman','other','unspecified']).optional(),headline:z.string().trim().max(150),bio:z.string().trim().max(5000),languages:z.array(z.enum(languageCodes)).min(1).max(8),formats:z.array(z.enum(['online','in-person'])).max(2),teachingLanguages:teachingLanguagesSchema.optional(),city:z.string().trim().max(100),experience:z.number().int().min(0).max(70),education:z.string().trim().max(2000),certificates:z.string().trim().max(2000),specialties:z.string().trim().max(600),educationLevel:z.enum(educationCodes).optional(),educationField:z.string().trim().max(2000).optional(),certificateItems:profileItems,specialtyItems:profileItems,offers:z.array(classOfferSchema).max(64).optional(),contentLocale:languageSchema.optional(),translations:z.partialRecord(languageSchema,profileTranslation).optional(),rate:z.number().min(0).max(100000000),currency:z.enum(['TOMAN','USD']),duration:z.number().int().min(15).max(300),published:z.boolean()}).superRefine((p,c)=>{
  if(new Set(p.languages).size!==p.languages.length||new Set(p.formats).size!==p.formats.length)c.addIssue({code:'custom',path:['offers'],message:'زبان یا نوع کلاس تکراری است. / Duplicate language or class format.'});
  if(p.offers){
   const combinations=new Set<string>(),offeredLanguages=new Set<string>(),offeredFormats=new Set<string>();
@@ -26,8 +32,8 @@ export const publicProfileSchema=z.object({name:z.string().trim().min(2).max(100
    if(!p.languages.includes(offer.language)||!p.formats.includes(offer.format)||combinations.has(key))c.addIssue({code:'custom',path:['offers'],message:'ترکیب نرخ کلاس نامعتبر یا تکراری است. / Invalid or duplicate class rate.'});
    combinations.add(key);offeredLanguages.add(offer.language);offeredFormats.add(offer.format);
   }
-  if(p.languages.some(l=>!offeredLanguages.has(l))||p.formats.some(f=>!offeredFormats.has(f)))c.addIssue({code:'custom',path:['offers'],message:'برای هر زبان حداقل یک نوع کلاس و نرخ مشخص کنید. / Set at least one class format and fee per language.'});
- }
+  if((p.offers.length>0||!p.teachingLanguages)&&p.languages.some(l=>!offeredLanguages.has(l))||p.formats.some(f=>!offeredFormats.has(f)))c.addIssue({code:'custom',path:['offers'],message:'برای هر زبان حداقل یک نوع کلاس و نرخ مشخص کنید. / Add an offer for each listed language and format.'});
+ }else if(!p.formats.length)c.addIssue({code:'custom',path:['formats'],message:'نوع کلاس را مشخص کنید. / Choose a class format.'});
  if(!validMoney(p.rate,p.currency))c.addIssue({code:'custom',path:['rate'],message:'مبلغ معتبر وارد کنید؛ دلار حداکثر دو رقم اعشار دارد. / Invalid amount.'});if(p.published&&(!p.headline||p.bio.length<40))c.addIssue({code:'custom',message:'برای نمایش پرتفولیو، عنوان و معرفی حداقل ۴۰ کاراکتری وارد کنید. / Add a headline and a bio of at least 40 characters.'});if(p.formats.includes('in-person')&&!p.city)c.addIssue({code:'custom',path:['city'],message:'برای کلاس حضوری شهر را مشخص کنید. / Enter a city for in-person classes.'})});
 export type PublicProfileInput=z.infer<typeof publicProfileSchema>;
 export type Teacher=PublicProfileInput&{id:string,photo:string,updatedAt:string,version:number,sample?:boolean;directoryOnly?:boolean};
@@ -50,9 +56,20 @@ export function portfolioEducation(p:PublicProfileInput){
  return {level:p.educationLevel||undefined,field:(p.educationField??p.education).trim()};
 }
 type OfferFilters={language?:string,format?:string,currency?:string,maxPrice?:string};
+export function teachingLanguages(p:Pick<PublicProfileInput,'languages'|'teachingLanguages'>){
+ return p.teachingLanguages??p.languages;
+}
+export function storedClassOffers(p:PublicProfileInput):DisplayOffer[]{
+ return p.offers?p.offers.map((o,index)=>({...o,id:o.id??('legacy-'+o.language+'-'+o.format+'-'+index),duration:o.duration??p.duration})):p.languages.flatMap(language=>p.formats.map(format=>({id:'legacy-'+language+'-'+format,language,format,rate:p.rate,currency:p.currency,duration:p.duration})));
+}
 export function classOffers(p:PublicProfileInput,filters:OfferFilters={}):DisplayOffer[]{
- const rows:DisplayOffer[]=p.offers?p.offers.map((o,index)=>({...o,id:o.id??('legacy-'+o.language+'-'+o.format+'-'+index),duration:o.duration??p.duration})):p.languages.flatMap(language=>p.formats.map(format=>({id:'legacy-'+language+'-'+format,language,format,rate:p.rate,currency:p.currency,duration:p.duration})));
- return rows.filter(o=>p.languages.includes(o.language)&&p.formats.includes(o.format)&&(!filters.language||filters.language==='all'||o.language===filters.language)&&(!filters.format||filters.format==='all'||o.format===filters.format)&&(!filters.currency||filters.currency==='all'||o.currency===filters.currency)&&(!filters.maxPrice||!filters.currency||filters.currency==='all'||o.rate<=Number(filters.maxPrice)));
+ const selected=teachingLanguages(p);
+ return storedClassOffers(p).filter(o=>selected.includes(o.language)&&p.languages.includes(o.language)&&p.formats.includes(o.format)&&(!filters.language||filters.language==='all'||o.language===filters.language)&&(!filters.format||filters.format==='all'||o.format===filters.format)&&(!filters.currency||filters.currency==='all'||o.currency===filters.currency)&&(!filters.maxPrice||!filters.currency||filters.currency==='all'||o.rate<=Number(filters.maxPrice)));
+}
+export function publicTeachingProfile(p:Teacher):Teacher{
+ if(!p.teachingLanguages)return p;
+ const offers=classOffers(p);
+ return {...p,languages:teachingLanguages(p),offers,formats:[...new Set(offers.map(offer=>offer.format))]};
 }
 export function offerFor(p:PublicProfileInput,language:string,format:string,id?:string):DisplayOffer|undefined{
  const rows=classOffers(p,{language,format}).filter(o=>o.language===language&&o.format===format);
@@ -60,7 +77,10 @@ export function offerFor(p:PublicProfileInput,language:string,format:string,id?:
 }
 export function matchesTeacher(t:Teacher,filters:OfferFilters&{query?:string,city?:string}){
  const q=(filters.query||'').trim().toLowerCase();
- return (t.directoryOnly?(!q||t.name.toLowerCase().includes(q))&&(!filters.language||filters.language==='all')&&(!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city:(!q||(t.name+' '+t.headline+' '+portfolioItems(t,'specialties').join(' ')).toLowerCase().includes(q))&&classOffers(t,filters).length>0&&(!filters.city||t.city.toLowerCase().includes(filters.city.toLowerCase())));
+ return (t.directoryOnly?(!q||t.name.toLowerCase().includes(q))&&(!filters.language||filters.language==='all')&&(!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city:(!q||(t.name+' '+t.headline+' '+portfolioItems(t,'specialties').join(' ')).toLowerCase().includes(q))&&
+  (classOffers(t,filters).length>0||
+   ((!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city&&
+    (!filters.language||filters.language==='all'||teachingLanguages(t).some(language=>language===filters.language))))&&(!filters.city||t.city.toLowerCase().includes(filters.city.toLowerCase())));
 }
 const localeKey=(locale:string)=>locale.toLowerCase().split(/[-_]/)[0] as ContentLocale;
 export function localizeTeacher<T extends PublicProfileInput>(p:T,locale:string):T{

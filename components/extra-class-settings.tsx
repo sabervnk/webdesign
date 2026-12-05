@@ -1,6 +1,7 @@
 'use client';
 
 import {useState} from 'react';
+import {CalendarPlus} from 'lucide-react';
 import {AmountInput} from './amount-input';
 import {extraClassPricingSchema,type ExtraClassPricing} from '@/lib/classroom-schemas';
 
@@ -20,10 +21,10 @@ export function ExtraClassSettings({pricing,currency,lang,busy,onSave}:{
   return [format,rate==null?null:String(rate)];
  }))));
  const [error,setError]=useState('');
- return <section className="panel extra-class-settings">
-  <div className="panel-head"><div><h2>{t('تعرفه و روزهای تک‌جلسه','Extra class rates & availability')}</h2>
+ return <section id="extra-class-settings" className="extra-class-settings">
+  <div className="extra-class-heading"><span className="class-option-number"><CalendarPlus size={19} aria-hidden="true"/></span><div><h3>{t('تعرفه و روزهای تک‌جلسه','Extra class rates & availability')}</h3>
    <p>{t('برای هر روز و نوع کلاس، پذیرش و مبلغ ثابت هر تک‌جلسه را تعیین کنید. شاگرد مبلغ را پیش از ثبت درخواست می‌بیند.','Set availability and a flat per-class fee for each weekday and format. Learners see the fee before submitting.')}</p></div></div>
-  <form className="panel-body" onSubmit={async event=>{
+  <form className="extra-class-form" onSubmit={async event=>{
    event.preventDefault();
    const days=rows.map(row=>Object.fromEntries(Object.entries(row).map(([format,rate])=>[format,rate===null?null:rate===''?NaN:Number(rate)])));
    const validated=extraClassPricingSchema.safeParse({currency:unit,days});
@@ -37,7 +38,7 @@ export function ExtraClassSettings({pricing,currency,lang,busy,onSave}:{
       <option value="TOMAN">{t('تومان','Toman')}</option><option value="USD">{t('دلار آمریکا','US dollar')}</option>
      </select>
     </label>
-    <div className="extra-class-days">{dayOrder.map(day=><fieldset className="extra-class-day" key={day}>
+    <div className="extra-class-days">{dayOrder.map(day=><fieldset className="extra-class-day studio-fee-row" key={day}>
      <legend>{t(weekdays[day][0],weekdays[day][1])}</legend>
      {formats.map(([format,fa,en])=>{
       const rate=rows[day][format];

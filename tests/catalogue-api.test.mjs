@@ -180,6 +180,13 @@ test('portfolios, articles, enquiries and admin access preserve ownership and qu
   assert.equal((await req('/api/studio/profile','teacher-a','PATCH',{version:afterGender.version,gender:'invalid'})).status,400);
   assert.equal((await req('/api/studio/profile','teacher-a','PATCH',{version:afterGender.version,gender:'woman',published:true})).status,400);
   assert.equal((await req('/api/studio/profile','admin','PATCH',{version:afterGender.version,gender:'woman'})).status,401);
+  const savelanguages=await ok(await req('/api/studio/profile','teacher-a','PATCH',{version:afterGender.version,teachingLanguages:['en','fr']}));
+  const updatedLanguages=(await ok(await req('/api/studio','teacher-a'))).profile;
+  assert.deepEqual(updatedLanguages.teachingLanguages,['en','fr']);
+  assert.deepEqual(updatedLanguages.languages,afterGender.languages);
+  assert.equal(updatedLanguages.published,afterGender.published);
+  assert.equal(updatedLanguages.version,savelanguages.version);
+  assert.equal((await req('/api/studio/profile','teacher-a','PATCH',{version:savelanguages.version,teachingLanguages:['fr','fr']})).status,400);
   const privateRoster=await ok(await req('/api/workspace','teacher-a'));assert.equal(privateRoster.data.profile.gender,undefined,'private values are not silently promoted to public gender');
  }finally{await mf.dispose()}
 });
