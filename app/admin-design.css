@@ -104,3 +104,17 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
 
 .admin-breadcrumb a { color: inherit; }
 .admin-breadcrumb a:hover { text-decoration: underline; }
+
+@font-face{font-family:"Country flags";src:url("/phone-flags/TwemojiCountryFlags.woff2") format("woff2");font-display:swap}
+.account-phone-line{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px}
+.account-phone-country{inline-size:auto;min-inline-size:85px}
+.phone-country-summary,.phone-country-option{display:flex;align-items:center;gap:7px;font-size:.85rem}
+.phone-country-option{display:grid;grid-template-columns:22px minmax(0,1fr) auto;inline-size:100%;gap:8px}
+.phone-country-option bdi{color:var(--muted-foreground)}
+.phone-country-flag{font-family:"Country flags","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:1rem;line-height:1}
+.account-phone-options{max-inline-size:calc(100vw - 30px);min-inline-size:min(260px,calc(100vw - 30px))}
+.account-contact-field small{margin:0}
+.account-contact-field [aria-invalid=true]{border-color:var(--destructive)}
+.account-profile-link{justify-self:start}
+.learner-record h3{margin:0}
+.learner-record-skills{padding-block:8px;border-block:1px solid var(--admin-line)}

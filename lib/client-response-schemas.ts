@@ -17,7 +17,7 @@ const policy = z.object({
 export const financeResponse = z.object({
   teachers: z.array(person.extend({
     policy,
-    students: z.array(person.extend({commissionPercent: number}).merge(studentSchema.pick({level:true,gender:true,language:true,suspended:true,rate:true,currency:true,duration:true}).partial())),
+    students: z.array(person.extend({commissionPercent: number,email:string.optional(),phone:string.optional(),accountId:string.optional(),accountActive:number.optional()}).merge(studentSchema.pick({level:true,gender:true,language:true,suspended:true,rate:true,currency:true,duration:true,skills:true,since:true}).partial())),
     sessions: z.array(sessionSchema.pick({
       id: true, studentId: true, date: true, time: true, duration: true, status: true,
       cancelReason: true, charge: true, paid: true, paidAt: true, rate: true,

@@ -1,3 +1,4 @@
+import {adminLearner} from '../../lib/admin-learner';
 import {isTeachingLanguage} from '../../lib/teaching-languages';
 import {studentContactAction,studentContactExpiry,type StudentContactNotice} from '../../lib/student-contact-change';
 import {passwordValid,isVeryWeakPassword} from '../../lib/password-policy';
@@ -359,8 +360,10 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    s.policies[ownerId]=saved;return json({policy:saved});
   }
   const teachers=s.teachers.filter(t=>!ownerId||t.id===ownerId).map(t=>{
-   const policy=policies(s,t.id),doc=s.workspaces[t.id],data=doc?normalizeFinance(doc.data,policy):null;
-   const students=(data?.students??[]).map(({id,name,level,gender,language,suspended,rate,currency,duration,commissionPercent})=>({id,name,level,gender,language,suspended,rate,currency,duration,commissionPercent:commissionPercent??0}));
+   const policy=policies(s,t.id),doc=s.workspaces[t.id];
+   const data=doc?normalizeFinance(url.searchParams.get('view')==='roster'?{...doc.data,sessions:[]}:doc.data,policy):null;
+   const students=(data?.students??[]).map(student=>adminLearner(student,
+    s.accounts.find(account=>account.role==='student'&&account.teacher_id===t.id&&account.student_id===student.id)));
    const sessions=(data?.sessions??[]).map(({id,studentId,date,time,duration,status,charge,cancelReason,paid,paidAt,rate,currency,pricing,commissionPercent})=>({id,studentId,date,time,duration,status,charge,cancelReason,paid,paidAt,rate,currency,pricing,commissionPercent:commissionPercent??0,split:feeSplit({rate,currency,commissionPercent})}));
    return {id:t.id,name:t.name,policy,students,sessions};
   });

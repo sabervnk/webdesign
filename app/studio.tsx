@@ -16,7 +16,7 @@ import PageSkeleton from '@/components/page-skeleton';
 import React,{useState,useEffect,useRef} from 'react';
 import Link from 'next/link';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {Plus,Check,Pencil,Video,MapPin,Languages,Trash2,ExternalLink,Eye,BookOpen,UserRound,LoaderCircle,ArrowLeft,Mail,Phone,MessageSquare,RefreshCw,Inbox,Send,ChevronLeft} from 'lucide-react';
+import {Plus,Check,Pencil,Video,MapPin,Languages,Trash2,ExternalLink,Eye,BookOpen,UserRound,LoaderCircle,ArrowLeft,Mail,Phone,MessageSquare,RefreshCw,Inbox,Send,ChevronLeft,ChevronDown} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -225,6 +225,7 @@ type TeacherStudioProps={lang:Lang;workspaceProfile:Workspace['profile'];onIdent
 export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,extraClasses,section='settings'}:TeacherStudioProps){const t=useSiteText(lang);const [profile,setProfile]=useState<Teacher|null>(null),[articles,setArticles]=useState<Article[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false);const router=useRouter();const requestedTab=useSearchParams().get('tab');const tab=requestedTab==='account'?'account':'portfolio';useEffect(()=>{if(requestedTab==='articles')router.replace('/journal')},[requestedTab]);const setTab=(v:string)=>router.replace(v==='portfolio'?'/studio':'/studio?tab='+v,{scroll:false});const [picked,setPicked]=useState<ContentLocale>('en');const [editor,setEditor]=useState<Article|{new:true}|null>(null);const [remove,setRemove]=useState<Article|null>(null);const [deleting,setDeleting]=useState(false);
  const [languageSaving,setLanguageSaving]=useState(false);
  const [languageDraft,setLanguageDraft]=useState<TeachingLanguage[]|null>(null);
+ const [englishExpanded,setEnglishExpanded]=useState(false);
  useEffect(()=>{
   if(!loading&&profile&&requestedTab==='extra-classes')document.getElementById('extra-class-settings')?.scrollIntoView({block:'start'});
  },[loading,profile?.id,requestedTab]);
@@ -261,7 +262,9 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
   finally{setLanguageSaving(false)}
  }
  const toggleLanguage=(language:TeachingLanguage,enabled:boolean)=>{
-  setLanguageDraft(enabled?[...chosenLanguages,language]:chosenLanguages.filter(value=>value!==language));
+  const addingVariety=language==='en-US'||language==='en-GB';
+  const next=chosenLanguages.filter(value=>value!==language&&!(enabled&&addingVariety&&value==='en'));
+  setLanguageDraft(enabled?[...next,language]:next);
  };
  const pair={source,target,t};
  const saveButton=(profileLabel=false,form?:string)=><>{error&&<div className="form-error" role="alert">{error}</div>}<div className="form-actions"><button className="btn primary" type="submit" form={form} disabled={saving||languageSaving} data-action="save">{saving?<LoaderCircle className="animate-spin"/>:<Check/>}{saving?t('در حال ذخیره…','Saving…'):profileLabel?t('ذخیرهٔ پروفایل','Save profile'):profile.published?t('ذخیره و انتشار پرتفولیو','Save & publish portfolio'):t('ذخیرهٔ پیش‌نویس','Save draft')}</button></div></>;
@@ -307,11 +310,26 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
    <p>{t('زبان‌هایی را انتخاب کنید که تدریس می‌کنید. همین زبان‌ها برای تعریف کلاس در پرتفولیو و در پروفایل عمومی نمایش داده می‌شوند.','Choose the languages you teach. These are the languages shown in your class editor and public profile.')}</p></div></div>
   <form className="studio-form" onSubmit={saveTeachingLanguages}>
    <fieldset className="studio-languages" aria-label={t('زبان‌های قابل تدریس','Languages you can teach')} disabled={languageSaving||saving}>
-    {(selectedLanguages.includes('en')?['en' as const,...selectableTeachingLanguages]:selectableTeachingLanguages).map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
+    <div className="studio-english-picker">
+     <button className="studio-english-toggle" type="button" aria-expanded={englishExpanded} aria-controls="english-teaching-varieties" onClick={()=>setEnglishExpanded(value=>!value)}>
+      <span className="studio-english-heading"><Languages size={18} aria-hidden="true"/><strong>{t('انگلیسی','English')}</strong></span>
+      <span className="studio-english-summary">
+       {englishVarieties.filter(code=>chosenLanguages.includes(code)).map(code=><TeachingLanguageBadge key={code} code={code} lang={lang}/>)}
+       {!englishVarieties.some(code=>chosenLanguages.includes(code))&&<small>{chosenLanguages.includes('en')?t('گونهٔ ثبت‌نشده','Variety not specified'):t('انتخاب گونهٔ انگلیسی','Choose an English variety')}</small>}
+      </span>
+      <ChevronDown size={16} aria-hidden="true"/>
+     </button>
+     {englishExpanded&&<div className="studio-english-varieties" id="english-teaching-varieties">
+      {englishVarieties.map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
+       <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/><TeachingLanguageBadge code={code} lang={lang}/>
+      </label>)}
+      <small>{t('می‌توانید هر دو گونه را انتخاب کنید.','You can teach both varieties.')}</small>
+     </div>}
+    </div>
+    {selectableTeachingLanguages.filter(code=>code!=='en-US'&&code!=='en-GB').map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
      <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/><TeachingLanguageBadge code={code} lang={lang}/>
     </label>)}
    </fieldset>
-   <p className="small muted">{t('برای کلاس انگلیسی، گونهٔ آمریکایی، بریتانیایی یا هر دو را انتخاب کنید.','For English, choose American English, British English, or both.')}</p>
    {!chosenLanguages.length&&<p className="small muted">{t('دست‌کم یک زبان انتخاب کنید.','Select at least one language.')}</p>}
    <div className="form-actions"><button type="submit" className="btn primary" disabled={!languageDraft?.length||languageSaving||saving}><Check size={16}/>{t('ذخیرهٔ زبان‌های تدریس','Save teaching languages')}</button></div>
   </form>

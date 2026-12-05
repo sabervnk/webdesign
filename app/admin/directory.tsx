@@ -9,7 +9,7 @@ import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {readJson,responseError} from '@/lib/client-json';
 import {financeResponse,type FinanceTeacher,type FinanceSession} from '@/lib/client-response-schemas';
 import {feeSplit,splitTotals} from '@/lib/finance';
-import {billable,currencies,formatMoney,levels} from '@/lib/model';
+import {billable,currencies,formatMoney,levels,skillKeys} from '@/lib/model';
 import {languageCodes,languages,type TeachingLanguage} from '@/lib/teaching-languages';
 
 export type DirectoryTeacher={
@@ -82,6 +82,31 @@ function TeacherRecord({teacher,finance,superAdmin,reload}:{teacher:DirectoryTea
  </div>;
 }
 
+const learnerSkills={listening:'شنیداری',speaking:'گفتاری',reading:'خواندن',writing:'نوشتن'};
+
+function LearnerRecord({student,teacher,sessions}:{student:NonNullable<DirectoryRow['student']>;teacher:DirectoryTeacher;sessions:FinanceSession[]}){
+ const facts=[
+  ['معلم',teacher.name],['عنوان معلم',teacher.headline||'ثبت نشده'],['سطح',student.level],
+  ['ایمیل',student.email],['شمارهٔ همراه',student.phone],['آغاز همکاری',student.since],
+  ['وضعیت حساب ورود',student.accountId?(student.accountActive?'فعال':'غیرفعال'):'حساب ساخته نشده'],
+ ];
+ return <div className="admin-directory-detail learner-record">
+  <h3>پروندهٔ {student.name}</h3>
+  <dl className="admin-directory-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd><bdi>{value||'ثبت نشده'}</bdi></dd></div>)}</dl>
+  {student.skills&&<dl className="admin-directory-facts learner-record-skills">{skillKeys.map(key=><div key={key}>
+   <dt>{learnerSkills[key]}</dt><dd>{number.format(student.skills![key])} / ۹</dd>
+  </div>)}</dl>}
+  <Breakdown sessions={sessions}/>
+  <div className="actions">
+   <a className="btn" href={'/admin?section=teachers&teacher='+encodeURIComponent(teacher.id)}>پروندهٔ معلم <ArrowUpRight size={15}/></a>
+   <a className="btn" href={student.accountId?'/admin?section=users&account='+encodeURIComponent(student.accountId):
+    '/admin?'+new URLSearchParams({section:'users',teacher:teacher.id,student:student.id})}>
+    {student.accountId?'حساب کاربری':'ایجاد حساب ورود'}
+   </a>
+  </div>
+ </div>;
+}
+
 export function AdminDirectory({view,teachers,teacherError,initialTeacher,initialLearner,superAdmin}:{view:'learners'|'teachers';teachers:DirectoryTeacher[];teacherError:string;initialTeacher:string;initialLearner:string;superAdmin:boolean}){
  const [finance,setFinance]=useState<FinanceTeacher[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const [search,setSearch]=useState(''),[owner,setOwner]=useState(view==='learners'?initialTeacher:''),[level,setLevel]=useState(''),[gender,setGender]=useState(''),[language,setLanguage]=useState(''),[status,setStatus]=useState('');
@@ -117,7 +142,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
     else byStudent.set(session.studentId,[session]);
    }
    return ledger.students.filter(student=>
-    (!query||searchKey(student.name+' '+teacher.name).includes(query))&&(!level||student.level===level)
+    (!query||searchKey([student.name,student.email,student.phone,teacher.name,teacher.headline].join(' ')).includes(query))&&(!level||student.level===level)
     &&(!gender||genderGroup(student.gender)===gender)&&(!language||student.language===language)
     &&(!status||status===(student.suspended?'suspended':'active'))
    ).map(student=>({key:teacher.id+':'+student.id,teacher,ledger,student,sessions:byStudent.get(student.id)??[],status:student.suspended?'suspended':'active'}));
@@ -149,14 +174,14 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
       const tags=student?(student.language?[student.language]:[]):teacher.languages??[];
       return <li key={row.key} className="admin-directory-row">
        <div className="admin-directory-row-main">
-        <div className="admin-directory-identity"><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>
+        <div className="admin-directory-identity"><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
          <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderLabel[student.gender??'unspecified']}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?'فعال':row.status==='suspended'?'تعلیق‌شده':'بدون حساب ورود'}</span></div>
         </div>
         {rate&&split?<dl className="admin-directory-money"><div><dt>نرخ جلسه{student?.duration?' · '+number.format(student.duration)+' دقیقه':''}</dt><dd>{formatMoney(rate.rate,rate.currency)}</dd></div><div><dt>سهم معلم · {percent(split.teacherPercent)}</dt><dd>{formatMoney(split.teacher,rate.currency)}</dd></div><div><dt>سهم مالک · {percent(split.percent)}</dt><dd>{formatMoney(split.admin,rate.currency)}</dd></div></dl>:
          !student&&ledger?<div className="admin-directory-ratio"><Wallet size={17}/><span>مالک <b>{percent(ledger.policy.percent)}</b></span><span>معلم <b>{percent(100-ledger.policy.percent)}</b></span></div>:null}
         <button className="btn compact" type="button" aria-expanded={expanded} onClick={()=>setOpen(expanded?'':row.key)}>{expanded?'بستن پرونده':'مشاهده پرونده'}</button>
        </div>
-       {expanded&&(student?<div className="admin-directory-detail"><Breakdown sessions={sessions}/></div>:<TeacherRecord teacher={teacher} finance={ledger} superAdmin={superAdmin} reload={reload}/>)}
+       {expanded&&(student?<LearnerRecord student={student} teacher={teacher} sessions={sessions}/>:<TeacherRecord teacher={teacher} finance={ledger} superAdmin={superAdmin} reload={reload}/>)}
       </li>;
      })}
     </ul>

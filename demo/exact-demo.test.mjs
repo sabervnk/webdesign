@@ -704,3 +704,32 @@ test('a booking keeps the selected English variety and rejects a different varie
  assert.equal(saved.language,'en-GB');
  assert.equal(saved.rate,offer.rate);
 });
+
+test('the administrator sees learner profiles with and without linked login accounts',async()=>{
+ const state=createState();
+ state.currentAccount='demo-admin';
+ const {teachers}=await (await call(state,'/api/admin/finance?view=roster')).json();
+ const teacher=teachers.find(item=>item.id==='sample-sara');
+ const account=state.accounts.find(item=>item.id==='demo-student');
+ const linked=teacher.students.find(student=>student.id===account.student_id);
+ assert.equal(linked.accountId,account.id);
+ assert.equal(linked.email,account.email);
+ assert.equal(linked.phone,account.phone);
+ assert.ok(linked.skills&&linked.since);
+ assert.ok(teacher.students.some(student=>!student.accountId));
+ assert.equal(teacher.sessions.length,0);
+ const withoutAccount=teachers.find(item=>item.id!==teacher.id).students.find(student=>student.id===account.student_id);
+ assert.equal(withoutAccount.accountId,undefined);
+});
+
+test('country contact input normalizes numbers and checks local lengths',async()=>{
+ const {internationalPhone,inferPhoneCountry,contactEmailValid}=await import('../lib/country-contact.ts');
+ assert.equal(inferPhoneCountry(''),'IR');
+ assert.equal(inferPhoneCountry('+12025550123'),'US');
+ assert.equal(inferPhoneCountry('+12684601234'),'AG');
+ assert.equal(internationalPhone('۰۹۱۲ ۳۴۵ ۶۷۸۹','IR'),'+989123456789');
+ assert.equal(internationalPhone('07700 900123','GB'),'+447700900123');
+ assert.equal(internationalPhone('07700','GB'),'');
+ assert.equal(contactEmailValid('missing@'),false);
+ assert.equal(contactEmailValid('learner@example.com'),true);
+});
