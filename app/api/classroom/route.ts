@@ -18,8 +18,9 @@ export const dynamic='force-dynamic';
 async function scope(r:Request){
  const actor=await identity(r);
  if(!actor||actor.mustChange)throw new RequestError('ورود به حساب لازم است.',401);
+ if(actor.isAdmin||actor.role==='admin')throw new RequestError('دسترسی کلاس در اختیار معلم و زبان‌آموز است.',403);
  const url=new URL(r.url),db=database();
- let ownerId=actor.isAdmin?url.searchParams.get('owner')??'':actor.id;
+ let ownerId=actor.id;
  let studentId=url.searchParams.get('student')??'';
  if(actor.role==='student'){
   const linked=await db.prepare("SELECT teacher_id,student_id FROM classer_accounts WHERE id=? AND active=1 AND role='student'").bind(actor.id).first<{teacher_id:string;student_id:string}>();
@@ -27,7 +28,7 @@ async function scope(r:Request){
  }
  const library=url.searchParams.has('library');
  if(library&&actor.role==='student')throw new RequestError('دسترسی ندارید.',403);
- if(!ownerId||(!library&&!studentId)||(actor.role==='admin'&&!actor.isAdmin))throw new RequestError('پرونده در دسترس نیست.',404);
+ if(!ownerId||(!library&&!studentId))throw new RequestError('پرونده در دسترس نیست.',404);
  const [doc,settings]=await Promise.all([financialWorkspace(ownerId),getClassroomSettings()]);
  const student=doc?.data.students.find(s=>s.id===studentId);
  if(!doc||doc.data.demo||(!library&&!student))throw new RequestError('پرونده در دسترس نیست.',404);

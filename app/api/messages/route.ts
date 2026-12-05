@@ -66,7 +66,6 @@ export async function POST(r:Request){
   const input=messageAction.safeParse(await payload(r,24000));
   if(!input.success)return json({error:'Invalid message.'},400);
   const b=input.data,scope=await messageScope(r,b.studentId,b.teacherId),db=database(),{u,teacherId,studentId}=scope;
-  if(u.isAdmin)return json({error:'مدیر پیام‌ها را فقط مشاهده می‌کند. / Administrators cannot send or edit messages.'},403);
   if(!studentId)return json({},400);
   const now=new Date().toISOString();
   if(b.action==='read'){

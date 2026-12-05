@@ -50,7 +50,8 @@ export async function POST(r:Request){
   stage='hash';
   const passwordHash=await hashPassword(b.password);
   stage='insert';
-  const result=await database().prepare('INSERT OR IGNORE INTO classer_accounts (id,username,name,email,phone,role,password_hash,active,must_change,teacher_id,student_id,created_at) SELECT ?,?,?,?,?,?,?,?,1,?,?,? WHERE NOT EXISTS(SELECT 1 FROM classer_accounts WHERE lower(trim(email))=?)').bind(id,a.username,a.name,a.email,a.phone,a.role,passwordHash,Number(a.active),a.role==='student'?a.teacherId!:null,a.role==='student'?a.studentId!:null,new Date().toISOString(),a.email).run();
+  const suspended=existing&&await database().prepare('SELECT 1 FROM classer_suspended_legacy_teachers WHERE owner_id=?').bind(existing).first();
+  const result=await database().prepare('INSERT OR IGNORE INTO classer_accounts (id,username,name,email,phone,role,password_hash,active,must_change,teacher_id,student_id,created_at) SELECT ?,?,?,?,?,?,?,?,1,?,?,? WHERE NOT EXISTS(SELECT 1 FROM classer_accounts WHERE lower(trim(email))=?)').bind(id,a.username,a.name,a.email,a.phone,a.role,passwordHash,Number(a.active&&!suspended),a.role==='student'?a.teacherId!:null,a.role==='student'?a.studentId!:null,new Date().toISOString(),a.email).run();
   return result.meta.changes?json({id},201):json({error:'نام کاربری، ایمیل یا فضای معلم از قبل حساب دارد. / Username, email or teacher is already linked.'},409);
  }catch(e){if(stage!=='validation')console.error('Account creation failed at '+stage,e instanceof Error?e.name:'unknown');return requestFailure(e,'ایجاد حساب ممکن نشد. / Could not create the account.')}
 }
@@ -59,6 +60,15 @@ export async function PATCH(r:Request){
  try{
   const b=await payload(r,12000);if(typeof b.id!=='string'||b.id===u.id)return forbidden();
   const db=database(),a=await db.prepare('SELECT * FROM classer_accounts WHERE id=?').bind(b.id).first<AccountRow>();
+  const toggle=b.action==='deactivate'||b.action==='activate';
+  if(!a&&toggle){
+   if(!await teacherExists(b.id))return json({},404);
+   const query=b.action==='deactivate'
+    ?'INSERT OR IGNORE INTO classer_suspended_legacy_teachers SELECT ? WHERE NOT EXISTS(SELECT 1 FROM classer_accounts WHERE id=?)'
+    :'DELETE FROM classer_suspended_legacy_teachers WHERE owner_id=? AND NOT EXISTS(SELECT 1 FROM classer_accounts WHERE id=?)';
+   await db.prepare(query).bind(b.id,b.id).run();
+   return json({saved:true});
+  }
   if(!a)return json({},404);if(a.role==='admin'&&!superAdministrator(u))return forbidden();
   if(b.action==='recovery'){
    if(!a.active)return json({error:'ابتدا حساب را فعال کنید. / Activate this account first.'},409);
@@ -70,8 +80,10 @@ export async function PATCH(r:Request){
    const changed=await db.prepare('UPDATE classer_accounts SET password_hash=?,epoch=epoch+1,must_change=1 WHERE id=? AND epoch=?').bind(await hashPassword(b.password),a.id,a.epoch).run();
    return changed.meta.changes?json({saved:true}):json({},409);
   }
-  if(b.action==='deactivate'){
-   await db.prepare('UPDATE classer_accounts SET active=0,epoch=epoch+1 WHERE id=?').bind(a.id).run();
+  if(b.action==='deactivate'||b.action==='activate'){
+   const active=b.action==='activate'?1:0;
+   const changed=await db.prepare('UPDATE classer_accounts SET active=?,epoch=epoch+1 WHERE id=? AND epoch=?').bind(active,a.id,a.epoch).run();
+   if(!changed.meta.changes)return json({error:'وضعیت حساب تغییر کرده است. دوباره تلاش کنید.'},409);
    return json({saved:true});
   }
   const v=values.safeParse(b);

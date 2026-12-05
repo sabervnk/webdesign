@@ -43,6 +43,7 @@ export const translations=sqliteTable('classer_translations',{id:text('id').prim
 export const translationLimits=sqliteTable('classer_translation_limits',{id:text('id').primaryKey(),count:integer('count').notNull().default(0)});
 
 export const administratorIds=sqliteTable('classer_administrator_ids',{ownerId:text('owner_id').primaryKey()});
+export const suspendedLegacyTeachers=sqliteTable('classer_suspended_legacy_teachers',{ownerId:text('owner_id').primaryKey()});
 export const deletedIdentities=sqliteTable('classer_deleted_identities',{ownerId:text('owner_id').primaryKey()});
 export const mediaDeletions=sqliteTable('classer_media_deletions',{objectKey:text('object_key').primaryKey()});
 

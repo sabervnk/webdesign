@@ -91,7 +91,7 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   await ok(await request('/api/messages','POST',{action:'read',throughId:idMessage},cookie));
   const replyId=crypto.randomUUID();await ok(await request('/api/messages','POST',{action:'send',id:replyId,text:'Hello teacher'},cookie),201);
   const teacherThread=await ok(await request('/api/messages?studentId=elena','GET',undefined,teacherHeaders));assert.equal(teacherThread.messages.length,2);assert(teacherThread.messages[0].readAt);assert.equal(teacherThread.messages[1].sender,'student');
-  const privateAdmin=await ok(await request('/api/messages?teacherId=legacy-teacher&studentId=elena','GET',undefined,admin));assert.equal(privateAdmin.messages.length,2);
+  for(const path of ['/api/messages?teacherId=legacy-teacher&studentId=elena','/api/messages?teacherId=legacy-teacher&unread=1','/api/classroom?owner=legacy-teacher&library=1'])assert.equal((await request(path,'GET',undefined,admin)).status,403);
   assert.equal((await request('/api/messages','POST',{action:'send',id:crypto.randomUUID(),studentId:'elena',teacherId:'legacy-teacher',text:'Impersonation'},admin)).status,403);
   assert.equal((await request('/api/messages','POST',{action:'send',id:crypto.randomUUID(),studentId:'daniel',text:'No linked account'},teacherHeaders)).status,409);
   assert.equal((await request('/api/messages?studentId=elena&teacherId=someone-else','GET',undefined,teacherHeaders)).status,403);
@@ -171,7 +171,8 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   assert.equal(visible.gender,'woman');assert.deepEqual(visible.certificateItems,['TEFL']);assert.equal(visible.educationField,'English literature');
   assert(!JSON.stringify(catalogue).includes('newteacher@example.com'));assert(!JSON.stringify(catalogue).includes('+989121234569'));
   assert.equal((await request('/api/admin/teachers','PUT',{id:teacherCreated.id,kind:'profile',version:0,data:publicData},admin)).status,409);
-  const publicOnly=await ok(await request('/api/admin/teachers?id=legacy-teacher','GET',undefined,limited));assert.equal(publicOnly.workspace.data.students.length,w.students.length);
+  assert.equal((await request('/api/messages?teacherId=legacy-teacher&studentId=elena','GET',undefined,limited)).status,403);
+  const publicOnly=await ok(await request('/api/admin/teachers?id=legacy-teacher','GET',undefined,limited));assert.deepEqual(publicOnly.workspace.data.messages,[]);assert.equal(publicOnly.workspace.data.classRequests,undefined);assert.equal(publicOnly.workspace.data.students.length,w.students.length);
   await ok(await request('/api/admin/teachers','PUT',{id:'legacy-teacher',kind:'workspace',version:publicOnly.workspace.version,data:publicOnly.workspace.data},limited));
 
   // Approval is admin-only, targeted, private and idempotent when imported.
@@ -220,6 +221,12 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   assert(paid);
   paid.rate+=1;
   assert.equal((await request('/api/admin/teachers','PUT',{id:'legacy-teacher',kind:'workspace',data:reloaded.workspace.data,version:reloaded.workspace.version},admin)).status,400);
+
+  await ok(await request('/api/admin/accounts','PATCH',{id:'legacy-teacher',action:'deactivate'},limited));
+  assert.equal((await request('/api/workspace','GET',undefined,teacherHeaders)).status,401);
+  assert.equal((await ok(await request('/api/admin/teachers','GET',undefined,admin))).teachers.find(t=>t.id==='legacy-teacher').active,0);
+  await ok(await request('/api/admin/accounts','PATCH',{id:'legacy-teacher',action:'activate'},limited));
+  assert.equal((await request('/api/workspace','GET',undefined,teacherHeaders)).status,200);
 
   assert.equal((await request('/api/admin/accounts','DELETE',{id:teacherCreated.id},limited)).status,403);
   assert.equal((await request('/api/admin/accounts','DELETE',{id:teacherCreated.id},teacherCookie)).status,403);

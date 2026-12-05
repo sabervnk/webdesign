@@ -109,7 +109,8 @@ test('private materials, ranged playback and the request lifecycle honor classro
   assert.equal((await action('admin','/api/classroom/settings',{feature:'files',enabled:false},'PATCH')).status,200);
   assert.equal((await call('one',filePath)).status,404);
   assert.equal((await upload('audio.mp3','ID3example audio')).status,403);
-  assert.equal((await action('admin',admin,{action:'removeFile',id:file})).status,200);
+  assert.equal((await action('admin',admin,{action:'removeFile',id:file})).status,403);
+  assert.equal((await action('teacher',teacher,{action:'removeFile',id:file})).status,200);
 
   const id=crypto.randomUUID();
   const schedule={date:future,time:'16:00',duration:60,type:'online',note:'Extra practice'};

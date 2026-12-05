@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {articleSchema} from './catalogue.ts';
-import {sessionSchema} from './model.ts';
+import {sessionSchema,studentSchema} from './model.ts';
 
 const string = z.string();
 const number = z.number();
@@ -17,7 +17,7 @@ const policy = z.object({
 export const financeResponse = z.object({
   teachers: z.array(person.extend({
     policy,
-    students: z.array(person.extend({commissionPercent: number})),
+    students: z.array(person.extend({commissionPercent: number}).merge(studentSchema.pick({level:true,gender:true,language:true,suspended:true,rate:true,currency:true,duration:true}).partial())),
     sessions: z.array(sessionSchema.pick({
       id: true, studentId: true, date: true, time: true, duration: true, status: true,
       cancelReason: true, charge: true, paid: true, paidAt: true, rate: true,

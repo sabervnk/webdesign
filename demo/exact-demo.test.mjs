@@ -8,7 +8,7 @@ function call(state,path,method='GET',body){return handle(new Request('https://d
 test('original UI modules and original styles are the build inputs',async()=>{const source=await readFile(new URL('./src/application.tsx',import.meta.url),'utf8');for(const p of ['app/public-site','app/workspace','app/admin/panel','app/student/student-panel','components/local-login'])assert.ok(source.includes('../../'+p),p);const metadata=JSON.parse(await readFile(new URL('./dist/demo-version.json',import.meta.url),'utf8'));assert.equal(metadata.ui,'original-components');for(const [path,hash] of Object.entries(metadata.sourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex'),hash,path);const css=await readFile(new URL('./src/ui.css',import.meta.url),'utf8');assert.ok(css.includes("@import '../../app/admin-design.css'"));assert.ok(!source.includes('teacherCard('));});
 test('original login and captcha contract works with local demo credentials',async()=>{const s=createState();const captcha=await(await call(s,'/api/auth/captcha')).json();assert.ok(captcha.image.startsWith('data:image/png;base64,'));const login=await(await call(s,'/api/auth/login','POST',{username:'teacher',password:'demo1234',captchaCode:'123456'})).json();assert.equal(login.next,'/dashboard');const workspace=await(await call(s,'/api/workspace')).json();assert.equal(workspace.data.students.length,5);assert.equal(workspace.ownerId,'sample-sara');assert.ok(workspace.portfolioIdentity.fa.name);const studio=await(await call(s,'/api/studio')).json();assert.equal(studio.profile.id,'sample-sara');assert.ok(studio.articles.length);});
 test('original workspace updates persist, stale versions fail, and price rules are retained',async()=>{const s=createState();s.currentAccount='sample-sara';const initial=await(await call(s,'/api/workspace')).json();const data=structuredClone(initial.data);data.memos.push({id:'test-note',title:'Test',body:'Local note',color:'mint',pinned:false,updatedAt:new Date().toISOString()});let response=await call(s,'/api/workspace','PUT',{data,version:initial.version});assert.equal(response.status,200);assert.equal((await(await call(s,'/api/workspace')).json()).data.memos.at(-1).title,'Test');response=await call(s,'/api/workspace','PUT',{data,version:initial.version});assert.equal(response.status,409);});
-test('public forms and admin inbox use the original request shape without a network service',async()=>{const s=createState();const req={id:crypto.randomUUID(),kind:'contact',name:'Sample User',email:'sample@example.com',message:'A sample contact message only.'};assert.equal((await call(s,'/api/requests','POST',req)).status,200);const inbox=await(await call(s,'/api/admin/requests')).json();assert.equal(inbox.requests[0].name,'Sample User');const overview=await(await call(s,'/api/admin/overview')).json();assert.equal(overview.counts.pending,1);const content=await(await call(s,'/api/admin/content')).json();assert.ok(content.catalogue.length>100);});
+test('public forms and admin inbox use the original request shape without a network service',async()=>{const s=createState();const req={id:crypto.randomUUID(),kind:'contact',name:'Sample User',email:'sample@example.com',message:'A sample contact message only.'};assert.equal((await call(s,'/api/requests','POST',req)).status,200);s.currentAccount='demo-admin';const inbox=await(await call(s,'/api/admin/requests')).json();assert.equal(inbox.requests[0].name,'Sample User');const overview=await(await call(s,'/api/admin/overview')).json();assert.equal(overview.counts.pending,1);const content=await(await call(s,'/api/admin/content')).json();assert.ok(content.catalogue.length>100);});
 test('original media URLs return locally stored uploads and preserve photo contracts',async()=>{const s=createState();s.currentAccount='sample-sara';const bytes=new Blob(['sample-webp'],{type:'image/webp'});const response=await handle(new Request('https://demo.example/api/photo',{method:'POST',body:bytes,headers:{'Content-Type':'image/webp'}}),s,blobs);assert.equal(response.status,200);const photo=await call(s,'/api/public-photo/sample-sara');assert.equal(photo.headers.get('Content-Type'),'image/webp');assert.equal(await photo.text(),'sample-webp');});
 test('admin, student, messaging and content editing contracts return usable local data',async()=>{const s=createState();s.currentAccount='demo-admin';for(const p of ['/api/admin/accounts','/api/admin/teachers','/api/admin/teachers?id=sample-sara','/api/admin/finance','/api/admin/overview','/api/admin/content'])assert.equal((await call(s,p)).status,200,p);s.currentAccount='demo-student';const learner=await(await call(s,'/api/student')).json();assert.ok(learner.sessions.length);assert.ok(learner.skills.speaking);const thread=await(await call(s,'/api/messages')).json();assert.equal(thread.role,'student');assert.equal(thread.studentId,'elena');});
 test('output is static and API simulation is in a browser service worker',async()=>{const names=await readdir(new URL('./dist',import.meta.url));assert.ok(names.includes('index.html'));assert.ok(names.includes('demo-worker.js'));assert.ok(!names.includes('_worker.js'));assert.ok(!names.includes('wrangler.json'));assert.ok(!names.includes('server'));});
@@ -651,4 +651,28 @@ test('saved teaching languages govern public availability and preserve previousl
  const own=(await (await call(state,'/api/studio')).json()).profile;
  assert.deepEqual(own.offers.filter(offer=>offer.language==='en'),kept);
  assert.equal((await call(state,path,'PATCH',{version:saved.version,teachingLanguages:['en']})).status,409);
+});
+
+test('admin directory separates account status and finance from private conversations',async()=>{
+ const state=createState(),teacherId='sample-sara';
+ state.currentAccount='demo-admin';
+ const path='/api/admin/finance?ownerId='+teacherId;
+ const {teachers:[before]}=await (await call(state,path)).json();
+ assert.ok(before.students.some(student=>student.level&&student.gender&&student.rate>0));
+ const update={ownerId:teacherId,percent:27.5,version:before.policy.version,students:before.policy.students,sessions:before.policy.sessions};
+ assert.equal((await call(state,'/api/admin/finance','PUT',update)).status,200);
+ const {teachers:[after]}=await (await call(state,path)).json();
+ assert.equal(after.policy.percent,27.5);
+ assert.deepEqual(after.sessions.filter(session=>session.paid),before.sessions.filter(session=>session.paid));
+ const {workspace}=await (await call(state,'/api/admin/teachers?id='+teacherId)).json();
+ assert.deepEqual(workspace.data.messages,[]);
+ assert.equal(workspace.data.classRequests,undefined);
+ for(const path of ['/api/messages?teacherId=sample-sara&studentId=elena','/api/messages?unread=1','/api/classroom?owner=sample-sara&library=1']){
+  assert.equal((await call(state,path)).status,403,path);
+ }
+ for(const [action,active] of [['deactivate',0],['activate',1]]){
+  assert.equal((await call(state,'/api/admin/accounts','PATCH',{id:teacherId,action})).status,200);
+  const {teachers}=await (await call(state,'/api/admin/teachers')).json();
+  assert.equal(teachers.find(teacher=>teacher.id===teacherId).active,active);
+ }
 });
