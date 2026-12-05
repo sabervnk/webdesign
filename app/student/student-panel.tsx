@@ -1,5 +1,7 @@
 'use client';
 
+import {TeachingLanguageBadge} from '@/components/teaching-language';
+import {SettlementBadge} from '@/components/settlement-badge';
 import Link from 'next/link';
 import {useClassroomUpdates} from '@/hooks/use-classroom-updates';
 import {RequestUpdates} from '@/components/request-updates';
@@ -71,7 +73,7 @@ function Fees({data}:{data:LearnerDashboard}){
    <thead><tr><th scope="col">تاریخ جلسه</th><th scope="col">شهریه</th><th scope="col">وضعیت</th></tr></thead>
    <tbody>{charged.map(item=><tr key={item.id}>
     <th scope="row">{displayDate(item.date,'fa',{day:'numeric',month:'short',year:'numeric',calendar:data.calendar})}</th>
-    <td>{formatMoney(item.rate,item.currency)}</td><td>{item.paid?'تسویه‌شده':'در انتظار تسویه'}</td>
+    <td>{formatMoney(item.rate,item.currency)}</td><td><SettlementBadge paid={item.paid}/></td>
    </tr>)}</tbody>
   </table></div>:<p className="learner-empty">هنوز شهریه‌ای برای تسویه ثبت نشده است.</p>}
  </section>;
@@ -98,7 +100,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
  return <main className="learner-dashboard" dir="rtl">
   <header className="learner-banner">
    <div className="learner-banner-title"><span className="learner-banner-icon"><GraduationCap aria-hidden="true"/></span>
-    <div><p className="learner-role-label">پنل زبان‌آموز</p><h1>{data?.name??'پروندهٔ من'}</h1></div>
+    <div><p className="learner-role-label">پنل زبان‌آموز</p><h1>{data?.name??'پروندهٔ من'}</h1>{data?.language&&<TeachingLanguageBadge code={data.language}/>}</div>
    </div>
    <div className="learner-banner-side">
     {data&&<div className="learner-teacher-card"><span className="learner-teacher-icon"><BookOpen size={19} aria-hidden="true"/></span>

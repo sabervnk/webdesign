@@ -3,7 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {CalendarDays,ChevronDown,Clock,RefreshCw} from 'lucide-react';
-import {lastClassroomResponse} from '@/lib/classroom';
+import {lastClassroomResponse,classroomUpdate} from '@/lib/classroom';
 import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
 import {ClassroomTools} from './classroom-tools';
@@ -51,10 +51,11 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
   if(highlightedVisible&&open===highlightId)highlightedCard.current?.scrollIntoView({block:'nearest'});
  },[highlightedVisible,highlightId,open]);
  const status={pending:t('در انتظار بررسی','Awaiting review'),approved:t('تأییدشده','Approved'),rejected:t('ردشده','Declined'),cancelled:t('لغوشده','Cancelled')};
+ const unread=(items:typeof requests)=>items.filter(item=>classroomUpdate(item,'teacher')).length;
  const filters=[
-  ['pending',t('در انتظار بررسی','Awaiting review'),pending.length],
-  ['conflicts',t('دارای تداخل','With conflicts'),conflicting.length],
-  ['archive',t('بایگانی','Archive'),archive.length],
+  ['pending',t('در انتظار بررسی','Awaiting review'),pending.length,unread(pending)],
+  ['conflicts',t('دارای تداخل','With conflicts'),conflicting.length,unread(conflicting)],
+  ['archive',t('بایگانی','Archive'),archive.length,unread(archive)],
  ] as const;
 
  return <div className="teacher-class-requests">
@@ -67,8 +68,8 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
    }}><RefreshCw size={16}/>{t('تازه‌سازی','Refresh')}</button>
   </header>
   <div className="class-request-filters" role="group" aria-label={t('فیلتر درخواست‌ها','Filter requests')}>
-   {filters.map(([key,label,count])=><button className="btn" type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setOpen('')}}>
-    {label}<span className="badge" aria-label={t('تعداد','Count')}>{number.format(count)}</span>
+   {filters.map(([key,label,count,newCount])=><button className="btn" type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setOpen('')}}>
+    {label}<span className="badge" aria-label={t('تعداد','Count')}>{number.format(count)}</span>{newCount>0&&<span className="unread-badge" aria-label={number.format(newCount)+' '+t('اعلان خوانده‌نشده','unread updates')}>{number.format(newCount)}</span>}
    </button>)}
   </div>
   <ViewDensity value={density} onChange={setDensity} lang={lang}/>

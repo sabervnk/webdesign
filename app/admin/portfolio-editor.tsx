@@ -1,4 +1,5 @@
 'use client';
+import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {useState} from 'react';
 import {useSiteText} from '@/components/site-copy-provider';
 import {articleCategories,teachingLanguages,educationLevels,languageCodes,languages,portfolioItems,type ArticleInput,type ContentLocale,type DisplayOffer,type PublicProfileInput} from '@/lib/catalogue';
@@ -32,9 +33,9 @@ export function PortfolioForm({data,onSave}:{data:PublicProfileInput;onSave:(v:P
     return [<PortfolioItems key={field} title={label} placeholder="مورد جدید" items={portfolioItems(p,key)} t={t} onChange={items=>set({[field]:items})}/>,
     <PortfolioItems key={field+'-tr'} title={label+' · '+languages[target][0]} placeholder="مورد جدید" items={tr[field]??[]} t={t} onChange={items=>translate(field,items)}/>]
    })}</div>
-   <fieldset className="admin-fieldset"><legend>زبان‌های تدریس</legend><div className="actions">{langOptions.map(([code,label])=><label key={code}><input type="checkbox" checked={selectedLanguages.includes(code)}
+   <fieldset className="admin-fieldset"><legend>زبان‌های تدریس</legend><div className="actions">{langOptions.map(([code])=><label key={code}><input type="checkbox" checked={selectedLanguages.includes(code)}
     disabled={selectedLanguages.length===1&&selectedLanguages.includes(code)}
-    onChange={event=>set({teachingLanguages:event.target.checked?[...selectedLanguages,code]:selectedLanguages.filter(language=>language!==code)})}/> {label}</label>)}</div></fieldset>
+    onChange={event=>set({teachingLanguages:event.target.checked?[...selectedLanguages,code]:selectedLanguages.filter(language=>language!==code)})}/> <TeachingLanguageBadge code={code}/></label>)}</div></fieldset>
    <FeeMatrix p={p} lang="fa" t={t} onChange={offers=>set(fees(offers))}/>
    <label><input type="checkbox" checked={p.published} onChange={e=>set({published:e.target.checked})}/> پرتفولیو منتشر شود</label>
   </div>;

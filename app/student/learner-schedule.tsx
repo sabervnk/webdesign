@@ -37,8 +37,8 @@ export function LearnerSessionCard({session,calendar,showDate=false,onChange}:{s
    <span className="learner-status" data-status={state}>{statusText[state]}</span>
   </div>
   <div className="learner-lesson-time"><Clock size={15} aria-hidden="true"/>
-   <span dir="ltr">{localTime(session.time)} – {localTime(endTime(session))}</span>
-   <span>{digits.format(session.duration)} دقیقه</span>
+   <span>ساعت <bdi dir="ltr">{localTime(session.time)} – {localTime(endTime(session))}</bdi></span>
+   <span>مدت {digits.format(session.duration)} دقیقه</span>
   </div>
   <footer>
    <span>{session.billable&&!session.paid?'قابل پرداخت · ':session.paid?'تسویه‌شده · ':session.status==='cancelled'?'بدون هزینه · ':'شهریهٔ جلسه · '}
@@ -121,13 +121,12 @@ export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:Lea
     <div className="learner-calendar-grid">{days.map(day=>{
      const items=daysBySession.get(day)??[],outside=mode==='month'&&(day<month.first||day>=month.next);
      return <button type="button" key={day} aria-pressed={selected===day} aria-current={day===today?'date':undefined}
-      aria-label={learnerDate(day,calendar)+'، '+digits.format(items.length)+' جلسه'} data-outside={outside} data-has-lessons={items.length>0}
+      aria-label={learnerDate(day,calendar)+'، '+digits.format(items.length)+' کلاس'} data-outside={outside} data-has-lessons={items.length>0}
       onClick={()=>setSelected(day)}>
-      <span className="schedule-day-head"><b>{learnerDate(day,calendar,{day:'numeric'})}</b>
-       {!!items.length&&<span className="learner-day-count" title={digits.format(items.length)+' جلسه'}>{digits.format(items.length)}</span>}
-      </span>
+      <span className="schedule-day-head"><b>{learnerDate(day,calendar,{day:'numeric'})}</b></span>
+      {!!items.length&&<span className="learner-day-count">{digits.format(items.length)} کلاس</span>}
       {mode==='week'&&items.slice(0,2).map(item=><span key={item.id} className="learner-day-slot" data-status={learnerSessionState(item)}
-       title={statusText[learnerSessionState(item)]} dir="ltr">{localTime(item.time)}</span>)}
+       title={statusText[learnerSessionState(item)]}>ساعت <bdi dir="ltr">{localTime(item.time)}</bdi></span>)}
      </button>;
     })}</div>
    </div>
@@ -135,7 +134,7 @@ export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:Lea
     <header className="schedule-day-title">
      <span className="schedule-day-icon"><CalendarDays size={20} aria-hidden="true"/></span>
      <div><p>جلسه‌های روز انتخاب‌شده</p><h3><time dateTime={selected}>{learnerDate(selected,calendar)}</time></h3></div>
-     <span className="schedule-day-total">{digits.format(selectedSessions.length)} جلسه</span>
+     <span className="schedule-day-total">{digits.format(selectedSessions.length)} کلاس</span>
     </header>
     {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange}/>)}</div>:
      <p className="learner-empty">{filter?'در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.':'برای این روز جلسه‌ای ثبت نشده است.'}</p>}

@@ -129,7 +129,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
       </>:<>
        <button className="btn compact" type="button" disabled={busy} onClick={()=>void act('fileVisibility',file.id,!file.hidden)}>{file.hidden?t('نمایش به شاگرد','Show to student'):t('پنهان‌کردن','Hide')}</button>
        <button className="btn compact" type="button" disabled={busy} onClick={()=>setRemoving(file.id)}>{file.libraryId?t('برداشتن دسترسی','Remove access'):t('حذف فایل','Delete file')}</button>
-      </>)}>{!sessionId&&<p className="small muted">{session?timeLabel(session):file.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</p>}</ClassroomFileCard>;
+      </>)}>{!sessionId&&<p className="small muted classroom-file-context">{session?timeLabel(session):file.sessionId?t('جلسهٔ بایگانی‌شده','Archived class'):t('فایل عمومی شاگرد','General student file')}</p>}</ClassroomFileCard>;
     })}
    </div>
    <Pagination value={page} lang={lang}/>

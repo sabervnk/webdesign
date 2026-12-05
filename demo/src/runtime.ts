@@ -1,3 +1,4 @@
+import {isTeachingLanguage} from '../../lib/teaching-languages';
 import {studentContactAction,studentContactExpiry,type StudentContactNotice} from '../../lib/student-contact-change';
 import {passwordValid,isVeryWeakPassword} from '../../lib/password-policy';
 import {AVATAR_MAX} from '../../lib/profile-media';
@@ -342,7 +343,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   return json({requests:s.requests});
  }
  if(p==='/api/referrals'){
-  if(method==='POST'){const item=requireValue(s.requests.find(x=>x.id===b.id));const doc=requireValue(s.workspaces[id]);const student={...clone(doc.data.students[0]||sampleWorkspace(today()).students[0]),id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',rate:item.rate||250000,currency:item.currency||'TOMAN',duration:item.duration||60,sourceInquiryId:item.id};doc.data.students.push(student);doc.version++;item.convertedStudentId=student.id;return json({ok:true,student})}
+  if(method==='POST'){const item=requireValue(s.requests.find(x=>x.id===b.id));const doc=requireValue(s.workspaces[id]);const student={...clone(doc.data.students[0]||sampleWorkspace(today()).students[0]),id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',rate:item.rate||250000,currency:item.currency||'TOMAN',duration:item.duration||60,language:isTeachingLanguage(item.language)?item.language:undefined,sourceInquiryId:item.id};doc.data.students.push(student);doc.version++;item.convertedStudentId=student.id;return json({ok:true,student})}
   return json({requests:s.requests.filter(x=>x.teacherOwnerId===id&&x.forwardedAt&&!x.convertedStudentId)});
  }
  if(p==='/api/student'){if(a?.role!=='student')throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);const doc=requireValue(s.workspaces[a.teacher_id??'']);const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}const st=requireValue(doc.data.students.find(x=>x.id===a.student_id));return json(learnerDashboard(doc.data,st))}
