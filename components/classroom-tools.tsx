@@ -105,12 +105,24 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
   setProposalReady(false);
   setReview({id:item.id,type:type==='propose'?'reject':type,value,currency,revision:item.events.at(-1)?.at??'',proposal});
  }
- const visibleRequests=[...(data?.requests??[])].reverse().filter(item=>{
-  if(requestId)return item.id===requestId;
-  if(highlightId&&item.id===highlightId)return true;
-  const active=item.status==='pending'||(trackSession&&(item.status==='rejected'||item.session?.status==='scheduled'));
-  return active===(requestView==='pending');
- });
+ const requests=data?.requests??[];
+ const viewFor=(item:Data['requests'][number])=>{
+  const proposed=item.status==='rejected'&&lastClassroomResponse(item)?.proposal;
+  const active=item.status==='pending'||(trackSession&&(!!proposed||item.session?.status==='scheduled'));
+  return active?'pending':'archive';
+ };
+ const unread={pending:0,archive:0};
+ if(role!=='admin')for(const item of requests){
+  if(classroomUpdate(item,role,item.session?.status==='cancelled'))unread[viewFor(item)]++;
+ }
+ const focusItem=requests.find(item=>item.id===highlightId);
+ const highlightView=focusItem?viewFor(focusItem):undefined;
+ useEffect(()=>{
+  if(highlightView)setRequestView(highlightView);
+ },[highlightId,highlightView]);
+ const visibleRequests=[...requests].reverse().filter(item=>requestId?item.id===requestId:viewFor(item)===requestView);
+ const unreadLabel=(count:number)=>count+' '+t('اعلان خوانده‌نشده','unread updates');
+ const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US');
  const page=usePagination(visibleRequests.length,base+'|'+requestView,visibleRequests.findIndex(item=>item.id===highlightId));
  const pageRequests=visibleRequests.slice(page.start,page.end);
  const highlightedVisible=pageRequests.some(item=>item.id===highlightId);
@@ -159,8 +171,8 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests||!!(pricing&&!quote)}>{draft.revision?t('ذخیره و ارسال تغییرات','Save and send changes'):t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
     </form>}
     {!requestId&&<div className="actions classroom-tabs classroom-request-group" role="group" aria-label={t('وضعیت درخواست‌ها','Request status')}>
-     <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{trackSession?t('در جریان','In progress'):t('در انتظار بررسی','Pending')}</button>
-     <button type="button" className="btn compact" aria-pressed={requestView==='archive'} onClick={()=>setRequestView('archive')}>{t('آرشیو درخواست‌ها','Request archive')}</button>
+     <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{trackSession?t('در جریان','In progress'):t('در انتظار بررسی','Pending')}{unread.pending>0&&<span className="unread-badge" aria-label={unreadLabel(unread.pending)}>{number.format(unread.pending)}</span>}</button>
+     <button type="button" className="btn compact" aria-pressed={requestView==='archive'} onClick={()=>setRequestView('archive')}>{t('آرشیو درخواست‌ها','Request archive')}{unread.archive>0&&<span className="unread-badge" aria-label={unreadLabel(unread.archive)}>{number.format(unread.archive)}</span>}</button>
     </div>}
     {!requestId&&visibleRequests.length>0&&<ViewDensity value={density} onChange={setDensity} lang={lang}/>}
     {!visibleRequests.length&&<p className="small muted">{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}

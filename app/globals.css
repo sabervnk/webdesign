@@ -297,3 +297,21 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .classroom-file[data-kind="audio"]{--file-accent:#ba7527}
 .classroom-file[data-format="pdf"]{--file-accent:#ca5751}
 .classroom-file .file-preview-btn{background:color-mix(in srgb,var(--file-accent) 13%,var(--card));border-color:color-mix(in srgb,var(--file-accent) 36%,var(--border))}
+
+.teaching-languages{display:flex;align-items:center;flex-wrap:wrap;gap:5px}
+.teaching-language{display:inline-flex;align-items:center;gap:5px;max-inline-size:100%;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--foreground);background:color-mix(in srgb,var(--language-middle) 9%,var(--card));font-size:.81em;font-weight:600;white-space:nowrap}
+.teaching-language-mark{display:inline-block;inline-size:13px;block-size:9px;flex:none;border-radius:3px;border:1px solid color-mix(in srgb,var(--foreground) 21%,transparent);background:linear-gradient(90deg,var(--language-start) 0 33%,var(--language-middle) 33% 67%,var(--language-end) 67%)}
+.teaching-language[data-language=en]{--language-start:#304973;--language-middle:#a33b52;--language-end:#fcf7f5}
+.teaching-language[data-language=fr]{--language-start:#365699;--language-middle:#f8f7f4;--language-end:#b85164}
+.teaching-language[data-language=de]{--language-start:#33363c;--language-middle:#aa4942;--language-end:#e6b956}
+.teaching-language[data-language=es]{--language-start:#a94851;--language-middle:#e3b84e;--language-end:#a94851}
+.teaching-language[data-language=tr]{--language-start:#b04451;--language-middle:#b04451;--language-end:#fcf8f5}
+.teaching-language[data-language=ar]{--language-start:#28644a;--language-middle:#28644a;--language-end:#f1f2e8}
+.teaching-language[data-language=fa]{--language-start:#3c805f;--language-middle:#f4f3e8;--language-end:#b94e57}
+.teaching-language[data-language=it]{--language-start:#388563;--language-middle:#f6f3e9;--language-end:#bb6269}
+.studio-language-choice .teaching-language{font-size:inherit}
+.class-offer-dialog [data-slot=dialog-title] .teaching-language{margin-inline-start:8px}
+.settlement-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #efb2bf;border-radius:8px;background:#ffedf2;color:#8b2f4d;font-size:.82rem;font-weight:700;white-space:nowrap}
+.settlement-badge[data-paid=true]{border-color:#a6dbbd;background:#e8f7ef;color:#1d683d}
+.dark .settlement-badge{border-color:#92546a;background:#452331;color:#ffc4d4}
+.dark .settlement-badge[data-paid=true]{border-color:#4c8f68;background:#18392a;color:#a7edc2}

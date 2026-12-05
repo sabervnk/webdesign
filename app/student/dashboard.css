@@ -217,3 +217,9 @@
 .learner-profile-form>.btn{justify-self:start}
 .student-cancel-dialog .actions{margin-block-start:14px}
 .student-cancel-deadline{line-height:1.75}
+
+.learner-schedule .schedule-day-head{justify-content:center}
+.learner-schedule .learner-day-count{font-size:clamp(.6rem,1.2vw,.76rem);white-space:nowrap}
+.learner-schedule .learner-day-slot{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0 4px;text-decoration:none;line-height:1.35}
+.learner-schedule .learner-day-slot[data-status=cancelled] bdi{text-decoration:line-through}
+.learner-banner-title .teaching-language{margin-block-start:5px}

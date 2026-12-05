@@ -1,7 +1,7 @@
 import {z} from 'zod';
 import {validMoney,type Currency} from './model.ts';
-export const languageCodes=['en','fr','de','es','tr','ar','fa','it'] as const;
-export const languages={en:['انگلیسی','English'],fr:['فرانسوی','French'],de:['آلمانی','German'],es:['اسپانیایی','Spanish'],tr:['ترکی','Turkish'],ar:['عربی','Arabic'],fa:['فارسی','Persian'],it:['ایتالیایی','Italian']} as const;
+import {languageCodes} from './teaching-languages.ts';
+export {languageCodes,languages} from './teaching-languages.ts';
 export const articleCategories={learning:['یادگیری زبان','Learning'],conversation:['مکالمه','Conversation'],exams:['آزمون‌ها','Exams'],culture:['فرهنگ و زبان','Culture']} as const;
 export const educationLevels={middle:['سیکل','Lower secondary'],diploma:['دیپلم','High school diploma'],associate:['کاردانی','Associate degree'],bachelor:['کارشناسی','Bachelor’s degree'],master:['کارشناسی ارشد','Master’s degree'],doctorate:['دکترا','Doctorate'],none:['بدون مدرک','No qualification']} as const;
 const educationCodes=['middle','diploma','associate','bachelor','master','doctorate','none',''] as const;

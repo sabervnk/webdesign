@@ -1,4 +1,6 @@
 'use client';
+import {TeachingLanguageBadge} from '@/components/teaching-language';
+import {isTeachingLanguage} from '@/lib/teaching-languages';
 import {readJson} from '@/lib/client-json';
 import {z} from 'zod';
 import {NumberInput} from '@/components/number-input';
@@ -22,7 +24,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTr
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
 import {Empty,EmptyHeader,EmptyDescription,EmptyContent} from '@/components/ui/empty';
 import {toast} from 'sonner';
-import {languages,languageCodes,localizeArticle,portfolioIdentity,storedClassOffers,teachingLanguages,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
+import {languages,languageCodes,localizeArticle,portfolioIdentity,classOfferSchema,storedClassOffers,teachingLanguages,articleCategories,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,articleSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type ArticleTranslation,type Teacher,type Article,type ArticleInput,type Inquiry} from '@/lib/catalogue';
 import {formatMoney,profileNameFields,type Workspace} from '@/lib/model';
 type Lang='fa'|'en';
 function SelectField({value,onChange,label,id,options,lang}:{value:string,onChange:(v:string)=>void,label:string,id?:string,options:(readonly [string,string])[],lang:Lang}){return <Select value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'}><SelectTrigger className="select-input" id={id} aria-label={label}><SelectValue/></SelectTrigger><SelectContent>{options.map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>}
@@ -60,7 +62,7 @@ function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false
    </select>
   </label>
   <label className="field"><span>{t('مبلغ هر جلسه','Session fee')}</span>
-   <AmountInput key={offer.currency} className="class-fee-input" value={offer.rate} currency={offer.currency} required
+   <AmountInput key={offer.currency} className="class-fee-input" showValue={newOffer} value={offer.rate} currency={offer.currency} required
     onAmountChange={value=>{
      const rate=Number(value);
      base.current={rate,duration:baseDuration(),currency:offer.currency};
@@ -85,34 +87,58 @@ function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false
  </>;
 }
 
-export function FeeMatrix({p,lang,t,onChange,onEditLanguages}:{
- p:PublicProfileInput;lang:Lang;t:T;onChange:(offers:DisplayOffer[])=>void;onEditLanguages?:()=>void;
+export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
+ p:PublicProfileInput;lang:Lang;t:T;onChange:(offers:DisplayOffer[])=>void;onEditLanguages?:()=>void;draftOwner?:string;
 }){
  const rows=storedClassOffers(p);
  const available=teachingLanguages(p);
  const groups=available.map(language=>({language,offers:rows.filter(offer=>offer.language===language)}))
   .filter(group=>group.offers.length>0);
  const [open,setOpen]=useState(false);
- const [language,setLanguage]=useState<ContentLocale|''>('');
- const [draft,setDraft]=useState<DisplayOffer>();
- const [step,setStep]=useState<'language'|'details'>('language');
+ type EditorState={language:ContentLocale|'';draft?:DisplayOffer;step:'language'|'details'};
+ const empty:EditorState={language:'',step:'language'};
+ const draftKey=draftOwner?'classer:new-class:'+draftOwner:undefined;
+ const [{language,draft,step},setEditorState]=useState<EditorState>(empty);
+ useEffect(()=>{
+  setEditorState(empty);
+  if(!draftKey)return;
+  try{
+   const saved=JSON.parse(localStorage.getItem(draftKey)??'null');
+   if(!saved)return;
+   const selected=isTeachingLanguage(saved.language)?saved.language:'';
+   const parsed=classOfferSchema.safeParse(saved.draft?.duration===0?{...saved.draft,duration:p.duration}:saved.draft);
+   const restored=parsed.success&&parsed.data.id&&parsed.data.duration!==undefined?
+    {...parsed.data,duration:saved.draft.duration??p.duration}:undefined;
+   setEditorState({language:selected,draft:restored,step:saved.step==='details'&&restored&&selected?'details':'language'});
+  }catch{}
+ },[draftKey]);
+ function updateDraft(next:EditorState){
+  setEditorState(next);
+  if(!draftKey)return;
+  try{
+   if(next.language||next.draft)localStorage.setItem(draftKey,JSON.stringify(next));
+   else localStorage.removeItem(draftKey);
+  }catch{}
+ }
  const label=(code:ContentLocale)=>t(languages[code][0],languages[code][1]);
  function openEditor(next:boolean){
   setOpen(next);
-  if(!next){setStep('language');setLanguage('');setDraft(undefined)}
+  if(next&&language&&!available.includes(language))updateDraft({...empty,draft});
+ }
+ function clearEditor(){
+  updateDraft(empty);setOpen(false);
  }
  function submit(event:React.FormEvent<HTMLFormElement>){
   event.preventDefault();
   event.stopPropagation();
   if(!language||!available.includes(language)||rows.length>=64)return;
   if(step==='language'){
-   setDraft(draft?{...draft,language}:defaultOffer(p,language,'online'));
-   setStep('details');
+   updateDraft({language,draft:draft?{...draft,language}:defaultOffer(p,language,'online'),step:'details'});
    return;
   }
   if(!draft||!draft.title?.trim())return;
   onChange([...rows,{...draft,title:draft.title.trim()}]);
-  openEditor(false);
+  clearEditor();
  }
  return <fieldset className="studio-fees field wide">
   <legend>{t('مدل‌های کلاس و نرخ هر جلسه','Class options & session fees')}</legend>
@@ -123,23 +149,25 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages}:{
     </button></DialogTrigger>
     <DialogContent dir={lang==='fa'?'rtl':'ltr'} className="class-offer-dialog" showCloseButton={false}>
      <DialogHeader>
-      <DialogTitle>{step==='language'?t('انتخاب زبان کلاس','Choose a class language'):t('مشخصات کلاس','Class details')+' · '+label(language as ContentLocale)}</DialogTitle>
+      <DialogTitle>{step==='language'?t('انتخاب زبان کلاس','Choose a class language'):<>{t('مشخصات کلاس','Class details')}{language&&<TeachingLanguageBadge code={language} lang={lang}/>}</>}</DialogTitle>
       <DialogDescription>{step==='language'?t('یکی از زبان‌های تدریس خود را انتخاب کنید.','Choose one of the languages you teach.'):
        t('پس از افزودن کلاس، تغییرات پرتفولیو را ذخیره کنید.','Save your portfolio after adding the class.')}</DialogDescription>
      </DialogHeader>
      <form className="class-offer-form" onSubmit={submit}>
       {step==='language'?<label className="field"><span>{t('زبان کلاس','Class language')}</span>
-       <select required value={language} onChange={event=>setLanguage(event.target.value as ContentLocale|'')}>
+       <select required value={language} onChange={event=>updateDraft({language:event.target.value as ContentLocale|'',draft,step})}>
         <option value="" disabled>{t('انتخاب زبان…','Select a language…')}</option>
         {available.map(code=><option key={code} value={code}>{label(code)}</option>)}
        </select>
       </label>:draft&&<div className="class-offer-fields">
-       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} lang={lang} onChange={setDraft} newOffer/>
+       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} lang={lang} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
       </div>}
       <div className="actions">
-       <button className="btn" type="button" onClick={()=>step==='language'?openEditor(false):setStep('language')}>
-        {step==='language'?t('انصراف','Cancel'):t('بازگشت','Back')}
+       <button className="btn" type="button" onClick={()=>step==='language'?openEditor(false):updateDraft({language,draft,step:'language'})}>
+        {step==='language'?t('بستن','Close'):t('بازگشت','Back')}
        </button>
+       <button className="btn" type="button" onClick={()=>openEditor(false)} hidden={step==='language'}>{t('بستن و ادامه در فرصت بعد','Close and resume later')}</button>
+       {(language||draft)&&<button className="text-link" type="button" onClick={clearEditor}>{t('حذف پیش‌نویس','Discard draft')}</button>}
        <button className="btn primary" type="submit" disabled={!language||step==='details'&&!draft?.title?.trim()}>
         {step==='language'?t('ادامه','Continue'):t('افزودن به پرتفولیو','Add to portfolio')}
        </button>
@@ -153,7 +181,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages}:{
   </div>
   {!groups.length&&<p className="small muted">{t('هنوز کلاسی تعریف نشده است.','No class options have been added yet.')}</p>}
   {groups.map(({language,offers})=><section className="studio-fee-language" aria-label={label(language)} key={language}>
-   <div className="studio-language-heading"><strong>{label(language)}</strong></div>
+   <div className="studio-language-heading"><strong><TeachingLanguageBadge code={language} lang={lang}/></strong></div>
    {offers.map((offer,index)=><div className="studio-fee-row class-option-row" key={offer.id}>
     <div className="class-option-heading">
      <span className="class-option-number">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB').format(index+1)}</span>
@@ -257,7 +285,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
  <div className="studio-form">
   <fieldset className="studio-group studio-class-section"><legend>{t('زبان‌ها، نوع کلاس و نرخ','Languages, formats & fees')}</legend>
    <form id="studio-portfolio-classes" onSubmit={publishProfile}>
-   <FeeMatrix p={profile} lang={lang} t={t} onChange={updateOffers} onEditLanguages={()=>setTab('account')}/>
+   <FeeMatrix p={profile} lang={lang} t={t} onChange={updateOffers} onEditLanguages={()=>setTab('account')} draftOwner={profile.id}/>
    {profile.formats.includes('in-person')&&<section className="studio-location-section"><div className="studio-section-icon"><MapPin size={22}/></div><div><h3>{t('محل برگزاری کلاس حضوری','In-person class location')}</h3><p>{t('شهر برگزاری را مشخص کنید تا زبان‌آموزان بتوانند شما را پیدا کنند.','Set your city so nearby learners can find your classes.')}</p><TextPair {...pair} label={t('شهر کلاس حضوری','City for in-person classes')} base={profile.city} translated={translated.city} max={100} required onBase={v=>update('city',v)} onTranslated={v=>translate('city',v)}/></div></section>}
    </form>
    {extraClasses}
@@ -271,7 +299,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
   <form className="studio-form" onSubmit={saveTeachingLanguages}>
    <fieldset className="studio-languages" aria-label={t('زبان‌های قابل تدریس','Languages you can teach')} disabled={languageSaving||saving}>
     {languageCodes.map(code=><label className="studio-language-choice" key={code} data-selected={chosenLanguages.includes(code)}>
-     <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/>{t(languages[code][0],languages[code][1])}
+     <Checkbox checked={chosenLanguages.includes(code)} onCheckedChange={value=>toggleLanguage(code,value===true)}/><TeachingLanguageBadge code={code} lang={lang}/>
     </label>)}
    </fieldset>
    {!chosenLanguages.length&&<p className="small muted">{t('دست‌کم یک زبان انتخاب کنید.','Select at least one language.')}</p>}

@@ -10,6 +10,8 @@ export function ClassroomFileCard({file,url,lang,playing,onPreview,onError,child
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB',{maximumFractionDigits:2});
  const kind=file.type.split('/')[0];
+ const extension=file.name.split('.').at(-1)?.toUpperCase();
+ const typeLabel=kind==='audio'?t('صوت','Audio'):kind==='video'?t('ویدیو','Video'):kind==='image'?t('تصویر','Image'):extension||t('سند','Document');
  const Icon=kind==='image'?Image:kind==='audio'?Music:kind==='video'?Video:FileText;
 
  async function download(){
@@ -25,7 +27,14 @@ export function ClassroomFileCard({file,url,lang,playing,onPreview,onError,child
  }
 
  return <article className="classroom-item classroom-file" data-kind={kind} data-format={file.name.split('.').at(-1)?.toLowerCase()}>
-  <header><span className="file-kind-icon"><Icon size={18}/></span><strong dir="auto">{file.name}</strong><span className="badge">{number.format(file.size/1048576)} MB</span>{file.hidden&&<span className="badge">{t('پنهان','Hidden')}</span>}</header>
+  <header>
+   <span className="file-kind-icon" aria-hidden="true"><Icon size={18}/></span>
+   <div className="classroom-file-info"><strong dir="auto" title={file.name}>{file.name}</strong>
+    <div className="classroom-file-meta"><span>{typeLabel}</span><bdi dir="ltr">{number.format(file.size/1048576)} MB</bdi>
+     {file.hidden&&<span className="badge">{t('پنهان','Hidden')}</span>}
+    </div>
+   </div>
+  </header>
   {children}
   <div className="actions">
    {['image','audio','video'].includes(kind)&&<button className="btn compact file-preview-btn" type="button" aria-expanded={playing} onClick={onPreview}><Icon size={16}/>{playing?t('بستن پیش‌نمایش','Close preview'):kind==='image'?t('نمایش تصویر','View image'):t('پخش','Play')}</button>}

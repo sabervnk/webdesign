@@ -418,3 +418,42 @@
  .finance-history-body .fee-summary>div{grid-template-columns:1fr}
  .finance-history-body .fee-summary>div>span{display:flex;justify-content:space-between;align-items:center}
 }
+
+.weekly-teaching-time{font-size:clamp(1rem,2vw,1.4rem);line-height:1.65}
+.classroom-file-list[data-density=regular]{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));align-items:start;gap:12px;margin-block-start:8px;
+}
+.classroom-file-list[data-density=regular] .classroom-file{
+ display:grid;padding:15px;gap:10px;border-radius:15px;
+ border:1px solid var(--border);background:color-mix(in srgb,var(--accent) 20%,var(--card));
+}
+.classroom-file-list[data-density=regular] .classroom-file>header{
+ display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:9px;
+}
+.classroom-file-list[data-density=regular] .file-kind-icon{inline-size:46px;block-size:46px;border-radius:12px}
+.classroom-file-list[data-density=regular] .classroom-file .actions{padding-block-start:9px;border-block-start:1px solid var(--border)}
+.classroom-file-info{min-inline-size:0;max-inline-size:100%}
+.classroom-file-info strong{display:block;overflow-wrap:anywhere}
+.classroom-file-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;color:var(--muted-foreground);font-size:.75rem}
+.classroom-file-list[data-density=list]{gap:0;margin-block-start:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card)}
+.classroom-file-list[data-density=list] .classroom-file{padding:9px 12px;border:0;border-radius:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 9px;align-items:center}
+.classroom-file-list[data-density=list] .classroom-file+.classroom-file{border-block-start:1px solid var(--border)}
+.classroom-file-list[data-density=list] .classroom-file>header{grid-column:1;grid-row:1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}
+.classroom-file-list[data-density=list] .classroom-file-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.classroom-file-list[data-density=list] .classroom-file-context{grid-column:1;grid-row:2;padding-inline-start:4px}
+.classroom-file-list[data-density=list] .classroom-file>.actions{grid-column:2;grid-row:1/span 2;justify-content:flex-end}
+.classroom-file-list[data-density=list] .classroom-file>:is(img,video,audio){grid-column:1/-1;grid-row:3}
+@media(max-width:420px){
+ .classroom-file-list[data-density=list] .classroom-file{grid-template-columns:minmax(0,1fr)}
+ .classroom-file-list[data-density=list] .classroom-file>.actions{grid-column:1;grid-row:3;justify-content:flex-start}
+ .classroom-file-list[data-density=list] .classroom-file>:is(img,video,audio){grid-row:4}
+}
+.library-file-grid[data-density=list] .library-file-meta{grid-column:1;grid-row:2}
+.library-file-grid[data-density=list] .library-recipients{grid-column:1/-1;grid-row:4}
+.library-file-grid[data-density=list] .classroom-file>.actions{max-inline-size:min(31rem,48vw)}
+@media(max-width:720px){
+ .library-file-grid[data-density=list] .classroom-file{grid-template-columns:minmax(0,1fr)}
+ .library-file-grid[data-density=list] .classroom-file>.actions{grid-column:1;grid-row:3;justify-content:flex-start;max-inline-size:none}
+ .library-file-grid[data-density=list] .classroom-file>:is(img,video,audio){grid-row:4}
+ .library-file-grid[data-density=list] .library-recipients{grid-row:5}
+}
