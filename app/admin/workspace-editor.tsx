@@ -15,7 +15,7 @@ import {AmountInput} from '@/components/amount-input';
 import {billable,formatMoney,levels,skillKeys,type Workspace,type Skills} from '@/lib/model';
 
 const options=<T extends string>(values:readonly T[])=>values.map(v=>[v,v] as const);
-const currencies=[['TOMAN','تومان'],['USD','دلار']] as const;
+const currencies=[['TOMAN','تومان'],['USD','دلار آمریکا']] as const;
 const formats=[['online','آنلاین'],['in-person','حضوری']] as const;
 const statuses=[['scheduled','برنامه‌ریزی‌شده'],['held','برگزارشده'],['cancelled','لغوشده']] as const;
 const reasons=[['teacher','از طرف معلم'],['student','از طرف شاگرد'],['no-show','عدم حضور']] as const;

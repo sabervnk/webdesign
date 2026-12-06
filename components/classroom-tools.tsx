@@ -251,7 +251,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      }}>
       {review.type==='approve'&&item.status==='pending'&&item.quote?
        <p className="classroom-quote">{t('هزینهٔ توافق‌شده','Agreed fee')} <strong>{formatMoney(item.quote.rate,item.quote.currency,lang)}</strong></p>:
-       review.type==='approve'?<label className="field">{t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار','USD'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>:
+       review.type==='approve'?<label className="field">{t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار آمریکا','US dollar (USD)'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>:
        <>
         {review.proposal&&<ClassroomProposalFields base={base} value={review.proposal} duration={item.duration} today={today}
          calendar={data.calendar==='auto'?(lang==='fa'?'persian':'gregory'):data.calendar} lang={lang} onValid={setProposalReady}

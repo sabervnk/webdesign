@@ -354,14 +354,19 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 }
 
 .classer-validation-error{
- display:block;max-inline-size:100%;margin-block:5px 7px;padding:7px 10px;
- border-radius:8px;border:1px solid #bf586555;
- background:color-mix(in srgb,#b84354 9%,var(--card));
- color:#9b283e;font-size:.81rem;font-weight:600;line-height:1.55;text-align:start;
- overflow-wrap:anywhere;grid-column:1/-1;flex-basis:100%;
+ position:fixed;inset:auto;z-index:1000;inline-size:max-content;max-inline-size:min(310px,calc(100vw - 20px));
+ margin:0;padding:8px 11px;overflow:visible;pointer-events:none;
+ border:1px solid #b65061;border-radius:9px;background:#fff4f5;color:#842637;
+ box-shadow:0 5px 18px #43282d29;font-size:.81rem;font-weight:600;line-height:1.55;text-align:start;overflow-wrap:anywhere;
 }
-.classer-validation-error::before{content:"!";display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;inline-size:1.15em;block-size:1.15em;line-height:1;margin-inline-end:.55em}
-.dark .classer-validation-error{color:#ffc1cb}
+.classer-validation-error::before{
+ content:"";position:absolute;left:var(--validation-arrow,50%);inline-size:9px;block-size:9px;
+ background:inherit;border:inherit;transform:translateX(-50%) rotate(45deg);
+}
+.classer-validation-error[data-side=below]::before{top:-5px;border-bottom:0;border-right:0}
+.classer-validation-error[data-side=above]::before{bottom:-5px;border-top:0;border-left:0}
+.classer-validation-error::after{content:"!";float:inline-start;display:grid;place-items:center;border:1px solid currentColor;border-radius:50%;inline-size:1.15em;block-size:1.15em;line-height:1;margin-inline-end:.55em;margin-block-start:.15em}
+.dark .classer-validation-error{background:#351e25;color:#ffc1cb}
 :where(input,select,textarea)[data-validation-error]{outline:1px solid #bf5865;outline-offset:-1px}
 .profile-avatar-image{display:block;inline-size:100%;block-size:100%;object-fit:cover;border-radius:inherit}
 .classer-confirmation.modal{padding:22px;max-inline-size:min(440px,calc(100vw - 28px));border-radius:18px}

@@ -24,12 +24,20 @@ function reasonFor(field:Field):ValidationReason{
 
 export function FormValidation({copy}:{copy:CopyValues}){
  useEffect(()=>{
-  let serial=0,frame=0,first:Field|undefined;
-  const errors=new Map<Field,{message:HTMLElement;ariaInvalid:string|null}>();
-  function clear(field:Field){
-   const error=errors.get(field);
-   if(!error)return;
-   const {message,ariaInvalid}=error;
+  const message=document.createElement('div');
+  message.className='classer-validation-error';
+  message.id='classer-field-warning';
+  message.setAttribute('data-no-translate','');
+  message.setAttribute('role','alert');
+  const topLayer=typeof message.showPopover==='function';
+  if(topLayer)message.setAttribute('popover','manual');
+  let frame=0,first:Field|undefined;
+  let active:{field:Field;ariaInvalid:string|null}|undefined;
+
+  function clear(){
+   if(!active)return;
+   const {field,ariaInvalid}=active;
+   active=undefined;
    message.remove();
    const described=field.getAttribute('aria-describedby')?.split(/\s+/).filter(id=>id!==message.id).join(' ');
    if(described)field.setAttribute('aria-describedby',described);
@@ -37,69 +45,104 @@ export function FormValidation({copy}:{copy:CopyValues}){
    delete field.dataset.validationError;
    if(ariaInvalid===null)field.removeAttribute('aria-invalid');
    else field.setAttribute('aria-invalid',ariaInvalid);
-   errors.delete(field);
+  }
+  function position(){
+   if(!active)return;
+   if(!active.field.isConnected){clear();return;}
+   const rect=active.field.getBoundingClientRect();
+   const viewport=window.visualViewport;
+   const startX=viewport?.offsetLeft??0,startY=viewport?.offsetTop??0;
+   const endX=startX+(viewport?.width??document.documentElement.clientWidth);
+   const endY=startY+(viewport?.height??document.documentElement.clientHeight);
+   if(rect.bottom<=startY||rect.top>=endY){message.style.visibility='hidden';return;}
+   message.style.visibility='';
+   const box=message.getBoundingClientRect();
+   const center=rect.left+rect.width/2;
+   const left=Math.max(startX+10,Math.min(center-box.width/2,endX-box.width-10));
+   const above=rect.bottom+box.height+12>endY&&rect.top>startY+box.height+12;
+   message.style.left=left+'px';
+   message.style.top=(above?rect.top-box.height-9:rect.bottom+9)+'px';
+   message.dataset.side=above?'above':'below';
+   message.style.setProperty('--validation-arrow',Math.max(12,Math.min(box.width-12,center-left))+'px');
+  }
+  function update(){
+   if(!active)return;
+   const reason=reasonFor(active.field),lang=document.documentElement.lang.startsWith('en')?'en':'fa';
+   const text=copy[validationCopyKey(reason)]?.[lang]?.trim()||validationMessages[reason][lang==='en'?1:0];
+   message.dir=lang==='fa'?'rtl':'ltr';
+   if(message.textContent!==text)message.textContent=text;
+   position();
   }
   function show(field:Field){
-   const reason=reasonFor(field),lang=document.documentElement.lang.startsWith('en')?'en':'fa';
-   const text=copy[validationCopyKey(reason)]?.[lang]?.trim()||validationMessages[reason][lang==='en'?1:0];
-   let message=errors.get(field)?.message;
-   if(!message){
-    message=document.createElement('span');
-    message.className='classer-validation-error';
-    message.id='classer-field-error-'+ ++serial;
-    message.setAttribute('data-no-translate','');
-    message.setAttribute('role','alert');
-    const anchor=field.closest('label')??field;
-    anchor.parentNode?.insertBefore(message,anchor.nextSibling);
-    errors.set(field,{message,ariaInvalid:field.getAttribute('aria-invalid')});
+   if(active?.field!==field){
+    clear();
+    active={field,ariaInvalid:field.getAttribute('aria-invalid')};
+    document.body.appendChild(message);
+    if(topLayer)message.showPopover();
     field.dataset.validationError='';
     field.setAttribute('aria-invalid','true');
     field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),message.id].filter(Boolean).join(' '));
    }
-   message.dir=lang==='fa'?'rtl':'ltr';
-   if(message.textContent!==text)message.textContent=text;
+   update();
   }
   function onInvalid(event:Event){
    const field=event.target;
    if(!isField(field))return;
    event.preventDefault();
-   for(const old of errors.keys())if(!old.isConnected)clear(old);
-   show(field);
    first??=field;
    if(!frame)frame=requestAnimationFrame(()=>{
     frame=0;
-    if(first?.isConnected)first.focus();
+    const target=first;
     first=undefined;
+    if(!target?.isConnected)return;
+    target.focus();
+    show(target);
    });
   }
   function onChange(event:Event){
-   const field=event.target;
-   if(!isField(field))return;
-   if(field.validity.valid){
-    if(field.type==='radio'&&field.name){
-     for(const old of errors.keys())if(old.form===field.form&&old.name===field.name&&old.validity.valid)clear(old);
-    }else clear(field);
-   }else if(errors.has(field))show(field);
+   const field=active?.field;
+   if(!field)return;
+   const target=event.target;
+   if(target!==field&&!(field.type==='radio'&&isField(target)&&field.form===target.form&&field.name===target.name))return;
+   if(field.validity.valid)clear();else update();
   }
-  function onReset(event:Event){for(const field of errors.keys())if(field.form===event.target)clear(field);}
+  function onFocus(event:FocusEvent){if(active&&event.target!==active.field)clear();}
+  function onReset(event:Event){if(active?.field.form===event.target)clear();}
+  function onKey(event:KeyboardEvent){
+   if(event.key!=='Escape'||!active)return;
+   event.preventDefault();event.stopPropagation();clear();
+  }
   const observer=new MutationObserver(records=>{
-   const localeChanged=records.some(record=>record.type==='attributes');
-   for(const field of errors.keys())if(!field.isConnected)clear(field);else if(localeChanged)show(field);
+   if(!active)return;
+   if(!active.field.isConnected)clear();
+   else if(records.some(record=>record.type==='attributes'))update();
   });
   observer.observe(document.documentElement,{attributeFilter:['lang']});
   observer.observe(document.body,{childList:true,subtree:true});
   document.addEventListener('invalid',onInvalid,true);
   document.addEventListener('input',onChange);
   document.addEventListener('change',onChange);
+  document.addEventListener('focusin',onFocus);
   document.addEventListener('reset',onReset);
+  document.addEventListener('keydown',onKey,true);
+  window.addEventListener('scroll',position,true);
+  window.addEventListener('resize',position);
+  window.visualViewport?.addEventListener('resize',position);
+  window.visualViewport?.addEventListener('scroll',position);
   return ()=>{
    document.removeEventListener('invalid',onInvalid,true);
    document.removeEventListener('input',onChange);
    document.removeEventListener('change',onChange);
+   document.removeEventListener('focusin',onFocus);
    document.removeEventListener('reset',onReset);
+   document.removeEventListener('keydown',onKey,true);
+   window.removeEventListener('scroll',position,true);
+   window.removeEventListener('resize',position);
+   window.visualViewport?.removeEventListener('resize',position);
+   window.visualViewport?.removeEventListener('scroll',position);
    observer.disconnect();
    cancelAnimationFrame(frame);
-   for(const field of errors.keys())clear(field);
+   clear();
   };
  },[copy]);
  return null;

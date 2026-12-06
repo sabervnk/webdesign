@@ -204,7 +204,7 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
   const currency=approved?.currency??quote?.currency??student?.currency;
   if(!student||student.suspended||!currency||schedule.date<today||!upcoming(schedule,Date.parse(now)))throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
   const rate=quote?.rate??action.rate;
-  if(!validMoney(rate,currency))throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار حداکثر دو رقم اعشار داشته باشد.');
+  if(!validMoney(rate,currency))throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار آمریکا حداکثر دو رقم اعشار داشته باشد. / Toman amounts must be whole numbers and US dollar amounts can have up to two decimal places.');
   fee={rate,currency};
   const pricing={version:2 as const,baseRate:rate,baseDuration:schedule.duration,currency};
   if(approved){

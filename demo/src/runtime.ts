@@ -20,6 +20,8 @@ import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
 import {captchaImage} from '../../lib/captcha-image';
 
+import {fillSampleProfiles} from './profile-fixtures';
+
 export const DATABASE_NAME='classer-original-ui-demo-v1';
 export const clone=<T>(value:T):T=>structuredClone(value);
 export function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k)!.value).join('-')}
@@ -48,8 +50,9 @@ export function createState(){
   workspace.openCourses=[{id:template.id,template,weekdays:[new Date(date+'T12:00:00Z').getUTCDay()],generatedThrough:shiftDay(date,-1)}];
   return [teacher.id,{data:extendCourses(workspace,day),version:1}];
  }));
+ fillSampleProfiles(teachers,workspaces);
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
- return {schema:1,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
+ return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
   studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
   studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
   contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};

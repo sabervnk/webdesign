@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import {createState,DATABASE_NAME,handle,updateSampleEnglishOffers,type BlobStore,type DemoState} from './runtime';
+import {fillSampleProfiles} from './profile-fixtures';
 import {seedStudentMaterials} from './student-material-fixtures';
 declare const self:ServiceWorkerGlobalScope;
 const db=new Promise<IDBDatabase>((resolve,reject)=>{const r=indexedDB.open(DATABASE_NAME,1);r.onupgradeneeded=()=>{r.result.createObjectStore('records');r.result.createObjectStore('blobs')};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
@@ -11,7 +12,10 @@ self.addEventListener('install',event=>event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',event=>{
  const url=new URL(event.request.url);if(url.origin!==self.location.origin||!(url.pathname.startsWith('/api/')||url.pathname.startsWith('/__classer_demo__/')))return;
- const result=queue.then(async()=>{const saved=await read<DemoState>('records','state');const state=saved?.schema===1?saved:createState();if(saved)updateSampleEnglishOffers(state.teachers);if(event.request.method==='GET'&&['/api/student','/api/workspace','/api/classroom'].includes(url.pathname)&&state.currentAccount){
+ const result=queue.then(async()=>{const saved=await read<DemoState>('records','state');const state=saved?.schema===1?saved:createState();if(saved){
+  updateSampleEnglishOffers(state.teachers);
+  if(!state.sampleProfilesFilled){fillSampleProfiles(state.teachers,state.workspaces);state.sampleProfilesFilled=true;}
+ }if(event.request.method==='GET'&&['/api/student','/api/workspace','/api/classroom'].includes(url.pathname)&&state.currentAccount){
   await seedStudentMaterials(state,blobs);
  }const response=await handle(event.request,state,blobs);if(response.ok||!saved)await write('records','state',state);return response});
  queue=result.then(()=>{},()=>{});event.respondWith(result.catch(()=>Response.json({error:'فضای ذخیرهٔ مرورگر در دسترس نیست. لطفاً حالت خصوصی یا محدودیت ذخیره‌سازی را بررسی کنید.'},{status:503})));

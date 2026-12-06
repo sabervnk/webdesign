@@ -9,15 +9,30 @@ export const classroomScheduleSchema=classroomProposalSchema.extend({
 export const extraClassFeeSchema=z.object({
  rate:z.number().min(0).max(100000000),currency:z.enum(['TOMAN','USD']),
 }).strict().refine(({rate,currency})=>currency==='TOMAN'?Number.isInteger(rate):Math.abs(Math.round(rate*100)-rate*100)<0.00001);
-export const extraClassPricingSchema=z.object({
+const legacyExtraClassPricingSchema=z.object({
  currency:z.enum(['TOMAN','USD']),
  days:z.array(z.object({online:z.number().nullable(),'in-person':z.number().nullable()}).strict()).length(7),
 }).strict().refine(({currency,days})=>days.every(day=>Object.values(day).every(rate=>rate===null||extraClassFeeSchema.safeParse({rate,currency}).success)));
+const extraClassDaySchema=z.object({
+ online:extraClassFeeSchema.nullable(),'in-person':extraClassFeeSchema.nullable(),
+}).strict();
+export const individualExtraClassPricingSchema=z.object({days:z.array(extraClassDaySchema).length(7)}).strict();
+export const extraClassPricingSchema=z.union([individualExtraClassPricingSchema,legacyExtraClassPricingSchema]);
 export type ExtraClassPricing=z.infer<typeof extraClassPricingSchema>;
 export type ExtraClassFee=z.infer<typeof extraClassFeeSchema>;
-export function extraClassFee(pricing:ExtraClassPricing|undefined,date:string,type:'online'|'in-person'):ExtraClassFee|undefined{
- const rate=pricing?.days[new Date(date+'T12:00:00Z').getUTCDay()]?.[type];
- return pricing&&rate!=null?{rate,currency:pricing.currency}:undefined;
+export type ExtraClassDay=z.infer<typeof extraClassDaySchema>;
+export function extraClassDays(pricing?:ExtraClassPricing):ExtraClassDay[]{
+ if(!pricing)return Array.from({length:7},()=>({online:null,'in-person':null}));
+ if(!('currency' in pricing))return pricing.days;
+ const fee=(rate:number|null)=>rate===null?null:{rate,currency:pricing.currency};
+ return pricing.days.map(day=>({online:fee(day.online),'in-person':fee(day['in-person'])}));
+}
+export function extraClassFee(pricing:ExtraClassPricing|undefined,date:string,type:keyof ExtraClassDay):ExtraClassFee|undefined{
+ const weekday=new Date(date+'T12:00:00Z').getUTCDay();
+ if(!pricing)return undefined;
+ if(!('currency' in pricing))return pricing.days[weekday]?.[type]??undefined;
+ const rate=pricing.days[weekday]?.[type];
+ return rate==null?undefined:{rate,currency:pricing.currency};
 }
 export const classRequestSchema=classroomScheduleSchema.extend({
  id:z.string().uuid(),studentId:z.string().min(1).max(80),

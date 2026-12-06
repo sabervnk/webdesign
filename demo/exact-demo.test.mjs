@@ -579,6 +579,37 @@ test('weekly extra class rates control dates, show the quoted fee and keep it th
  assert.equal((await response.json()).requests.find(request=>request.id===id).session.rate,200000);
 });
 
+test('extra class quotes use the selected weekday and format currency independently',async()=>{
+ const state=createState(),student=state.accounts.find(account=>account.role==='student');
+ const teacher=state.accounts.find(account=>account.id===student.teacher_id);
+ const date=new Date(Date.now()+15*86400000).toISOString().slice(0,10);
+ const alternate=new Date(Date.now()+16*86400000).toISOString().slice(0,10);
+ const weekday=value=>new Date(value+'T12:00:00Z').getUTCDay();
+ const toman={rate:250000,currency:'TOMAN'},usd={rate:24.5,currency:'USD'};
+ const days=Array.from({length:7},()=>({online:null,'in-person':null}));
+ days[weekday(date)]={online:usd,'in-person':toman};
+ days[weekday(alternate)]={online:toman,'in-person':null};
+ state.currentAccount=teacher.id;
+ const workspace=await (await call(state,'/api/workspace')).json();
+ const saved=await call(state,'/api/workspace','PUT',{data:{...workspace.data,extraClassPricing:{days}},version:workspace.version});
+ assert.equal(saved.status,200,await saved.clone().text());
+ state.currentAccount=student.id;
+ const path='/api/classroom?student='+student.student_id;
+ const id=crypto.randomUUID();
+ const schedule={date,time:'20:30',duration:60,type:'online',note:''};
+ const request=quote=>call(state,path,'POST',{action:'request',id,schedule,quote});
+ assert.equal((await request(toman)).status,400);
+ const requested=await request(usd);
+ assert.equal(requested.status,200,await requested.clone().text());
+ let row=(await requested.json()).requests.find(r=>r.id===id);
+ assert.deepEqual(row.quote,usd);
+ state.currentAccount=teacher.id;
+ const suggested=await call(state,path,'POST',{action:'reject',reason:'',id,revision:row.events.at(-1).at,proposal:{date:alternate,time:'21:00'}});
+ assert.equal(suggested.status,200,await suggested.clone().text());
+ row=(await suggested.json()).requests.find(r=>r.id===id);
+ assert.deepEqual(row.events.at(-1).quote,toman);
+});
+
 test('student profiles verify both existing channels before updating contact details and notifying administration',async()=>{
  const state=createState(),path='/api/student/profile',value='updated-learner@example.com';
  const student=state.accounts.find(account=>account.role==='student');

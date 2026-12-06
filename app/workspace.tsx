@@ -335,7 +335,7 @@ export default function TeacherWorkspace(){
  </>}
  {route==='finance'&&<><PageHeading title={t('شهریه و تسویه','Fees & settlements')} subtitle={t('حساب کلاس‌ها، همیشه روشن و مرتب.','A clear view of every class and payment.')}/><Finance w={w} save={save} busy={busy}/></>}
  {route==='messages'&&<><PageHeading title={t('گفتگوها','Conversations')} subtitle={t('پیام‌های مستقیم و خصوصی با زبان‌آموزان.','Direct private conversations with your students.')}/><Messages w={w} onWorkspaceChange={load}/></>}
- {(route==='studio'||route==='journal')&&<TeacherStudio section={route==='journal'?'blog':'settings'} lang={lang} workspaceProfile={w.profile} extraClasses={<ExtraClassSettings pricing={w.extraClassPricing} currency={w.profile.currency}
+ {(route==='studio'||route==='journal')&&<TeacherStudio section={route==='journal'?'blog':'settings'} lang={lang} workspaceProfile={w.profile} extraClasses={<ExtraClassSettings pricing={w.extraClassPricing}
   lang={lang} busy={busy} onSave={extraClassPricing=>save({...w,extraClassPricing},t('تنظیمات تک‌جلسه ذخیره شد.','Extra class settings saved.'))}/>} onIdentity={setIdentity} account={({gender,onSaveGender})=><AccountPanel w={w} save={save} busy={busy} displayName={account.name} publicGender={gender} saveGender={onSaveGender} onReset={()=>setResetOpen(true)}/>} access={<AccountAccess localAccount={localAccount}/>}/>}
  {route==='admin'&&(isAdmin?<AdminInbox lang={lang}/>:<Empty text={t('این بخش فقط برای مدیر سایت است.','This section is for the site administrator.')}/>)}
  {!labels[route]&&<Empty text={t('صفحه مورد نظر پیدا نشد.','This page could not be found.')} action={<Link className="btn" href="/dashboard">{t('بازگشت به پیشخوان','Back to overview')}</Link>}/>}

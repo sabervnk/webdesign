@@ -102,7 +102,7 @@ export function sampleWorkspace(today:string):Workspace{
 
 export function validMoney(rate:number,currency:Currency){return Number.isFinite(rate)&&rate>=0&&(currency==='TOMAN'?Number.isSafeInteger(rate):Math.abs(Math.round(rate*100)-rate*100)<1e-6)}
 export function moneyTotals(rows:Pick<Session,'rate'|'currency'>[]){const minor={TOMAN:0,USD:0};for(const r of rows){const c=r.currency||'TOMAN';minor[c]+=Math.round(r.rate*(c==='USD'?100:1))}return {TOMAN:minor.TOMAN,USD:minor.USD/100}}
-export function currencyName(c:Currency,lang='fa'){return c==='USD'?(lang==='fa'?'دلار':'USD'):(lang==='fa'?'تومان':'toman')}
+export function currencyName(c:Currency,lang='fa'){return c==='USD'?(lang==='fa'?'دلار آمریکا':'USD'):(lang==='fa'?'تومان':'toman')}
 export function formatAmount(amount:number,currency:Currency,lang='fa'){
  return new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US',{useGrouping:true,maximumFractionDigits:currency==='USD'?2:0}).formatToParts(amount).map(part=>part.type==='group'?',':part.value).join('');
 }
