@@ -115,11 +115,13 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
 .phone-country-option{display:grid;grid-template-columns:22px minmax(0,1fr) auto;inline-size:100%;gap:8px}
 .phone-country-option bdi{color:var(--muted-foreground)}
 .phone-country-flag{font-family:"Country flags","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:1rem;line-height:1}
-.account-phone-options{inline-size:280px;max-inline-size:min(var(--available-width),calc(100vw - 30px));min-inline-size:0}
+.account-phone-options{inline-size:280px;max-inline-size:min(var(--radix-popover-content-available-width),calc(100vw - 30px));min-inline-size:0}
 .phone-country-search{padding:8px;border-block-end:1px solid var(--border)}
 .phone-country-search input{min-block-size:36px;font-size:1rem}
-.account-phone-options [data-slot=combobox-list]{max-block-size:min(288px,calc(var(--available-height) - 55px))}
-.account-phone-options [data-slot=combobox-item]{min-block-size:36px}
+.phone-country-results{list-style:none;padding:4px;margin:0;max-block-size:min(288px,calc(var(--radix-popover-content-available-height) - 56px));overflow:auto}
+.phone-country-results button{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:8px;inline-size:100%;min-block-size:36px;border:0;border-radius:6px;padding:4px 8px;background:transparent;color:inherit;text-align:start}
+.phone-country-results button:is(:hover,:focus-visible,[aria-pressed=true]){background:var(--accent);color:var(--accent-foreground)}
+.phone-country-empty{margin:0;padding:12px;text-align:center;color:var(--muted-foreground)}
 .account-contact-field small{margin:0}
 .account-contact-field [aria-invalid=true]{border-color:var(--destructive)}
 .account-profile-link{justify-self:start}
