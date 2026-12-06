@@ -65,6 +65,41 @@ try{
    assert.ok((await conversations.json()).conversations.length>0);
    await page.locator('.chat-student-list button').first().waitFor();
    await panel('پنل شاگرد','.learner-dashboard');
+   const learnerMenu=page.locator('.learner-nav-toggle');
+   const learnerNav=page.locator('#learner-nav');
+   async function learnerView(name,heading=name){
+    if(width<860){
+     assert.equal(await learnerNav.isVisible(),false);
+     await learnerMenu.click();
+     assert.equal(await learnerMenu.getAttribute('aria-expanded'),'true');
+    }
+    await learnerNav.getByRole('link',{name,exact:true}).click();
+    await page.getByRole('heading',{name:heading,exact:true,level:2}).waitFor();
+    if(width<860)assert.equal(await learnerMenu.getAttribute('aria-expanded'),'false');
+    assert.equal(await learnerNav.locator('[aria-current="page"]').count(),1);
+    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth);
+    assert.ok(overflow<=1,`${heading} overflowed at ${width}px`);
+   }
+   await learnerView('برنامهٔ کلاس‌ها');
+   await page.locator('.learner-week-summary bdi').waitFor();
+   await page.getByRole('button',{name:'ماه',exact:true}).click();
+   await page.locator('.learner-calendar[data-mode="month"]').waitFor();
+   await learnerView('درخواست تک‌جلسه');
+   await learnerView('پیگیری ثبت‌نام','درخواست‌های کلاس من');
+   await learnerView('فایل‌های آموزشی');
+   await page.locator('.learner-files select').waitFor();
+   await learnerView('شهریه و پرداخت‌ها');
+   await page.getByRole('button',{name:'تسویه‌شده',exact:true}).click();
+   assert.ok(await page.locator('.learner-fees tbody tr').count()>0);
+   await learnerView('سطح و مهارت‌ها');
+   await learnerView('گفت‌وگو با معلم');
+   await page.locator('.learner-conversation .direct-composer').waitFor();
+   await learnerView('پروفایل من');
+   await page.getByRole('button',{name:'تغییر زبان به انگلیسی',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('.learner-dashboard')?.getAttribute('dir')==='ltr');
+   await page.getByRole('heading',{name:'My profile',exact:true,level:2}).waitFor();
+   await page.getByRole('button',{name:'Switch language to Persian',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('.learner-dashboard')?.getAttribute('dir')==='rtl');
    await panel('پنل مدیر','.admin-shell');
    await page.getByRole('button',{name:'EN',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='ltr');

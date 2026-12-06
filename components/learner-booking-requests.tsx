@@ -53,7 +53,10 @@ export function LearnerBookingRequests({summary=false,lang='fa'}:{summary?:boole
   <Link href="/teachers" className="btn primary compact"><CalendarPlus size={17}/>{t('درخواست کلاس','Request a class')}</Link>
  </header>
  {error&&<p className="form-error" role="alert">{error}</p>}
- {!data?.requests?.length?<p className="muted">{data?t('هنوز درخواست کلاسی ثبت نکرده‌اید.','You have no class requests yet.'):!error&&t('در حال دریافت درخواست‌ها…','Loading requests…')}</p>:<div className="booking-list">
+ {!data?.requests?.length?(data?<div className="learner-empty learner-booking-empty">
+  <CalendarPlus size={24} aria-hidden="true"/><strong>{t('هنوز درخواستی ثبت نشده','No enrollment requests yet')}</strong>
+  <p>{t('برای شروع، مدرس و کلاس موردنظرتان را از فهرست مدرس‌ها انتخاب کنید. وضعیت درخواست را اینجا می‌بینید.','Choose a teacher and class from the directory. You can track the request here.')}</p>
+ </div>:!error&&<p className="learner-empty" role="status">{t('در حال دریافت درخواست‌ها…','Loading requests…')}</p>):<div className="booking-list">
   {data.requests.map(row=>{
    const expired=!!row.proposal&&!row.confirmedSlot&&row.status==='reviewing'&&row.proposalAccepted!==false&&!bookableSlot(row.proposal,today);
    const awaiting=row.status==='reviewing'&&row.proposalAccepted===undefined&&!expired;

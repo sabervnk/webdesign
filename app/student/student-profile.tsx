@@ -101,11 +101,11 @@ export function StudentProfile({gender,lang='fa'}:{gender?:string;lang?:'fa'|'en
     <div className="actions"><button className="btn primary" type="submit" disabled={busy}>{contact.challenge?t('تأیید و ثبت تغییر','Verify and save'):t('ارسال کدهای تأیید','Send verification codes')}</button>
      <button className="btn" type="button" disabled={busy} onClick={()=>{setContact(undefined);setError('')}}>{t('انصراف','Cancel')}</button></div>
    </form>}
-   <div className="actions learner-profile-access">
-    <button className="btn" type="button" onClick={()=>{setError('');setPasswordOpen(value=>!value)}}><KeyRound size={17}/>{t('تغییر رمز عبور','Change password')}</button>
+   <div className="learner-profile-access"><h3>{t('امنیت حساب','Account security')}</h3><div className="actions">
+    <button className="btn" type="button" aria-expanded={passwordOpen} aria-controls="learner-password-form" onClick={()=>{setError('');setPasswordOpen(value=>!value)}}><KeyRound size={17}/>{t('تغییر رمز عبور','Change password')}</button>
     <button className="btn" type="button" onClick={()=>setLogoutOpen(true)}><LogOut size={17}/>{t('خروج از حساب','Sign out')}</button>
-   </div>
-   {passwordOpen&&<form className="learner-profile-form" onSubmit={event=>{
+   </div></div>
+   {passwordOpen&&<form className="learner-profile-form" id="learner-password-form" onSubmit={event=>{
     event.preventDefault();
     const form=new FormData(event.currentTarget);
     if(form.get('password')!==form.get('confirm')){setError(t('رمز عبور جدید با تکرار آن یکسان نیست.','The new passwords do not match.'));return}

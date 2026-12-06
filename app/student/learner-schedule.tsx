@@ -43,7 +43,7 @@ export function LearnerSessionCard({session,calendar,showDate=false,onChange,lan
    <span className="learner-status" data-status={state}>{statuses[lang][state]}</span>
   </div>
   <div className="learner-lesson-time"><Clock size={15} aria-hidden="true"/>
-   <span>{t('ساعت','Time')} <bdi dir="ltr">{localTime(session.time,lang)} – {localTime(endTime(session),lang)}</bdi></span>
+   <span className="learner-session-hours"><bdi dir="ltr">{localTime(session.time,lang)} – {localTime(endTime(session),lang)}</bdi></span>
    <span>{t('مدت','Duration')} {digits.format(session.duration)} {t('دقیقه','min')}</span>
   </div>
   <footer>
@@ -81,6 +81,9 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
  const until=mode==='week'?shiftDay(week,7):shiftDay(calendarWeekStart(shiftDay(month.next,-1)),7);
  const days=mode==='list'?[]:calendarDays(first,until);
  const selectedSessions=daysBySession.get(selected)??[];
+ const weeklyMinutes=mode==='week'?sessions.reduce((minutes,session)=>
+  session.date>=week&&session.date<until&&!session.suspended&&session.status!=='cancelled'?minutes+session.duration:minutes,0):0;
+ const weeksHours=new Intl.NumberFormat(locale(lang),{minimumIntegerDigits:2});
  const agenda=[...daysBySession.values()].reverse().flat();
  const agendaPage=usePagination(agenda.length,filter);
  const shownDays=new Map<string,LearnerSession[]>();
@@ -117,6 +120,11 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
     {Object.entries(statuses[lang]).map(([key,label])=><option key={key} value={key}>{label}</option>)}
    </select></label>
   </div>
+  {mode==='week'&&<p className="learner-week-summary">
+   <Clock size={16} aria-hidden="true"/>
+   <span>{t('مجموع زمان کلاس‌های هفته','Total class time this week')}</span>
+   <bdi dir="ltr">{weeksHours.format(Math.floor(weeklyMinutes/60))}:{weeksHours.format(weeklyMinutes%60)}</bdi>
+  </p>}
   {mode==='list'?<div className="learner-agenda">
    {[...shownDays].map(([day,items])=><section key={day}>
     <h3>{dateLabel(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
@@ -126,16 +134,16 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
    {!daysBySession.size&&<p className="learner-empty">{t('جلسه‌ای با این وضعیت پیدا نشد.','No classes match this status.')}</p>}
   </div>:<>
    <div className="learner-calendar" data-mode={mode}>
-    <div className="learner-calendar-weekdays" aria-hidden="true">{weekdays[lang].map(label=><span key={label}>{label}</span>)}</div>
+    <div className="learner-calendar-weekdays" aria-hidden="true">{weekdays[lang].map((label,index)=><span key={label}><span>{label}</span><abbr title={label}>{lang==='fa'?['ش','ی','د','س','چ','پ','ج'][index]:label.slice(0,2)}</abbr></span>)}</div>
     <div className="learner-calendar-grid">{days.map(day=>{
      const items=daysBySession.get(day)??[],outside=mode==='month'&&(day<month.first||day>=month.next);
      return <button type="button" key={day} aria-pressed={selected===day} aria-current={day===today?'date':undefined}
       aria-label={dateLabel(day)+', '+digits.format(items.length)+' '+t('کلاس',items.length===1?'class':'classes')} data-outside={outside} data-has-lessons={items.length>0}
       onClick={()=>setSelected(day)}>
       <span className="schedule-day-head"><b>{dateLabel(day,{day:'numeric'})}</b></span>
-      {!!items.length&&<span className="learner-day-count">{digits.format(items.length)} {t('کلاس',items.length===1?'class':'classes')}</span>}
+      {!!items.length&&<span className="learner-day-count">{digits.format(items.length)} <span>{t('کلاس',items.length===1?'class':'classes')}</span></span>}
       {mode==='week'&&items.slice(0,2).map(item=><span key={item.id} className="learner-day-slot" data-status={learnerSessionState(item)}
-       title={statuses[lang][learnerSessionState(item)]}>{t('ساعت','Time')} <bdi dir="ltr">{localTime(item.time,lang)}</bdi></span>)}
+       title={statuses[lang][learnerSessionState(item)]} ><bdi dir="ltr">{localTime(item.time,lang)}</bdi></span>)}
      </button>;
     })}</div>
    </div>

@@ -141,9 +141,18 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  useEffect(()=>{
   if(highlightedVisible)highlightedCard.current?.scrollIntoView({block:'nearest'});
  },[highlightId,highlightedVisible]);
- return <section data-density={density} className={requestId?"classroom-tools classroom-review-inline":"panel classroom-tools"}>
-  {!requestId&&
-  <div className="panel-head"><h2>{(section?t('درخواست تک‌جلسه','Extra class requests'):t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials'))}</h2></div>}
+ const learnerRequests=role==='student'&&section==='requests'&&!requestId;
+ const requestButton=role==='student'&&data&&tab==='requests'&&!draft&&
+  <button className="btn primary" type="button" disabled={data.paused||!data.settings.requests||!acceptsRequests} onClick={()=>edit()}>
+   <CalendarPlus size={16} aria-hidden="true"/>{t('درخواست جلسهٔ جدید','Request a class')}
+  </button>;
+ return <section data-density={density} className={requestId?'classroom-tools classroom-review-inline':'panel classroom-tools'+(learnerRequests?' learner-extra-requests':'')}>
+  {!requestId&&<div className="panel-head">
+   <div><h2>{section?t('درخواست تک‌جلسه','Extra class requests'):t('درخواست کلاس و فایل‌های آموزشی','Class requests & materials')}</h2>
+    {learnerRequests&&<p>{t('برای یک جلسهٔ اضافه با مدرس فعلی‌تان درخواست بدهید.','Request an extra session with your current teacher.')}</p>}
+   </div>
+   {learnerRequests&&requestButton}
+  </div>}
   <div className={requestId?undefined:"panel-body"}>
    {!requestId&&!section&&<div className="actions classroom-tabs" role="group" aria-label={t('بخش‌های پرونده','Classroom sections')}>
     <button className="btn compact" type="button" aria-pressed={tab==='requests'} onClick={()=>setTab('requests')}><CalendarPlus size={16}/>{t('درخواست کلاس اضافه','Extra class requests')}</button>
@@ -152,7 +161,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
    {tab==='requests'&&error&&<p className="form-error" role="alert">{error}</p>}
    {tab==='requests'&&!data&&!error&&<p role="status">{t('در حال دریافت…','Loading…')}</p>}
    {data&&tab==='requests'&&<>
-    {role==='student'&&!draft&&<button className="btn primary" type="button" disabled={data.paused||!data.settings.requests||!acceptsRequests} onClick={()=>edit()}><CalendarPlus size={16}/>{t('درخواست جلسهٔ جدید','Request a class')}</button>}
+    {!learnerRequests&&requestButton}
     {!data.settings.requests&&role!=='admin'&&<p className="status-help">{t('ثبت و بررسی درخواست جلسه موقتاً غیرفعال است.','New requests and reviews are temporarily disabled.')}</p>}
     {role==='student'&&!draft&&!acceptsRequests&&<p className="status-help">{t('معلم فعلاً درخواست تک‌جلسه نمی‌پذیرد.','The teacher is not accepting extra class requests right now.')}</p>}
     {draft&&<form className="classroom-request-form" onSubmit={async event=>{
@@ -184,7 +193,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      <button type="button" className="btn compact" aria-pressed={requestView==='archive'} onClick={()=>setRequestView('archive')}>{t('آرشیو درخواست‌ها','Request archive')}{unread.archive>0&&<span className="unread-badge" aria-label={unreadLabel(unread.archive)}>{number.format(unread.archive)}</span>}</button>
     </div>}
     {!requestId&&visibleRequests.length>0&&<ViewDensity value={density} onChange={setDensity} lang={lang}/>}
-    {!visibleRequests.length&&<p className="small muted">{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}
+    {!visibleRequests.length&&!draft&&<p className={learnerRequests?'learner-empty':'small muted'}>{t('درخواستی در این بخش نیست.','No requests in this view.')}</p>}
     {pageRequests.map(item=>{
      const lastResponse=lastClassroomResponse(item);
      const latest=item.events.at(-1),accepted=latest?.action==='proposalAccepted';
