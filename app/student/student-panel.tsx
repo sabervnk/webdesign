@@ -1,4 +1,6 @@
 'use client';
+import {useCurrentTime} from '@/hooks/use-current-time';
+import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import '../private-panel.css';
 
 import {ProfileAvatar} from '@/components/profile-avatar';
@@ -89,12 +91,10 @@ function Fees({data,lang}:{data:LearnerDashboard;lang:Lang}){
 
 export default function StudentPanel({view,sessionId,requestId}:{view?:string|null;sessionId?:string|null;requestId?:string|null}={}){
  const requested=views.find(([key])=>key===view)?.[0]??(view==='classroom'?'requests':'overview');
- const [lang,setLang]=useState<Lang>('fa');
+ const [lang]=useBrowserPreference<Lang>('mahela-language','fa','en');
+ useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr'},[lang]);
+ const now=useCurrentTime();
  const t=labelFor(lang),number=numberFor(lang);
- useEffect(()=>{
-  const locale=localStorage.getItem('mahela-language')==='en'?'en':'fa';
-  setLang(locale);document.documentElement.lang=locale;document.documentElement.dir=locale==='fa'?'rtl':'ltr';
- },[]);
  const [data,setData]=useState<LearnerDashboard|null>(null),[error,setError]=useState('');
  const [revision,setRevision]=useState(0),[unlinked,setUnlinked]=useState(false);
  const available=unlinked?views.filter(([key])=>key==='overview'||key==='booking'||key==='profile'):views;
@@ -112,7 +112,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
   }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
   return ()=>abort.abort();
  },[revision,requested,lang]);
- const next=data?.sessions.filter(session=>session.status==='scheduled'&&!session.suspended&&sessionEndTimestamp(session)>Date.now())
+ const next=data?.sessions.filter(session=>session.status==='scheduled'&&!session.suspended&&sessionEndTimestamp(session)>(now||Infinity))
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
  const fileSession=current==='files'&&sessionId?data?.sessions.find(item=>item.id===sessionId):undefined;
  return <main className="learner-dashboard" dir={lang==='fa'?'rtl':'ltr'}>

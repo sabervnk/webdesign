@@ -10,7 +10,7 @@ import {sessionNotes,withSessionNotes} from '@/lib/session-notes';
 import type {Session} from '@/lib/model';
 import {pricingFor,proportionalFee,changeSessionStatus} from '@/lib/session-policy';
 import {RichTextEditor} from '@/components/rich-text-editor';
-import {useEffect,useState,type ReactNode} from 'react';
+import {useState,type ReactNode} from 'react';
 import {AmountInput} from '@/components/amount-input';
 import {billable,formatMoney,levels,skillKeys,type Workspace,type Skills} from '@/lib/model';
 
@@ -96,6 +96,6 @@ export function WorkspaceEditor({data,version,onSave,ownerId,allowedTabs,onReloa
  </div>;
 }
 
-function AdminSessionNotes({session,onSave}:{session:Session;onSave:(s:Session)=>Promise<void>}){const [s,setS]=useState(session),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');useEffect(()=>setS(session),[session]);return <div className="admin-session-notes"><SessionNotebook session={s} onChange={setS} draft={draft} onDraft={setDraft} disabled={busy}/>{error&&<p role="alert">{error}</p>}<button className="btn" type="button" disabled={busy} onClick={async()=>{setBusy(true);try{const next=draft.trim()?withSessionNotes(s,[...sessionNotes(s),{id:crypto.randomUUID(),text:draft.trim(),createdAt:new Date().toISOString(),status:s.status}]):s;await onSave(next);setDraft('');setS(next)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}} data-action="save">ذخیره یادداشت‌های کلاس</button></div>}
+function AdminSessionNotes({session,onSave}:{session:Session;onSave:(s:Session)=>Promise<void>}){const [s,setS]=useState(session),[draft,setDraft]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');const [previousSession,setPreviousSession]=useState(session);if(session!==previousSession){setPreviousSession(session);setS(session)}return <div className="admin-session-notes"><SessionNotebook session={s} onChange={setS} draft={draft} onDraft={setDraft} disabled={busy}/>{error&&<p role="alert">{error}</p>}<button className="btn" type="button" disabled={busy} onClick={async()=>{setBusy(true);try{const next=draft.trim()?withSessionNotes(s,[...sessionNotes(s),{id:crypto.randomUUID(),text:draft.trim(),createdAt:new Date().toISOString(),status:s.status}]):s;await onSave(next);setDraft('');setS(next)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}} data-action="save">ذخیره یادداشت‌های کلاس</button></div>}
 
 function DeleteLearner({ownerId,studentId,name,onDeleted}:{ownerId:string;studentId:string;name:string;onDeleted?:()=>Promise<void>}){const confirmAction=useSiteConfirmation();const [busy,setBusy]=useState(false),[error,setError]=useState('');return <><button className="btn danger" type="button" disabled={busy} onClick={async()=>{if(!await confirmAction('learnerDelete',{name,danger:true}))return;setBusy(true);try{const r=await fetch('/api/admin/accounts',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({teacherId:ownerId,studentId})});if(!r.ok)throw Error('حذف انجام نشد.');await onDeleted?.()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}} data-action="danger">حذف زبان‌آموز</button>{error&&<p role="alert">{error}</p>}</>}

@@ -19,10 +19,10 @@ export function richDelta(text:string):{ops:RichOp[]}{
  ops.push(...inline(content),{insert:'\n',...(attributes?{attributes}:{})});
  }}if(!ops.length)ops.push({insert:'\n'});return {ops};
 }
-export function richStorage(delta:{ops?:RichOp[]}):string{
+export function richStorage(delta:{ops?:{insert?:string|object;attributes?:Record<string,unknown>}[]}):string{
  const lines:{text:string;kind:string}[]=[];let line='',ordered=0;
  const finish=(a:Record<string,unknown>={})=>{let text=line,kind='paragraph';if(a.header){text='## '+text;kind='heading'}else if(a.list){kind=String(a.list);ordered=kind==='ordered'?ordered+1:0;text=(kind==='ordered'?ordered+'. ':'- ')+text}else{ordered=0;if(a.blockquote){text='> '+text;kind='quote'}}lines.push({text,kind});line=''};
- for(const op of delta.ops??[]){const a=op.attributes??{};if(typeof op.insert!=='string'){if(line)finish();for(const [kind,value] of Object.entries(op.insert??{})){if(!['lessonImage','lessonVideo'].includes(kind)||!value||!safeLink(value.src))continue;lines.push({text:(kind==='lessonImage'?'!':'@')+'['+(value.caption??'').replaceAll(']','')+']('+value.src+')',kind:'media'})}continue}
+ for(const op of delta.ops??[]){const a=op.attributes??{};if(typeof op.insert!=='string'){if(line)finish();for(const [kind,value] of Object.entries(op.insert??{})){if(!['lessonImage','lessonVideo'].includes(kind)||!value||typeof value.src!=='string'||!safeLink(value.src))continue;lines.push({text:(kind==='lessonImage'?'!':'@')+'['+(typeof value.caption==='string'?value.caption:'').replaceAll(']','')+']('+value.src+')',kind:'media'})}continue}
  const chunks=op.insert.split('\n');for(let i=0;i<chunks.length;i++){let text=chunks[i];if(text){if(a.italic)text='*'+text+'*';if(a.bold)text='**'+text+'**';if(typeof a.link==='string'&&safeLink(a.link))text='['+text+']('+a.link+')';line+=text}if(i<chunks.length-1)finish(a)}
  }if(line)finish();let result='';for(let i=0;i<lines.length;i++){const previous=lines[i-1],current=lines[i];if(!current.text.trim())continue;const tight=previous&&previous.kind===current.kind&&['bullet','ordered','quote'].includes(current.kind);result+=(result?(tight?'\n':'\n\n'):'')+current.text}return result.trim();
 }

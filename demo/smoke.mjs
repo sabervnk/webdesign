@@ -49,6 +49,15 @@ try{
    assert.ok(Array.isArray((await activity.json()).updates));
    const panelCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    assert.ok(panelCss.some(url=>!homeCss.includes(url)),'Teacher panel did not load a separate stylesheet');
+   const newClass=page.locator('.page-heading').getByRole('button',{name:'کلاس جدید',exact:true});
+   await newClass.click();
+   const note=page.locator('#new-session-note');
+   await note.fill('یادداشت آزمایشی');
+   await page.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).click();
+   await note.waitFor({state:'detached'});
+   await newClass.click();
+   await page.waitForFunction(()=>document.querySelector('#new-session-note')?.textContent?.includes('یادداشت آزمایشی'));
+   await page.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).click();
    const conversationResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/messages'&&!new URL(response.url()).search);
    await page.goto(origin+'/messages');
    const conversations=await conversationResponse;
@@ -61,6 +70,8 @@ try{
    await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='ltr');
    if(width<500)await page.getByRole('button',{name:'Admin menu',exact:true}).click();
    await page.getByRole('button',{name:'Teachers',exact:true}).click();
+   await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
+   await page.reload();
    await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
    await page.goto(origin+'/admin/content');
    await page.locator('.cw').waitFor();

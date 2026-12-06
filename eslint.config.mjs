@@ -14,6 +14,7 @@ const eslintConfig = defineConfig([
     "demo/dist/**",
     "demo/.test/**",
     "next-env.d.ts",
+    "worker-configuration.d.ts",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

@@ -6,4 +6,4 @@ export function sessionNotes(s:Session):SessionNote[]{
  if(s.note.trim())notes.push({id:'legacy-note',text:s.note,createdAt:s.date+'T'+s.time+':00+03:30',dateUnknown:true,legacy:true,status:s.status});
  return notes.sort((a,b)=>Date.parse(a.createdAt)-Date.parse(b.createdAt));
 }
-export function withSessionNotes(s:Session,notes:SessionNote[]):Session{return {...s,note:'',noteHistory:[],notes:notes.map(({legacy,...n})=>n)}}
+export function withSessionNotes(s:Session,notes:SessionNote[]):Session{return {...s,note:'',noteHistory:[],notes:notes.map(item=>{const note={...item};delete note.legacy;return note})}}

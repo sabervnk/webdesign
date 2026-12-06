@@ -1,7 +1,10 @@
 'use client';
+import {DocumentLink} from '@/components/document-link';
+import {useCurrentTime} from '@/hooks/use-current-time';
+import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import {AccountContactFields} from './account-contact-fields';
 import {LoginCaptcha} from './login-captcha';
-import {useEffect,useState} from 'react';
+import {useState} from 'react';
 import {PasswordField} from '@/components/password-field';
 import {normalizeRecoveryCode} from '@/lib/recovery-policy';
 
@@ -10,15 +13,11 @@ type Reply={next?:string;reset?:boolean;error?:string;message?:string;challenge?
 export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'change',forced:boolean}){
  const [captcha,setCaptcha]=useState({captchaId:'',captchaCode:''}),[captchaReset,setCaptchaReset]=useState(0);
  const [step,setStep]=useState<Step>(initial==='reset'?'request':initial);
- const [lang,setLang]=useState<'fa'|'en'>('fa');
- useEffect(()=>{setLang(localStorage.getItem('mahela-language')==='en'?'en':'fa')},[]);
+ const [lang]=useBrowserPreference<'fa'|'en'>('mahela-language','fa','en');
  const [submitted,setSubmitted]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[email,setEmail]=useState(''),[code,setCode]=useState('');
- const [challenge,setChallenge]=useState(''),[grant,setGrant]=useState(''),[deadline,setDeadline]=useState(0),[remaining,setRemaining]=useState(0);
- useEffect(()=>{
-  if(!deadline){setRemaining(0);return}
-  const tick=()=>setRemaining(Math.max(0,Math.ceil((deadline-Date.now())/1000)));
-  tick();const timer=window.setInterval(tick,1000);return ()=>window.clearInterval(timer);
- },[deadline]);
+ const [challenge,setChallenge]=useState(''),[grant,setGrant]=useState(''),[deadline,setDeadline]=useState(0);
+ const now=useCurrentTime(1000);
+ const remaining=deadline?Math.max(0,Math.ceil((deadline-now)/1000)):0;
  const titles:Record<Step,string>={signup:'ساخت حساب زبان‌آموز',login:'ورود به حساب Classer',request:'بازیابی رمز عبور',verify:'تأیید کد بازیابی','new-password':'تعیین رمز جدید',change:'تغییر رمز عبور',manual:'بازیابی با کد مدیر'};
  const help=step==='signup'?'پس از ساخت حساب می‌توانید از صفحهٔ معلم درخواست کلاس بدهید.':step==='request'?'ایمیلی را وارد کنید که هنگام ساخت حساب در سایت ثبت شده است.':step==='verify'?'کد ۶رقمی ایمیل را وارد کنید. کد تا ۱۰ دقیقه معتبر است و حداکثر ۵ بار می‌توانید آن را امتحان کنید.':step==='new-password'?'ایمیل تأیید شد. تا ۵ دقیقه فرصت دارید رمز تازه تعیین کنید.':step==='manual'?'این بخش فقط برای کد بلند بازیابی است که مدیر شخصاً به شما داده است.':forced?'پیش از ورود به پنل، رمز موقت خود را تغییر دهید.':'با نام کاربری و رمزی که مدیر سایت ساخته وارد شوید؛ حساب ChatGPT لازم نیست.';
  async function call(action:string,body:Record<string,unknown>){
@@ -64,7 +63,7 @@ export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'ch
    }
   }catch(e){setMessage((e as Error).message)}finally{setBusy(false);if(step==='signup'||step==='login'||step==='manual'||step==='request')setCaptchaReset(v=>v+1)}
  }
- return <main className="classer-login local-account-login"><header className="local-login-brand"><a href="/">Class<span>er</span>.</a><p>ورود امن به حساب شما</p></header><section className="panel"><div className="panel-head"><div><h1>{titles[step]}</h1><p>{help}</p></div></div>
+ return <main className="classer-login local-account-login"><header className="local-login-brand"><DocumentLink href="/">Class<span>er</span>.</DocumentLink><p>ورود امن به حساب شما</p></header><section className="panel"><div className="panel-head"><div><h1>{titles[step]}</h1><p>{help}</p></div></div>
  <form className="panel-body account-fields" key={step} noValidate={step==='signup'} onSubmit={submit}>
  {step==='request'&&<><label className="field">ایمیل ثبت‌شده<input name="email" type="email" dir="ltr" autoComplete="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><small>اگر ایمیلی برای حساب ثبت نشده یا به آن دسترسی ندارید، از مدیر سایت کمک بگیرید.</small></>}
  {step==='signup'&&<>
@@ -83,11 +82,11 @@ export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'ch
  <button className="btn primary" disabled={busy||(step==='request'&&remaining>0)||((step==='signup'||step==='login'||step==='request'||step==='manual')&&(!captcha.captchaId||captcha.captchaCode.length!==6))} data-action="save">{busy?'لطفاً صبر کنید…':step==='signup'?'ساخت حساب زبان‌آموز':step==='request'?(remaining>0?'ارسال دوباره تا '+remaining+' ثانیهٔ دیگر':'ارسال کد به ایمیل'):step==='verify'?'تأیید کد':step==='new-password'?'ذخیرهٔ رمز جدید':titles[step]}</button>
  {step==='verify'&&<div className="account-fields"><button type="button" className="btn" disabled={busy||remaining>0} onClick={()=>void resend()} data-action="save">{remaining>0?'ارسال مجدد تا '+remaining+' ثانیهٔ دیگر':'ارسال مجدد کد'}</button><button type="button" className="text-link" disabled={busy} onClick={begin}>اصلاح آدرس ایمیل</button></div>}
  {step==='new-password'&&<button type="button" className="text-link" disabled={busy} onClick={begin} data-action="warning">شروع دوبارهٔ بازیابی</button>}
- {step==='login'?<button type="button" className="text-link" disabled={busy} onClick={begin}>رمز عبور را فراموش کرده‌ام</button>:<a className="text-link" href="/signin">بازگشت به ورود</a>}
+ {step==='login'?<button type="button" className="text-link" disabled={busy} onClick={begin}>رمز عبور را فراموش کرده‌ام</button>:<DocumentLink className="text-link" href="/signin">بازگشت به ورود</DocumentLink>}
  {step==='request'&&<button type="button" className="text-link" disabled={busy} onClick={()=>{setStep('manual');setMessage('')}}>کد بازیابی مدیر را دارم</button>}
  {step==='login'&&<button className="btn" type="button" onClick={()=>{setStep('signup');setMessage('');setCaptchaReset(v=>v+1)}}>ساخت حساب زبان‌آموز</button>}
- {step==='login'&&<details className="owner-login-option"><summary>ورود اختیاری مالک سایت</summary><a className="text-link" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">ورود مالک با ChatGPT</a></details>}
- <a className="text-link" href="/">صفحهٔ اصلی</a>
+ {step==='login'&&<details className="owner-login-option"><summary>ورود اختیاری مالک سایت</summary><DocumentLink className="text-link" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">ورود مالک با ChatGPT</DocumentLink></details>}
+ <DocumentLink className="text-link" href="/">صفحهٔ اصلی</DocumentLink>
  </form></section></main>;
 }
 

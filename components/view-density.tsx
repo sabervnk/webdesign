@@ -1,17 +1,10 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import {LayoutGrid,List} from 'lucide-react';
 
 type Density='regular'|'list';
 export function useViewDensity(section:string){
- const key='classer-display-'+section;
- const [density,setDensity]=useState<Density>('regular');
- useEffect(()=>{try{setDensity(localStorage.getItem(key)==='list'?'list':'regular')}catch{}},[key]);
- const change=(value:Density)=>{
-  setDensity(value);
-  try{localStorage.setItem(key,value)}catch{}
- };
- return [density,change] as const;
+ return useBrowserPreference<Density>('classer-display-'+section,'regular','list');
 }
 export function ViewDensity({value,onChange,lang='fa'}:{value:Density;onChange:(value:Density)=>void;lang?:'fa'|'en'}){
  return <div className="view-density" role="group" aria-label={lang==='fa'?'نوع نمایش':'Display mode'}>

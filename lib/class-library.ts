@@ -35,7 +35,7 @@ export function libraryReport(workspace:Workspace,enabled:boolean){
   recipients.push({id,studentId,sessionId,hidden});
   shares.set(key,recipients);
  }
- return {enabled,folders:workspace.classFolders??[],files:libraryFiles(workspace).map(({storageStudentId,...file})=>({...file,recipients:shares.get(file.id)??[]}))};
+ return {enabled,folders:workspace.classFolders??[],files:libraryFiles(workspace).map(item=>{const file={...item};delete file.storageStudentId;return {...file,recipients:shares.get(file.id)??[]}})};
 }
 
 export function attachmentStorage(workspace:Workspace,file:Assignment){

@@ -34,10 +34,12 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
  const [density,setDensity]=useViewDensity('teacher-request-inbox');
  const highlighted=requests.find(item=>item.id===highlightId);
  const highlightedStatus=highlighted?.status;
- useEffect(()=>{
-  if(!highlightId||!highlightedStatus)return;
-  setView(highlightedStatus==='pending'?'pending':'archive');setOpen(highlightId);
- },[highlightId,highlightedStatus]);
+ const highlightKey=highlightId&&highlightedStatus?highlightId+':'+highlightedStatus:'';
+ const [previousHighlight,setPreviousHighlight]=useState('');
+ if(highlightKey!==previousHighlight){
+  setPreviousHighlight(highlightKey);
+  if(highlightId&&highlightedStatus){setView(highlightedStatus==='pending'?'pending':'archive');setOpen(highlightId)}
+ }
  const pending=requests.filter(request=>request.status==='pending');
  const conflicting=pending.filter(request=>request.conflicts.length>0);
  const archive=requests.filter(request=>request.status!=='pending');

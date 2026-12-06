@@ -24,7 +24,7 @@ export function StudentProfile({gender,lang='fa'}:{gender?:string;lang?:'fa'|'en
  useEffect(()=>{
   const abort=new AbortController();
   fetch(path,{cache:'no-store',signal:abort.signal}).then(async response=>{
-   if(!response.ok)throw await responseError(response,t('دریافت پروفایل ممکن نشد.','Could not load the profile.'));
+   if(!response.ok)throw await responseError(response,lang==='fa'?'دریافت پروفایل ممکن نشد.':'Could not load the profile.');
    const result=await response.json() as Profile;
    if(!abort.signal.aborted)setProfile(result);
   }).catch(reason=>{if(!abort.signal.aborted)setError(reason.message)});
@@ -124,7 +124,7 @@ export function StudentProfile({gender,lang='fa'}:{gender?:string;lang?:'fa'|'en
    <AlertDialogContent dir={lang==='fa'?'rtl':'ltr'}><AlertDialogHeader><AlertDialogTitle>{t('از حساب خارج می‌شوید؟','Sign out?')}</AlertDialogTitle>
     <AlertDialogDescription>{t('برای دسترسی دوباره به پنل باید وارد حساب شوید.','Sign in again to open your student portal.')}</AlertDialogDescription></AlertDialogHeader>
     <AlertDialogFooter><AlertDialogCancel disabled={busy}>{t('بازگشت','Go back')}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={event=>{
-     event.preventDefault();void action(async()=>{try{await post('/api/auth/logout');window.location.assign('/signin')}catch(error){setLogoutOpen(false);throw error}});
+     event.preventDefault();void action(async()=>{try{await post('/api/auth/logout');window.location.assign(new URL('/signin',window.location.origin))}catch(error){setLogoutOpen(false);throw error}});
     }}>{t('تأیید خروج','Confirm sign-out')}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
   </AlertDialog>
  </section>;

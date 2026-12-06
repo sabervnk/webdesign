@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useState} from 'react';
+import {useEffectEvent,useEffect,useState} from 'react';
 import {defaultClassroomSettings,type ClassroomFeature,type ClassroomSettings as Settings} from '@/lib/classroom-settings';
 
 const labels:Record<ClassroomFeature,string>={
@@ -19,7 +19,8 @@ export function ClassroomSettings(){
    setSettings(await response.json() as Settings);
   }catch(e){setError((e as Error).message)}finally{setSaving(false)}
  }
- useEffect(()=>{void load()},[]);
+ const refresh=useEffectEvent(load);
+ useEffect(()=>{const timer=setTimeout(refresh,0);return()=>clearTimeout(timer)},[]);
  return <section className="panel classroom-settings">
   <div className="panel-head"><h2>کنترل امکانات کلاس</h2></div>
   <div className="panel-body">

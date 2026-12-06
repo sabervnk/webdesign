@@ -1,5 +1,6 @@
 'use client';
-import {useEffect,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
+import {NativeImage} from '@/components/native-image';
+import {useEffectEvent,useEffect,useRef,useState,type PointerEvent,type KeyboardEvent} from 'react';
 import {Crop,RotateCcw,Trash2} from 'lucide-react';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AVATAR_EDGE,AVATAR_MAX,VIDEO_MAX,VIDEO_MAX_SECONDS} from '@/lib/profile-media';
@@ -37,7 +38,8 @@ export function PhotoCrop({file,t,onClose,onSave}:{file:File,t:Translate,onClose
   ctx.drawImage(image,frame.x*unit,frame.y*unit,frame.size*unit,frame.size*unit,0,0,AVATAR_EDGE,AVATAR_EDGE);
   return c;
  }
- useEffect(()=>{draw()},[image,frame]);
+ const redraw=useEffectEvent(draw);
+ useEffect(()=>{redraw()},[image,frame]);
  function move(f:Frame,dx:number,dy:number){
   return {...f,x:clamp(f.x+dx,0,w-f.size),y:clamp(f.y+dy,0,h-f.size)};
  }
@@ -87,7 +89,7 @@ export function PhotoCrop({file,t,onClose,onSave}:{file:File,t:Translate,onClose
   {image&&<div className="crop-editor">
    <div className="crop-stage">
     <div ref={stage} className="crop-photo" dir="ltr" style={{width:`min(100%, ${w/h*370}px, ${w/h*48}dvh)`,aspectRatio:w/h}}>
-     <img src={image.src} alt="" draggable={false}/>
+     <NativeImage src={image.src} alt="" draggable={false}/>
      <div className="crop-frame" role="group" aria-label={t('قاب برش؛ جابه‌جایی با کلیدهای جهت و تغییر اندازه با مثبت و منفی','Crop frame; use arrow keys to move and plus or minus to resize')} tabIndex={busy?-1:0}
       style={{left:frame.x/w*100+'%',top:frame.y/h*100+'%',width:frame.size/w*100+'%',height:frame.size/h*100+'%'}}
       onPointerDown={begin} onPointerMove={track} onLostPointerCapture={()=>{drag.current=null}} onKeyDown={keyMove}>
@@ -113,7 +115,8 @@ export function TeacherVideoSettings({t,published}:{t:Translate,published:boolea
  const [video,setVideo]=useState<Clip|null>(null),[busy,setBusy]=useState(true),[error,setError]=useState(''),[status,setStatus]=useState('');
  const endpoint='/api/studio/video';
  async function read(response:Response){const data=await response.json() as {video:Clip|null,error?:string};if(!response.ok)throw Error(data.error||t('عملیات انجام نشد. دوباره تلاش کنید.','Could not complete the operation. Try again.'));setVideo(data.video)}
- useEffect(()=>{fetch(endpoint,{cache:'no-store'}).then(read).catch(()=>setError('دریافت ویدئو ممکن نشد. / Could not load video.')).finally(()=>setBusy(false))},[]);
+ const readCurrentVideo=useEffectEvent(read);
+ useEffect(()=>{fetch(endpoint,{cache:'no-store'}).then(readCurrentVideo).catch(()=>setError('دریافت ویدئو ممکن نشد. / Could not load video.')).finally(()=>setBusy(false))},[]);
  async function change(method:'POST'|'PATCH'|'DELETE',body:File|string){
   setBusy(true);setError('');setStatus('');
   try{

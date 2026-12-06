@@ -2,7 +2,7 @@
 import {readJson} from '@/lib/client-json';
 import {threadResponse,sentResponse,editedResponse} from '@/lib/client-response-schemas';
 import {notifyMessageChange,useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
-import {useEffect,useRef,useState} from 'react';
+import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Search} from 'lucide-react';
 import {RichTextEditor} from './rich-text-editor';
 import {BlogContent} from './blog-content';
@@ -24,13 +24,12 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
  const [playing,setPlaying]=useState('');
  const [library,setLibrary]=useState(false),[sharing,setSharing]=useState(false);
  const pendingFiles=useRef<{key:string;id:string}|undefined>(undefined);
- const box=useRef<HTMLDivElement>(null),follow=useRef(true),activity=useRef(onActivity),readInFlight=useRef(false),sequence=useRef(0);
- activity.current=onActivity;
+ const box=useRef<HTMLDivElement>(null),follow=useRef(true),readInFlight=useRef(false),sequence=useRef(0);
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const query=new URLSearchParams({...studentId?{studentId}:{},...teacherId?{teacherId}:{}}).toString();
  const url='/api/messages'+(query?'?'+query:'');
 
- function changed(){notifyMessageChange();activity.current?.()}
+ function changed(){notifyMessageChange();onActivity?.()}
  async function load(before?:string,signal?:AbortSignal){
   const request=before?0:++sequence.current;
   try{
@@ -49,9 +48,10 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
   }catch(e){if(!signal?.aborted)setError((e as Error).message)}
   finally{if(!signal?.aborted)setLoading(false)}
  }
+ const poll=useEffectEvent((signal:AbortSignal)=>load(undefined,signal));
  useEffect(()=>{
   const abort=new AbortController();
-  const refresh=()=>{if(document.visibilityState==='visible')void load(undefined,abort.signal)};
+  const refresh=()=>{if(document.visibilityState==='visible')void poll(abort.signal)};
   refresh();
   const timer=setInterval(refresh,8000);
   window.addEventListener('focus',refresh);
@@ -74,9 +74,10 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
     changed();
    }).catch(()=>{}).finally(()=>{readInFlight.current=false});
  }
+ const markVisibleAsRead=useEffectEvent(noticeRead);
  useEffect(()=>{
   if(follow.current&&box.current)box.current.scrollTop=box.current.scrollHeight;
-  noticeRead();
+  markVisibleAsRead();
  },[data?.messages]);
 
  async function send(id:string,text:string,libraryIds?:string[]){
@@ -169,11 +170,10 @@ function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;
 }
 
 function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;lang:Lang;onSend:(id:string,text:string)=>Promise<void>;onAttach?:()=>void}){
- const [text,setText]=useState(''),[sending,setSending]=useState(false),[error,setError]=useState('');
- const pending=useRef<{id:string;text:string}|null>(null),latest=useRef('');latest.current=text;
+ const [text,setText]=useState(()=>{try{return sessionStorage.getItem(storageKey)??''}catch{return ''}}),[sending,setSending]=useState(false),[error,setError]=useState('');
+ const pending=useRef<{id:string;text:string}|null>(null);
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- useEffect(()=>{try{setText(sessionStorage.getItem(storageKey)??'')}catch{}return()=>{try{if(latest.current)sessionStorage.setItem(storageKey,latest.current);else sessionStorage.removeItem(storageKey)}catch{}}},[storageKey]);
- function update(value:string){latest.current=value;setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
+ function update(value:string){setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
  async function submit(e:React.FormEvent){
   e.preventDefault();if(sending||!text.trim())return;
   const value=text.trim();if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};

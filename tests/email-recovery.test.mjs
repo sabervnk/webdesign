@@ -113,7 +113,7 @@ test('resend waits 60 seconds then invalidates the previous code and grant',asyn
 
 test('unknown, inactive and duplicate-email accounts receive the same public response and no email',async()=>{
  const f=fixture();try{
-  const {code:fixtureCode,...known}=await sent(f);
+  const known={...await sent(f)};delete known.code;
   const missing=await f.service.request('missing@example.com',ip);
   f.sqlite.prepare('UPDATE classer_accounts SET active=0').run();
   const inactive=await f.service.request('teacher@example.com',ip);

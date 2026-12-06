@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect,useRef,useState} from 'react';
+import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {FileText,FolderOpen,Send,Upload} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
@@ -36,15 +36,18 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
   nextFocus.current?.focus({preventScroll:true});
  },[picker]);
  const canManage=role!=='student';
- useEffect(()=>{
-  const abort=new AbortController();
+ const loadMaterials=useEffectEvent((url:string,signal:AbortSignal)=>{
   setData(undefined);setError('');setFilter('');setPlaying('');setRemoving('');
-  fetch(base,{cache:'no-store',signal:abort.signal}).then(async response=>{
+  fetch(url,{cache:'no-store',signal}).then(async response=>{
    const body=await response.json() as Materials&{error?:string};
    if(!response.ok)throw Error(body.error||t('دریافت فایل‌ها ممکن نشد.','Could not load materials.'));
-   if(!abort.signal.aborted)setData(body);
-  }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
-  return()=>abort.abort();
+   if(!signal.aborted)setData(body);
+  }).catch(error=>{if(!signal.aborted)setError(error.message)});
+ });
+ useEffect(()=>{
+  const abort=new AbortController();
+  const timer=setTimeout(()=>loadMaterials(base,abort.signal),0);
+  return()=>{clearTimeout(timer);abort.abort()};
  },[base,reload,lang]);
 
  async function mutate(url:string,options:RequestInit){

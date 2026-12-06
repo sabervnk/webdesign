@@ -75,11 +75,10 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
 
  useEffect(()=>{
   const abort=new AbortController();
-  setError('');
   fetch(libraryUrl,{cache:'no-store',signal:abort.signal}).then(async response=>{
    if(!response.ok)throw Error(lang==='fa'?'دریافت کتابخانه انجام نشد.':'Could not load the library.');
    const result=await response.json() as Library;
-   if(!abort.signal.aborted)setData(result);
+   if(!abort.signal.aborted){setError('');setData(result)}
   }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
   return()=>abort.abort();
  },[attempt,lang]);

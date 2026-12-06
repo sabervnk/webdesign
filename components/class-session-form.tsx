@@ -2,7 +2,7 @@
 import {SessionNotebook} from './session-notebook';
 import {FeeBreakdown} from './fee-breakdown';
 import {sessionNotes,withSessionNotes} from '@/lib/session-notes';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useLayoutEffect,useEffectEvent,useEffect,useMemo,useRef,useState} from 'react';
 import {CalendarDays,Wallet,NotebookPen,Check,Trash2,RotateCcw,UserRound,Pause,Play} from 'lucide-react';
 import {useSiteText} from './site-copy-provider';
 import {ClassFormatFields,ClassTimeFields} from './class-schedule-fields';
@@ -18,10 +18,10 @@ import {displayDate} from '@/lib/date-display';
 type Props={session?:Session;student?:Student;w:Workspace;today:string;defaultDate:string;busy:boolean;lang:'fa'|'en';calendar:'persian'|'gregory';ownerId:string;availabilityEnabled?:boolean;onSave:(sessions:Session[],recurring:boolean,plan?:OpenCourse)=>Promise<boolean>;onCancel:()=>void;onDelete:()=>Promise<boolean>};
 export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,calendar,ownerId,availabilityEnabled=true,onSave,onCancel,onDelete}:Props){
  const t=useSiteText(lang),chosen=student??w.students.find(x=>x.id===session?.studentId)??w.students.find(x=>!x.suspended);
- const initial=useRef<Session|null>(null);if(!initial.current)initial.current=session??{id:crypto.randomUUID(),studentId:chosen?.id??'',date:defaultDate,time:'09:00',duration:chosen?.duration??60,type:'online',status:'scheduled',cancelReason:'student',charge:false,note:'',rate:chosen?.rate??0,currency:chosen?.currency??'TOMAN',paid:false,paidAt:''};
+ const [initial]=useState<Session>(()=>session??{id:crypto.randomUUID(),studentId:chosen?.id??'',date:defaultDate,time:'09:00',duration:chosen?.duration??60,type:'online',status:'scheduled',cancelReason:'student',charge:false,note:'',rate:chosen?.rate??0,currency:chosen?.currency??'TOMAN',paid:false,paidAt:''});
  const original=JSON.stringify(session??'new'),key=classDraftKey(ownerId,session?.id,student?.id,defaultDate);
- const [s,setS]=useState<Session>(initial.current),[pricing,setPricing]=useState<SessionPricing>(()=>chosen?pricingFor(session,chosen):{baseRate:0,baseDuration:60,currency:'TOMAN'});
- const [hour,setHour]=useState(initial.current.time.slice(0,2)),[minute,setMinute]=useState(initial.current.time.slice(3)),[dh,setDh]=useState(String(Math.floor(initial.current.duration/60)).padStart(2,'0')),[dm,setDm]=useState(String(initial.current.duration%60).padStart(2,'0'));
+ const [s,setS]=useState<Session>(initial),[pricing,setPricing]=useState<SessionPricing>(()=>chosen?pricingFor(session,chosen):{baseRate:0,baseDuration:60,currency:'TOMAN'});
+ const [hour,setHour]=useState(initial.time.slice(0,2)),[minute,setMinute]=useState(initial.time.slice(3)),[dh,setDh]=useState(String(Math.floor(initial.duration/60)).padStart(2,'0')),[dm,setDm]=useState(String(initial.duration%60).padStart(2,'0'));
  const [pauseConfirm,setPauseConfirm]=useState(false);
  const [noteDraft,setNoteDraft]=useState('');
  const [recurring,setRecurring]=useState(false);
@@ -46,15 +46,20 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
    ?current.weekdays.filter(value=>value!==day):[...current.weekdays,day]}));
  }
  const [error,setError]=useState(''),[remove,setRemove]=useState(false),[restored,setRestored]=useState(false),[draftSaved,setDraftSaved]=useState(false);const finished=useRef(false),hydrated=useRef(false);
- const snapshot=useRef({s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope});snapshot.current={s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope};
- function persist(show=false){if(finished.current||!ownerId)return;try{sessionStorage.setItem(key,JSON.stringify({...snapshot.current,original}));if(show)setDraftSaved(true)}catch{if(show)setDraftSaved(false)}}
- useEffect(()=>{try{const value=JSON.parse(sessionStorage.getItem(key)??'null');if(value?.original===original){const saved=sessionSchema.safeParse(value.s),base=sessionSchema.shape.pricing.safeParse(value.pricing);if(saved.success&&base.success&&base.data&&validClassDate(saved.data.date)&&(session||saved.data.date>=today)&&w.students.some(x=>x.id===saved.data.studentId)){setS(saved.data);setPricing(base.data);if(typeof value.noteDraft==='string')setNoteDraft(value.noteDraft.slice(0,4000));for(const [name,setter] of [['hour',setHour],['minute',setMinute],['dh',setDh],['dm',setDm]] as const)if(typeof value[name]==='string'&&/^\d{0,2}$/.test(value[name]))setter(value[name]);if(!session&&value.recurring===true&&Array.isArray(value.repeat?.weekdays)){
+ const snapshot=useRef({s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope});useLayoutEffect(()=>{snapshot.current={s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope}},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope]);
+ function persist(show=false,storageKey=key,baseline=original){if(finished.current||!ownerId)return;try{sessionStorage.setItem(storageKey,JSON.stringify({...snapshot.current,original:baseline}));if(show)setDraftSaved(true)}catch{if(show)setDraftSaved(false)}}
+ const restore=useEffectEvent(()=>{try{const value=JSON.parse(sessionStorage.getItem(key)??'null');if(value?.original===original){const saved=sessionSchema.safeParse(value.s),base=sessionSchema.shape.pricing.safeParse(value.pricing);if(saved.success&&base.success&&base.data&&validClassDate(saved.data.date)&&(session||saved.data.date>=today)&&w.students.some(x=>x.id===saved.data.studentId)){setS(saved.data);setPricing(base.data);if(typeof value.noteDraft==='string')setNoteDraft(value.noteDraft.slice(0,4000));for(const [name,setter] of [['hour',setHour],['minute',setMinute],['dh',setDh],['dm',setDm]] as const)if(typeof value[name]==='string'&&/^\d{0,2}$/.test(value[name]))setter(value[name]);if(!session&&value.recurring===true&&Array.isArray(value.repeat?.weekdays)){
   setRecurring(true);
   setRepeat({weekdays:value.repeat.weekdays.filter((day:unknown)=>typeof day==='number'&&Number.isInteger(day)&&day>=0&&day<=6)});
- }if(session?.seriesId&&value.scope==='course')setScope('course');setRestored(true)}}}catch{}hydrated.current=true;return()=>persist(false)},[key]);
- useEffect(()=>{if(!hydrated.current)return;const timer=setTimeout(()=>persist(true),400);return()=>clearTimeout(timer)},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,key]);
+ }if(session?.seriesId&&value.scope==='course')setScope('course');setRestored(true)}}}catch{}hydrated.current=true});
+ const storeDraft=useEffectEvent(persist);
+ useEffect(()=>{
+  const timer=setTimeout(restore,0);
+  return()=>{clearTimeout(timer);if(hydrated.current)storeDraft(false,key,original);hydrated.current=false};
+ },[key,original]);
+ useEffect(()=>{if(!hydrated.current)return;const timer=setTimeout(()=>storeDraft(true),400);return()=>clearTimeout(timer)},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,key]);
  const duration=parseTimeParts(dh,dm,5),validDuration=duration&&duration.total>=15&&duration.total<=300?duration.total:null,fee=validDuration?proportionalFee(pricing.baseRate,pricing.baseDuration,validDuration,pricing.currency):null;
- function reset(){finished.current=false;sessionStorage.removeItem(key);const value=initial.current!;setS({...value});setPricing(chosen?pricingFor(session,chosen):pricing);setHour(value.time.slice(0,2));setMinute(value.time.slice(3));setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'));setRestored(false);setNoteDraft('');setRecurring(false);setScope('one');setRepeat({weekdays:[]});setError('')}
+ function reset(){finished.current=false;sessionStorage.removeItem(key);const value=initial;setS({...value});setPricing(chosen?pricingFor(session,chosen):pricing);setHour(value.time.slice(0,2));setMinute(value.time.slice(3));setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'));setRestored(false);setNoteDraft('');setRecurring(false);setScope('one');setRepeat({weekdays:[]});setError('')}
  async function save(e:React.FormEvent){e.preventDefault();if(busy)return;setError('');const start=parseTimeParts(hour,minute);if(!start){setError(t('ساعت شروع بین ۰۰:۰۰ تا ۲۳:۵۹ باشد.','Start time must be between 00:00 and 23:59.'));return}if(!validDuration){setError(t('مدت کلاس بین ۱۵ دقیقه و ۵ ساعت باشد.','Class duration must be between 15 minutes and 5 hours.'));return}if(!session&&s.date<today){setError(t('کلاس جدید باید برای امروز یا آینده باشد.','New classes must be today or later.'));return}if(!w.students.some(x=>x.id===s.studentId)){setError(t('یک زبان‌آموز انتخاب کنید.','Choose a student.'));return}
  const newNote=noteDraft.trim()?{id:crypto.randomUUID(),text:noteDraft.trim(),createdAt:new Date().toISOString(),status:s.status}:undefined;
  const withNotes=newNote?withSessionNotes(s,[...sessionNotes(s),newNote]):s;

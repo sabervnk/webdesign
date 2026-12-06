@@ -4,7 +4,7 @@ import {isTeachingLanguage} from '@/lib/teaching-languages';
 import {readJson,localizedApiMessage} from '@/lib/client-json';
 import {inquiryResponse} from '@/lib/client-response-schemas';
 import {displayDate as formatSiteDate} from '@/lib/date-display';
-import {useEffect,useRef,useState} from 'react';
+import {useLayoutEffect,useEffect,useRef,useState} from 'react';
 import {Mail,Phone,Send,Plus} from 'lucide-react';
 import {CommissionField} from './commission-field';
 import {RichTextEditor} from './rich-text-editor';
@@ -14,12 +14,25 @@ import {feeSplit} from '@/lib/finance';
 import {formatMoney} from '@/lib/model';
 import {type Inquiry} from '@/lib/catalogue';
 export function InquiryDetail({request:r,lang,onSaved}:{request:Inquiry;lang:'fa'|'en';onSaved:(v:Inquiry)=>void}){
- const t=(fa:string,en:string)=>lang==='fa'?fa:en,[status,setStatus]=useState(r.status),[note,setNote]=useState(''),[percent,setPercent]=useState<number|null>(r.commissionPercent??(r.learnerId?null:0)),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const draftKey='classer-inquiry-draft:'+r.id,saved=useRef(false),ready=useRef(false);
- useEffect(()=>{try{const stored=JSON.parse(sessionStorage.getItem(draftKey)??'null');if(stored?.version===r.version){if(typeof stored.note==='string')setNote(stored.note.slice(0,4000));if(['new','reviewing','closed'].includes(stored.status))setStatus(stored.status);if((typeof stored.percent==='string'||typeof stored.percent==='number')&&Number.isFinite(Number(stored.percent)))setPercent(Number(stored.percent))}}catch{}ready.current=true},[draftKey,r.version]);
+ const [initial]=useState(()=>{
+  const fallback={status:r.status,note:'',percent:r.commissionPercent??(r.learnerId?null:0)};
+  try{
+   const stored=JSON.parse(sessionStorage.getItem(draftKey)??'null');
+   if(stored?.version!==r.version)return fallback;
+   return {
+    status:['new','reviewing','closed'].includes(stored.status)?stored.status as Inquiry['status']:fallback.status,
+    note:typeof stored.note==='string'?stored.note.slice(0,4000):fallback.note,
+    percent:(typeof stored.percent==='string'||typeof stored.percent==='number')&&Number.isFinite(Number(stored.percent))?Number(stored.percent):fallback.percent,
+   };
+  }catch{return fallback}
+ });
+ const [status,setStatus]=useState(initial.status),[note,setNote]=useState(initial.note),[percent,setPercent]=useState(initial.percent),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{ready.current=true},[]);
  useEffect(()=>{if(!ready.current||saved.current)return;const timer=setTimeout(()=>{try{sessionStorage.setItem(draftKey,JSON.stringify({version:r.version,note,status,percent}))}catch{}},250);return()=>clearTimeout(timer)},[note,status,percent,draftKey,r.version]);
  const split=feeSplit({rate:r.rate??0,currency:r.currency??'TOMAN',commissionPercent:Math.max(0,Math.min(100,Number(percent)||0))});
- const draftSnapshot=useRef({note,status,percent});draftSnapshot.current={note,status,percent};useEffect(()=>()=>{if(!saved.current&&ready.current)try{sessionStorage.setItem(draftKey,JSON.stringify({version:r.version,...draftSnapshot.current}))}catch{}},[draftKey,r.version]);
+ const draftSnapshot=useRef({note,status,percent});useLayoutEffect(()=>{draftSnapshot.current={note,status,percent}},[note,status,percent]);useEffect(()=>()=>{if(!saved.current&&ready.current)try{sessionStorage.setItem(draftKey,JSON.stringify({version:r.version,...draftSnapshot.current}))}catch{}},[draftKey,r.version]);
  const date=(s:string)=>formatSiteDate(s,lang,{dateStyle:'medium',timeStyle:'short'});
  async function save(action:'save'|'forward'){if(action==='forward'&&(percent===null||!Number.isFinite(percent)||percent<0||percent>100)){setError(t('درصد سهم باید بین صفر و صد باشد.','Commission must be between 0 and 100.'));return}setBusy(true);setError('');try{const response=await fetch('/api/admin/requests',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:r.id,version:r.version,status,adminNote:note,action,commissionPercent:Number(percent)})}),j=await readJson(response,inquiryResponse);saved.current=true;sessionStorage.removeItem(draftKey);setNote('');onSaved(j.request)}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  const notes=r.notes?.length?r.notes:r.adminNote?[{id:'legacy',text:r.adminNote,at:r.createdAt,author:t('مدیر','Administrator'),dateUnknown:true}]:[];

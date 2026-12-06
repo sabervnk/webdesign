@@ -1,5 +1,6 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useCurrentTime} from '@/hooks/use-current-time';
+import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {FileText,CalendarPlus,ChevronDown} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
 import {StudentCancelClass} from './student-cancel-class';
@@ -37,6 +38,7 @@ const actions:Record<string,[string,string]> = {
 export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSession=false,initialTab='requests',requestId,section,highlightId,refreshKey}:{
  role:'student'|'teacher'|'admin';owner?:string;student?:string;lang?:'fa'|'en';onChange?:()=>void;trackSession?:boolean;initialTab?:'requests'|'files';requestId?:string;section?:'requests';highlightId?:string;refreshKey?:string;
 }){
+ const now=useCurrentTime();
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const base='/api/classroom?'+new URLSearchParams({...(owner?{owner}:{}),...(student?{student}:{})});
  const [data,setData]=useState<Data|null>(null),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -50,13 +52,17 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
  const [proposalReady,setProposalReady]=useState(false);
  const [removing,setRemoving]=useState('');
- useEffect(()=>{
-  let active=true;setData(null);setError('');setDraft(null);setReview(null);
-  fetch(base,{cache:'no-store'}).then(async response=>{
+ const openClassroom=useEffectEvent((url:string,signal:AbortSignal)=>{
+  setData(null);setError('');setDraft(null);setReview(null);
+  fetch(url,{cache:'no-store',signal}).then(async response=>{
    const body=await response.json() as Data&{error?:string};if(!response.ok)throw Error(body.error||t('پرونده در دسترس نیست.','Classroom unavailable.'));
-   if(active)setData(body);
-  }).catch(e=>{if(active)setError(e.message)});
-  return()=>{active=false};
+   if(!signal.aborted)setData(body);
+  }).catch(e=>{if(!signal.aborted)setError(e.message)});
+ });
+ useEffect(()=>{
+  const abort=new AbortController();
+  const timer=setTimeout(()=>openClassroom(base,abort.signal),0);
+  return()=>{clearTimeout(timer);abort.abort()};
  },[base]);
  useEffect(()=>{
   if(!refreshKey)return;
@@ -117,9 +123,12 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  }
  const focusItem=requests.find(item=>item.id===highlightId);
  const highlightView=focusItem?viewFor(focusItem):undefined;
- useEffect(()=>{
-  if(highlightView)setRequestView(highlightView);
- },[highlightId,highlightView]);
+ const highlightKey=highlightId&&highlightView?highlightId+':'+highlightView:'';
+ const [previousHighlight,setPreviousHighlight]=useState('');
+ if(highlightKey!==previousHighlight){
+  setPreviousHighlight(highlightKey);
+  if(highlightView){setRequestView(highlightView);setExpanded(highlightId??'')}
+ }
  const visibleRequests=[...requests].reverse().filter(item=>requestId?item.id===requestId:viewFor(item)===requestView);
  const unreadLabel=(count:number)=>count+' '+t('اعلان خوانده‌نشده','unread updates');
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US');
@@ -130,7 +139,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const quote=draft?extraClassFee(pricing,draft.date,draft.type):undefined;
  const acceptsRequests=!pricing||pricing.days.some(day=>day.online!==null||day['in-person']!==null);
  useEffect(()=>{
-  if(highlightedVisible){setExpanded(highlightId??'');highlightedCard.current?.scrollIntoView({block:'nearest'});}
+  if(highlightedVisible)highlightedCard.current?.scrollIntoView({block:'nearest'});
  },[highlightId,highlightedVisible]);
  return <section data-density={density} className={requestId?"classroom-tools classroom-review-inline":"panel classroom-tools"}>
   {!requestId&&
@@ -181,7 +190,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      const latest=item.events.at(-1),accepted=latest?.action==='proposalAccepted';
      const update=role==='admin'?undefined:classroomUpdate(item,role,item.session?.status==='cancelled');
      const proposal=item.status==='rejected'?lastResponse?.proposal:undefined;
-     const usableProposal=proposal&&sessionEndTimestamp({...proposal,duration:0})>Date.now();
+     const usableProposal=proposal&&sessionEndTimestamp({...proposal,duration:0})>(now||Infinity);
      const approvedFee=item.events.findLast(event=>event.fee)?.fee;
      const editableFee=data.editableFees[item.id];
      const canReview=role!=='student'&&(role==='admin'||data.settings.requests);

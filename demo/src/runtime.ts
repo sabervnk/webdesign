@@ -1,3 +1,5 @@
+import {z} from 'zod';
+import type {CopyValues} from '../../lib/site-copy';
 import {inboxFilters,inquiryPage,inquiryPageSize} from '../../lib/inquiry-list';
 import {applyWorkspacePatch} from '../../lib/workspace-patch';
 import {adminLearner} from '../../lib/admin-learner';
@@ -21,7 +23,7 @@ import {feeSplit,normalizeFinance,splitTotals,type CommissionPolicy} from '../..
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
 import {billable,sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
-import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,offerFor,inquirySchema,sameInquiry} from '../../lib/catalogue';
+import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,offerFor,inquirySchema,sameInquiry,type Inquiry} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
 import {captchaImage} from '../../lib/captcha-image';
@@ -32,6 +34,27 @@ export const DATABASE_NAME='classer-original-ui-demo-v1';
 export const clone=<T>(value:T):T=>structuredClone(value);
 export function today(){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());return ['year','month','day'].map(k=>parts.find(p=>p.type===k)!.value).join('-')}
 const now=()=>new Date().toISOString();
+type DemoMessage = {
+ id:string; teacherId:string; studentId:string; text:string; sender:'teacher'|'student'|'admin';
+ senderId:string; sentAt:string; readAt:string|null; editedAt?:string|null; attachmentIds?:string[];
+};
+type DemoMedia = {id:string;ownerId:string;url:string;type:string;name:string;createdAt:string;size?:number;bytes?:number;mime?:string};
+type DemoVideo = {visible:boolean;bytes:number;size:number;uploadedAt:string};
+const text=z.string().optional();
+const copyChange=z.object({key:z.string(),locale:z.enum(['fa','en']),value:z.string().nullable()});
+const demoBody=z.looseObject({
+ action:text,adminNote:text,articleId:text,captchaCode:text,code:text,current:text,email:text,
+ existingTeacher:text,feature:text,id:text,kind:text,name:text,ownerId:text,password:text,phone:text,
+ studentId:text,teacherId:text,teacherRecord:text,type:text,username:text,website:text,
+ role:z.enum(['admin','teacher','student']).optional(),status:z.enum(['new','reviewing','closed']).optional(),
+ level:z.enum(['A1','A2','B1','B2','C1','C2']).optional(),
+ accept:z.boolean().optional(),enabled:z.boolean().optional(),visible:z.boolean().optional(),
+ active:z.union([z.number(),z.boolean()]).optional(),
+ commissionPercent:z.number().optional(),percent:z.number().optional(),
+ version:z.union([z.number(),z.string()]).optional(),
+ sessions:z.record(z.string(),z.number()).optional(),students:z.record(z.string(),z.number()).optional(),
+ texts:z.array(z.string()).optional(),chunks:z.array(z.string()).optional(),changes:z.array(copyChange).optional(),
+});
 type DemoAccount = {id:string;username:string;name:string;email:string;phone:string;role:'teacher'|'student'|'admin';active:number;teacher_id:string|null;student_id:string|null;must_change:number;registeredAt?:string};
 export function updateSampleEnglishOffers(teachers:typeof sampleTeachers){
  const sara=teachers.find(teacher=>teacher.id==='sample-sara'&&teacher.version===1&&!teacher.offers&&!teacher.teachingLanguages);
@@ -61,7 +84,7 @@ export function createState(){
  return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
   studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
   studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
-  contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as any[],messages:[] as any[],media:[] as any[],videos:{} as Record<string,any>,photoOwners:{} as Record<string,string>,values:{} as Record<string,any>,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
+  contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as Inquiry[],messages:[] as DemoMessage[],media:[] as DemoMedia[],videos:{} as Record<string,DemoVideo>,photoOwners:{} as Record<string,string>,values:{} as CopyValues,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
 }
 export type DemoState=ReturnType<typeof createState>;
 export interface BlobStore{get(key:string):Promise<Blob|undefined>;put(key:string,blob:Blob):Promise<void>;remove(key:string):Promise<void>}
@@ -71,9 +94,9 @@ const classBlobKey=(teacher:string,student:string|undefined,fileId:string)=>stud
 const requireValue=<T>(value:T|null|undefined,message='این رکورد نمونه پیدا نشد. / Sample record not found.')=>{if(!value)throw new DemoError(message,404);return value};
 const versionCheck=(sent:unknown,actual:number)=>{if(sent!==undefined&&Number(sent)!==actual)throw new DemoError('نسخهٔ اطلاعات تغییر کرده است؛ صفحه را تازه کنید. / Refresh the changed record.',409)};
 function account(s:DemoState){return s.accounts.find(a=>a.id===s.currentAccount&&a.active)||null}
-function owner(s:DemoState,url:URL,body:any={}):string{const a=account(s);const requested=body.ownerId||body.teacherId||body.id&&url.pathname==='/api/admin/teachers'&&body.id||url.searchParams.get('ownerId')||url.searchParams.get('owner')||url.searchParams.get('teacherId')||url.searchParams.get('id')&&url.pathname==='/api/admin/teachers'&&url.searchParams.get('id');return requested||((a?.role==='teacher'&&s.workspaces[a.id])?a.id:a?.teacher_id)||s.teachers[0].id}
+function owner(s:DemoState,url:URL,body:{ownerId?:string;teacherId?:string;id?:string}={}):string{const a=account(s);const requested=body.ownerId||body.teacherId||body.id&&url.pathname==='/api/admin/teachers'&&body.id||url.searchParams.get('ownerId')||url.searchParams.get('owner')||url.searchParams.get('teacherId')||url.searchParams.get('id')&&url.pathname==='/api/admin/teachers'&&url.searchParams.get('id');return requested||((a?.role==='teacher'&&s.workspaces[a.id])?a.id:a?.teacher_id)||s.teachers[0].id}
 function publicData(s:DemoState){return {teachers:s.teachers.filter(t=>t.published).map(publicTeachingProfile),articles:s.articles.filter(a=>a.status==='published'&&s.teachers.some(t=>t.id===a.teacherId&&t.published)),isAdmin:account(s)?.role==='admin'}}
-function policies(s:DemoState,id:string):CommissionPolicy{const policy=s.policies[id]??(s.policies[id]={percent:20,students:{},sessions:{},version:1});return {...policy,bookingSessions:Object.fromEntries(s.requests.filter(x=>x.teacherOwnerId===id&&x.confirmedSlot).map(x=>[x.id,x.commissionPercent]))}}
+function policies(s:DemoState,id:string):CommissionPolicy{const policy=s.policies[id]??(s.policies[id]={percent:20,students:{},sessions:{},version:1});return {...policy,bookingSessions:Object.fromEntries(s.requests.filter(x=>x.teacherOwnerId===id&&x.confirmedSlot).map(x=>[x.id,x.commissionPercent??0]))}}
 function teacherDetail(s:DemoState,id:string){const p=s.teachers.find(t=>t.id===id),doc=s.workspaces[id];return {workspace:doc?{...doc,data:{...doc.data,messages:[],classRequests:undefined,classFiles:undefined,classLibrary:undefined,classFolders:undefined}}:null,profile:p?{id:p.id,version:p.version,data:p}:null,articles:s.articles.filter(a=>a.teacherId===id)}}
 async function demoPassword(accountId:string,value:string){
  return bytesBase64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(accountId+':'+value))));
@@ -83,12 +106,12 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  try{
  const url=new URL(request.url),p=url.pathname,method=request.method;
  const isJson=request.headers.get('content-type')?.includes('application/json');
- const b:any=method!=='GET'&&method!=='HEAD'&&isJson?await request.json():{};
+ const b=demoBody.parse(method!=='GET'&&method!=='HEAD'&&isJson?await request.json():{});
  const a=account(s),id=owner(s,url,b);
  if(p==='/__classer_demo__/state')return json({account:a,catalogue:publicData(s),values:s.values,videos:s.videos});
  if(p==='/__classer_demo__/role'&&method==='POST'){
   const username=b.role;
-  if(!['admin','teacher','student'].includes(username))throw new DemoError('نقش نمونه معتبر نیست.');
+  if(!username)throw new DemoError('نقش نمونه معتبر نیست.');
   const sample=requireValue(s.accounts.find(item=>item.username===username&&item.role===username&&item.active),'حساب نمونه در دسترس نیست.');
   s.currentAccount=sample.id;
   return json({next:sample.role==='admin'?'/admin':sample.role==='student'?'/student':'/dashboard'});
@@ -191,7 +214,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   return json({email:a.email,phone:a.phone});
  }
  if(p==='/api/catalogue')return json(publicData(s));
- if(p==='/api/translate'){const texts=b.texts||b.chunks||[];return json({translations:Object.fromEntries(texts.map((text:string)=>[text,(dictionary as any)[text.trim()]||text]))})}
+ if(p==='/api/translate'){const texts=b.texts||b.chunks||[];return json({translations:Object.fromEntries(texts.map((text:string)=>[text,(dictionary as Record<string,string>)[text.trim()]||text]))})}
  const settings=s.classroomSettings??defaultClassroomSettings;
  if(p==='/api/classroom/settings'){
   if(a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
@@ -313,11 +336,12 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p==='/api/studio')return json({profile:requireValue(s.teachers.find(t=>t.id===id)),articles:s.articles.filter(x=>x.teacherId===id)});
  if(p==='/api/studio/profile'){
-  const profile=requireValue(s.teachers.find(t=>t.id===id));versionCheck(b.version,profile.version);
+  const profile=requireValue(s.teachers.find(t=>t.id===id));if(method!=='PATCH')versionCheck(b.version,profile.version);
   if(a?.role!=='teacher'||a.id!==id)throw new DemoError('دسترسی ندارید.',403);
   let values;
   if(method==='PATCH'){
    const {version,...patch}=profilePatchSchema.parse(b);
+   versionCheck(version,profile.version);
    values=patch;
   }else if(method==='PUT')values=publicProfileSchema.parse(b.profile);
   else throw new DemoError('روش درخواست معتبر نیست.',405);
@@ -383,7 +407,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p.startsWith('/api/admin/')&&a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
  if(p==='/api/admin/content'){
-  if(method==='PATCH'){versionCheck(b.version,s.copyVersion);for(const change of b.changes||[b]){const old=s.values[change.key]||{};if(change.value===null||change.value==='')delete old[change.locale];else old[change.locale]=change.value;s.values[change.key]=old}s.copyVersion++}
+  if(method==='PATCH'){versionCheck(b.version,s.copyVersion);for(const change of b.changes??[copyChange.parse(b)]){const old=s.values[change.key]||{};if(change.value===null||change.value==='')delete old[change.locale];else old[change.locale]=change.value;s.values[change.key]=old}s.copyVersion++}
   return json({catalogue,values:s.values,version:s.copyVersion});
  }
  if(p==='/api/admin/overview')return json({newLearners:s.accounts.filter(user=>user.role==='student'&&user.registeredAt).slice(0,10).map(({id,name,registeredAt})=>({id,name,at:registeredAt})),contactChanges:a?.role==='admin'?s.contactChanges?.slice(0,20)??[]:[],counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});
@@ -397,7 +421,8 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/admin/accounts'){
   if(method==='GET')return json({accounts:s.accounts,superAdmin:true});
   if(method==='DELETE'){
-   if(b.teacherId&&b.studentId){const doc=requireValue(s.workspaces[b.teacherId]);doc.data.students=doc.data.students.filter(x=>x.id!==b.studentId);for(const key of ['sessions','assessments','messages'] as const)doc.data[key]=doc.data[key].filter(x=>x.studentId!==b.studentId) as any;doc.version++;return json({ok:true})}
+   if(b.teacherId&&b.studentId){const doc=requireValue(s.workspaces[b.teacherId]);doc.data.students=doc.data.students.filter(x=>x.id!==b.studentId);doc.data.sessions=doc.data.sessions.filter(x=>x.studentId!==b.studentId);doc.data.assessments=doc.data.assessments.filter(x=>x.studentId!==b.studentId);doc.data.messages=doc.data.messages.filter(x=>x.studentId!==b.studentId);doc.version++;return json({ok:true})}
+   if(!b.id)throw new DemoError('شناسهٔ حساب مشخص نیست.');
    if(b.id===a?.id)throw new DemoError('حساب فعلی قابل حذف نیست.',403);
    s.accounts=s.accounts.filter(x=>x.id!==b.id&&x.teacher_id!==b.id);s.teachers=s.teachers.filter(x=>x.id!==b.id);
    s.messages=s.messages.filter(message=>message.teacherId!==b.id);delete s.workspaces[b.id];delete s.policies[b.id];
@@ -413,6 +438,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/admin/finance'){
   const ownerId=b.ownerId||url.searchParams.get('ownerId');
   if(method==='PUT'){
+   if(!ownerId)throw new DemoError('پروندهٔ معلم مشخص نیست.');
    const policy=policies(s,ownerId),doc=requireValue(s.workspaces[ownerId]);versionCheck(b.version,policy.version);
    if(typeof b.percent!=='number'||!Number.isFinite(b.percent)||b.percent<0||b.percent>100)throw new DemoError('درصد معتبر نیست.');
    const sessions=b.sessions??policy.sessions??{};
@@ -444,7 +470,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    if(b.adminNote?.trim())notes.push({id:crypto.randomUUID(),text:b.adminNote.trim(),at,author});
    if(nextStatus!==item.status)events.push({id:crypto.randomUUID(),type:'status:'+nextStatus,at,author});
    if(b.action==='forward'){
-    if(item.kind!=='class'||item.convertedStudentId||!Number.isFinite(b.commissionPercent)||b.commissionPercent<0||b.commissionPercent>100)throw new DemoError('درصد کمیسیون معتبر نیست.');
+    if(item.kind!=='class'||item.convertedStudentId||b.commissionPercent===undefined||!Number.isFinite(b.commissionPercent)||b.commissionPercent<0||b.commissionPercent>100)throw new DemoError('درصد کمیسیون معتبر نیست.');
     if(item.learnerId&&!s.accounts.some(user=>user.id===item.learnerId&&user.role==='student'&&user.active&&(!user.teacher_id||user.teacher_id===item.teacherId)))throw new DemoError('این زبان‌آموز دیگر برای ارجاع در دسترس نیست.',409);
     item.teacherOwnerId=item.teacherId;item.forwardedAt=at;item.commissionPercent=b.commissionPercent;
     events.push({id:crypto.randomUUID(),type:'forwarded',at,author});
@@ -500,6 +526,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    const student=linked??{id:crypto.randomUUID(),name:item.name,email:item.email,phone:item.phone,level:b.level||'A1',gender:'unspecified' as const,rate:item.rate??0,currency:item.currency??'TOMAN',duration:item.duration??60,since:today(),skills:{listening:0,speaking:0,reading:0,writing:0},tone:doc.data.students.length%5,language:isTeachingLanguage(item.language)?item.language:undefined,sourceInquiryId:item.id};
    if(!linked)doc.data.students.push(student);
    if(slot.success&&learner){
+    if(!item.format)throw new DemoError('نوع کلاس مشخص نیست.');
     Object.assign(doc.data,scheduleBookedClass(doc.data,{date:slot.data.date,time:slot.data.time,duration:slot.data.duration,id:crypto.randomUUID(),studentId:student.id,sourceRequestId:item.id,type:item.format,status:'scheduled',cancelReason:'student',charge:false,note:'',rate:item.rate??0,currency:item.currency??student.currency,pricing:{baseRate:item.rate??0,baseDuration:slot.data.duration,currency:item.currency??student.currency,version:2},paid:false,paidAt:'',commissionPercent:item.commissionPercent??0},slot.data,today()));
     learner.teacher_id=a.id;learner.student_id=student.id;
     item.confirmedSlot=slot.data;
@@ -526,7 +553,8 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if((requestedTeacher&&requestedTeacher!==teacherId)||(role==='student'&&requestedStudent&&requestedStudent!==studentId)){
    throw new DemoError('دسترسی ندارید.',403);
   }
-  const doc=requireValue(s.workspaces[teacherId??'']);
+  if(!teacherId)throw new DemoError('این رکورد نمونه پیدا نشد. / Sample record not found.',404);
+  const doc=requireValue(s.workspaces[teacherId]);
   const roster=new Set(doc.data.students.map(student=>student.id));
   const workspaceMessages=s.messages.filter(message=>message.teacherId===teacherId&&roster.has(message.studentId));
   const thread=workspaceMessages.filter(message=>message.studentId===studentId)
@@ -595,5 +623,8 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   return json({photo:!!s.workspaces[id]?.data.profile.photo,video:s.videos[id]||null});
  }
  return json({error:'این عملیات در نسخهٔ نمایشی محلی هنوز پشتیبانی نمی‌شود. / This operation is not available in the local demo.'},501);
- }catch(error:any){return json({error:error.issues?.[0]?.message||error.message||'خطا در اطلاعات نمونه.'},error.status||400)}
+ }catch(error){
+  const message=error instanceof z.ZodError?error.issues[0]?.message:error instanceof Error?error.message:undefined;
+  return json({error:message||'خطا در اطلاعات نمونه.'},error instanceof DemoError?error.status:400);
+ }
 }

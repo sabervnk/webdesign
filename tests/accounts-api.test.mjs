@@ -83,7 +83,7 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   for(const path of ['/api/workspace','/api/studio'])assert.equal((await request(path,'GET',undefined,cookie)).status,401);
   assert.equal((await request('/api/workspace','GET',undefined,{'oai-authenticated-user-id':'unassigned','oai-authenticated-user-email':'unassigned@example.com'})).status,401);
   const thread=await ok(await request('/api/messages','GET',undefined,cookie));assert.equal(thread.role,'student');assert.equal(thread.studentId,'elena');
-  const ownerThread={...admin};const idMessage=crypto.randomUUID();
+  const idMessage=crypto.randomUUID();
   const teacherHeaders={'oai-authenticated-user-id':'legacy-teacher','oai-authenticated-user-email':'legacy@example.com'};
   assert.equal((await request('/api/messages?studentId=daniel','GET',undefined,cookie)).status,403);
   assert.equal((await request('/api/messages','POST',{action:'send',id:idMessage,text:'Forged sender',studentId:'elena',teacherId:'legacy-teacher',sender:'teacher'},cookie)).status,400);

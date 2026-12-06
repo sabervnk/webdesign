@@ -1,5 +1,6 @@
 'use client';
 
+import {NativeImage} from '@/components/native-image';
 import type {ReactNode} from 'react';
 import {Download,FileText,Image,Music,Video} from 'lucide-react';
 
@@ -42,6 +43,6 @@ export function ClassroomFileCard({file,url,lang,playing,onPreview,onError,child
    <button className="btn compact" type="button" disabled={disabled} onClick={()=>void download()}><Download size={16}/>{t('دانلود','Download')}</button>
    {actions}
   </div>
-  {playing&&(kind==='image'?<img src={url} alt={file.name}/>:kind==='audio'?<audio src={url} controls preload="metadata"/>:<video src={url} controls playsInline preload="metadata"/>)}
+  {playing&&(kind==='image'?<NativeImage src={url} alt={file.name}/>:kind==='audio'?<audio src={url} controls preload="metadata"/>:<video src={url} controls playsInline preload="metadata"/>)}
  </article>;
 }

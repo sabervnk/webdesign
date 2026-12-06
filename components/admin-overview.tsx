@@ -2,14 +2,14 @@
 import {readJson,localizedApiMessage} from '@/lib/client-json';
 import {overviewResponse} from '@/lib/client-response-schemas';
 import {displayDate as formatSiteDate} from '@/lib/date-display';
-import {useEffect,useState} from 'react';
+import {useEffectEvent,useEffect,useState} from 'react';
 import {Users,GraduationCap,Inbox,ShieldCheck,ArrowUpRight,Clock,CheckCircle2,UserPlus,Wallet} from 'lucide-react';
 import {AdminFinanceSummary} from './admin-finance';
 import type {StudentContactNotice} from '@/lib/student-contact-change';
 type Recent={id:string;name:string;teacherName:string;status:string;kind:string;created_at:string;forwardedAt?:string};
 export function AdminOverview({superAdmin,onNavigate,lang='fa'}:{superAdmin:boolean;onNavigate:(tab:string)=>void;lang?:'fa'|'en'}){
  const [data,setData]=useState<{counts:Record<string,number>;recent:Recent[];newLearners?:{id:string;name:string;at:string}[];contactChanges?:StudentContactNotice[]}|null>(null),[error,setError]=useState('');const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- function load(){setError('');fetch('/api/admin/overview',{cache:'no-store'}).then(async r=>{const j=await readJson(r,overviewResponse);setData(j)}).catch(e=>setError(e.message))}useEffect(load,[]);
+ function load(){setError('');fetch('/api/admin/overview',{cache:'no-store'}).then(async r=>{const j=await readJson(r,overviewResponse);setData(j)}).catch(e=>setError(e.message))}const refresh=useEffectEvent(load);useEffect(()=>{const timer=setTimeout(refresh,0);return()=>clearTimeout(timer)},[]);
  const stats=[['users',t('کل کاربران','Total users'),Users,t('حساب‌های ثبت‌شده در مجموعه','Registered accounts'),'blue'],['teachers',t('معلم‌های مجموعه','Teachers'),GraduationCap,t('حساب‌های مستقل معلم','Separate teacher accounts'),'teal'],['students',t('حساب زبان‌آموزان','Student accounts'),UserPlus,t('دسترسی زبان‌آموزان به پنل','Learner portal accounts'),'violet'],['pending',t('درخواست‌های تازه','New requests'),Inbox,t('در انتظار بررسی و پاسخ','Awaiting review'),'amber']] as const;
  return <div className="admin-overview">{!!data?.newLearners?.length&&<section className="panel booking-card">
  <h2>{t('ثبت‌نام‌های جدید زبان‌آموزان','New learner registrations')}</h2>

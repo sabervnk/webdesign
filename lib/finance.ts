@@ -1,4 +1,4 @@
-import type {Workspace,Session,Student,Currency} from './model';
+import type {Workspace,Session,Student} from './model';
 import {pricingFor,proportionalFee} from './session-policy.ts';
 export type CommissionPolicy={percent:number;students:Record<string,number>;version:number;sessions?:Record<string,number>;referrals?:Record<string,number>;bookingSessions?:Record<string,number>};
 export const defaultCommission:CommissionPolicy={percent:0,students:{},version:0};

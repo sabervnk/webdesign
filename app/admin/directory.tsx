@@ -135,7 +135,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
   }catch(error){if(!signal?.aborted)setError((error as Error).message)}
   finally{if(!signal?.aborted)setLoading(false)}
  },[]);
- useEffect(()=>{const controller=new AbortController();void reload(controller.signal);return()=>controller.abort()},[reload]);
+ useEffect(()=>{const controller=new AbortController();const timer=setTimeout(()=>void reload(controller.signal),0);return()=>{clearTimeout(timer);controller.abort()}},[reload]);
 
  const financeByTeacher=useMemo(()=>new Map(finance.map(item=>[item.id,item])),[finance]);
  const rows=useMemo(()=>{

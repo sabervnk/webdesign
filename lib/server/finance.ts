@@ -2,7 +2,7 @@ import {extendCourses} from '@/lib/open-courses';
 import {tehranDay} from '@/lib/session-policy';
 import {database} from '@/db/storage';
 import {defaultCommission,normalizeFinance,referralCommissions,type CommissionPolicy,type ReferralCommission} from '@/lib/finance';
-import {workspaceSchema,type Workspace} from '@/lib/model';
+import {workspaceSchema} from '@/lib/model';
 export const referralCommissionColumns="id,json_extract(data,'$.commissionPercent') AS percent,json_extract(data,'$.schedule') IS NOT NULL AS booked";
 export async function commissionPolicy(ownerId:string):Promise<CommissionPolicy>{
  const db=database();

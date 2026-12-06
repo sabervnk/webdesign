@@ -1,4 +1,5 @@
 'use client';
+import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import {localizedApiMessage} from '@/lib/client-json';
 import Link from 'next/link';
 import '../private-panel.css';
@@ -11,7 +12,7 @@ import {Pagination,usePagination} from '@/components/pagination';
 import {SearchInput} from '@/components/search-input';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {LayoutDashboard,Users,GraduationCap,Inbox,Wallet,ShieldCheck,Globe,Menu,X,ArrowUpRight,Palette,BookOpen} from 'lucide-react';
-import React,{useEffect,useState,useRef} from 'react';
+import React,{useEffectEvent,useEffect,useState,useRef} from 'react';
 import {useCopyValue} from '@/components/site-copy-provider';
 import {PasswordField} from '@/components/password-field';
 import {AdminFinance} from '@/components/admin-finance';
@@ -42,7 +43,7 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const [profiles,setProfiles]=useState<FinanceTeacher[]>([]);
  const [contactSubmitted,setContactSubmitted]=useState(false);
- const [rows,setRows]=useState<Account[]>([]),[editing,setEditing]=useState<Account|null>(null),[role,setRole]=useState<Account['role']>('teacher'),[teacher,setTeacher]=useState(''),[roster,setRoster]=useState<{id:string;name:string;accountId?:string}[]>([]),[selectedStudent,setSelectedStudent]=useState(''),[note,setNote]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState('');
+ const [rows,setRows]=useState<Account[]>([]),[editing,setEditing]=useState<Account|null>(null),[role,setRole]=useState<Account['role']>('teacher'),[teacher,setTeacher]=useState(''),[selectedStudent,setSelectedStudent]=useState(''),[note,setNote]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState('');
  const url='/api/admin/accounts';const [accountRole,setAccountRole]=useState('');
  async function reload(){
   const [accounts,finance]=await Promise.allSettled([
@@ -64,22 +65,22 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
   return {id:'learner:'+learnerKey(profile.id,student.id),name:student.name,email:student.email??'',phone:student.phone??'',
    role:'student',username:'',active:1,must_change:0,teacher_id:profile.id,student_id:student.id,recordOnly:true};
  }
- useEffect(()=>{
-  let current=true;
-  void reload().then(({accounts,directory})=>{
-   if(!current)return;
+ const loadInitial=useEffectEvent(async (isCurrent:()=>boolean)=>{
+   const {accounts,directory}=await reload();
+   if(!isCurrent())return;
    const matching=initialAccount?accounts.find(account=>account.id===initialAccount):
     accounts.find(account=>initialTeacher&&initialStudent&&account.teacher_id===initialTeacher&&account.student_id===initialStudent);
    const profile=directory.find(item=>item.id===initialTeacher);
    const student=profile?.students.find(item=>item.id===initialStudent);
    if(matching)select(matching);
    else if(profile&&student)select(learnerRow(profile,student));
-  });
-  return()=>{current=false};
- },[initialAccount,initialTeacher,initialStudent]);
+ });
  useEffect(()=>{
-  setRoster(role==='student'?profiles.find(profile=>profile.id===teacher)?.students??[]:[]);
- },[role,teacher,profiles]);
+  let current=true;
+  const timer=setTimeout(()=>void loadInitial(()=>current),0);
+  return()=>{current=false;clearTimeout(timer)};
+ },[initialAccount,initialTeacher,initialStudent]);
+ const roster=role==='student'?profiles.find(profile=>profile.id===teacher)?.students??[]:[];
  const linked=new Map(rows.filter(row=>row.role==='student'&&row.teacher_id&&row.student_id).map(row=>[learnerKey(row.teacher_id!,row.student_id!),row]));
  const unlinked=profiles.flatMap(profile=>profile.students.filter(student=>!linked.has(learnerKey(profile.id,student.id))).map(student=>learnerRow(profile,student)));
  const learners=rows.filter(row=>row.role==='student').length;
@@ -112,7 +113,7 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
    const form=event.currentTarget,values=Object.fromEntries(new FormData(form));
    if(!values.contactEmailValid||!values.phone)return;
    if(!form.checkValidity()){setNote(t('فیلدهای الزامی و نام کاربری را بررسی کنید.','Check the required fields and username format.'));return;}
-   const {contactEmailValid,...data}=values;
+   const data={...values};delete data.contactEmailValid;
    void mutate(editExisting?'PATCH':'POST',{...data,id:editExisting?editing?.id:undefined,email:String(data.email).trim(),role,teacherId:teacher,studentId:selectedStudent,active:data.active==='on'});
   }}>
    <div className="form-grid"><label className="field">{t("نام نمایشی","Display name")}<input name="name" required minLength={2} maxLength={100} defaultValue={editing?.name}/></label><label className="field">{t("نام کاربری","Username")}<input name="username" required minLength={3} maxLength={40} pattern="[a-zA-Z0-9][a-zA-Z0-9_.\-]{2,39}" dir="ltr" defaultValue={editing?.username}/></label><AccountContactFields email={editing?.email} phone={editing?.phone} lang={lang} submitted={contactSubmitted}/><label className="field">{t("نقش","Role")}<select value={role} onChange={e=>{setRole(e.target.value as Account['role']);setTeacher('');setSelectedStudent('')}}>{roles.filter(id=>superAdmin||id!=='admin').map(id=><option key={id} value={id}>{roleName(id)}</option>)}</select></label></div>
@@ -127,7 +128,7 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
  </div></section>;
 }
 export default function AdminPanel({local,me,superAdmin,displayName}:{local:boolean;me:string;superAdmin:boolean;displayName:string}){
- const [lang,setLang]=useState<'fa'|'en'>('fa'),[mobile,setMobile]=useState(false);const router=useRouter(),params=useSearchParams(),requested=params.get('section');
+ const [lang,setLang]=useBrowserPreference<'fa'|'en'>('mahela-language','fa','en');const [mobile,setMobile]=useState(false);const router=useRouter(),params=useSearchParams(),requested=params.get('section');
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const directory=useTeachers();
  const topbar=useRef<HTMLElement>(null);
@@ -142,7 +143,7 @@ export default function AdminPanel({local,me,superAdmin,displayName}:{local:bool
  },[]);
  const sections=[['overview',LayoutDashboard,t('پیشخوان مدیریت','Overview')],['users',Users,t('کاربران و دسترسی‌ها','Users & access')],['learners',BookOpen,t('پروندهٔ زبان‌آموزان','Learner records')],['teachers',GraduationCap,t('معلم‌ها','Teachers')],['requests',Inbox,t('صندوق درخواست‌ها','Request inbox')],['finance',Wallet,t('شهریه و سهم‌ها','Fees & commissions')]] as const;
  const tab=sections.some(([key])=>key===requested)?requested!:'overview';const navigate=(key:string)=>{setMobile(false);router.replace('/admin?section='+key,{scroll:false})};
- useEffect(()=>{setLang(localStorage.getItem('mahela-language')==='en'?'en':'fa')},[]);useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';localStorage.setItem('mahela-language',lang)},[lang]);
+ useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr'},[lang]);
  const brand=useCopyValue('site.brand',lang,'Classer');
  return <main dir={lang==='fa'?'rtl':'ltr'} className={'admin-shell'+(mobile?' admin-menu-open':'')}><button className="admin-menu-backdrop" aria-label={t('بستن فهرست','Close menu')} onClick={()=>setMobile(false)}/><aside className="admin-navigation"><Link target="_blank" rel="noopener noreferrer" className="admin-brand" href="/admin"><span><ShieldCheck size={24}/></span><div><strong>{brand}</strong><small>{t('مرکز مدیریت','ADMINISTRATION')}</small></div></Link><span className="admin-navigation-label">{t('مدیریت مجموعه','WORKSPACE')}</span><nav aria-label={t('بخش‌های مدیریت','Administration sections')}>{sections.map(([key,Icon,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18}/><span>{label}</span></button>)}</nav><div className="admin-navigation-content"><Palette size={20}/><strong>{t('استودیوی محتوای سایت','Site content studio')}</strong><p>{t('صفحهٔ اصلی، متن‌ها و هویت سایت','Homepage, copy and site identity')}</p><Link href="/admin/content">{t('ورود به استودیو','Open studio')}<ArrowUpRight size={15}/></Link></div><footer><span className="admin-avatar"><ProfileAvatar size={44}/></span><div><strong>{displayName}</strong><small>{superAdmin?t('مالک و سوپرادمین','Owner & super admin'):t('مدیر سایت','Site administrator')}</small></div></footer></aside><div className="admin-main"><header className="admin-topbar" ref={topbar}><div className="admin-breadcrumb"><button className="icon-button admin-menu-trigger" onClick={()=>setMobile(!mobile)} aria-label={t('فهرست مدیریت','Admin menu')}>{mobile?<X/>:<Menu/>}</button><Link href="/admin">{t('مدیریت سایت','Administration')}</Link><b>/</b><strong>{sections.find(([key])=>key===tab)?.[2]}</strong></div><div className="admin-topbar-actions"><button type="button" className="btn compact" onClick={()=>setLang(lang==='fa'?'en':'fa')}><Globe size={14}/>{lang==='fa'?'EN':'فارسی'}</button><Link className="btn compact" href="/" target="_blank" rel="noopener noreferrer">{t('دیدن سایت','View site')}<ArrowUpRight size={14}/></Link><AccountLinks local={local} lang={lang}/></div></header><div className="admin-page-content"><div className="admin-page-title"><div><span className="admin-eyebrow">{t('کنترل، هماهنگی و رشد','ORGANIZE · CONNECT · GROW')}</span><h1>{sections.find(([key])=>key===tab)?.[2]}</h1><p>{t('مدیریت یکپارچهٔ کاربران، کلاس‌ها، درخواست‌ها و امور مالی مجموعه.','Manage your users, teaching records, incoming requests and finances.')}</p></div><DashboardClock lang={lang}/></div>{tab==='overview'?<><AdminOverview lang={lang} superAdmin={superAdmin} onNavigate={navigate}/><ClassroomSettings/></>:tab==='users'?<Accounts me={me} superAdmin={superAdmin} teachers={directory.items} error={directory.error} lang={lang} initialAccount={params.get('account')??''} initialTeacher={params.get('teacher')??''} initialStudent={params.get('student')??''} profileOnly={params.get('profile')==='1'}/>:tab==='teachers'||tab==='learners'?<AdminDirectory lang={lang} key={tab} view={tab} teachers={directory.items} teacherError={directory.error} initialTeacher={params.get('teacher')??''} initialLearner={params.get('student')??''} superAdmin={superAdmin}/>:tab==='finance'?<AdminFinance lang={lang}/>:<AdminInbox lang={lang}/>}</div></div></main>;
 }

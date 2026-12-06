@@ -9,16 +9,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - run: npm run install:ci
       - run: npm test
       - run: npx --no-install tsc --noEmit
-      - name: Lint changed lines
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/lint-changed.mjs "$BASE_SHA"
+      - run: npm run lint -- --max-warnings 0

@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useId,useRef,useState} from 'react';
+import {useLayoutEffect,useEffectEvent,useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {Smile} from 'lucide-react';
 import type QuillType from 'quill';
@@ -8,17 +8,17 @@ import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
 import {safeLink} from '@/lib/blog';
 type Props={value:string;onChange:(value:string)=>void;lang?:string;maxLength?:number;disabled?:boolean;required?:boolean;placeholder?:string;label?:string;id?:string;compact?:boolean;onMedia?:()=>void};
 export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disabled=false,required=false,placeholder,label,id,compact=false,onMedia}:Props){
- const host=useRef<HTMLDivElement>(null),quill=useRef<QuillType|null>(null),last=useRef(value),latest=useRef(value),change=useRef(onChange),media=useRef(onMedia);latest.current=value;change.current=onChange;media.current=onMedia;
+ const host=useRef<HTMLDivElement>(null),quill=useRef<QuillType|null>(null),last=useRef(value),latest=useRef(value),change=useRef(onChange),media=useRef(onMedia);useLayoutEffect(()=>{latest.current=value;change.current=onChange;media.current=onMedia},[value,onChange,onMedia]);
  const delta=useRef<typeof Delta|null>(null);
  const [emojiHost,setEmojiHost]=useState<HTMLElement|null>(null);
  const emojiButton=useRef<HTMLButtonElement>(null),emojiOptions=useRef<HTMLDivElement>(null),emojiRange=useRef<{index:number;length:number}|null>(null);
  const emojiId=useId();
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
- useEffect(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
+ const install=useEffectEvent(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
  import('quill').then(({default:Quill,Delta})=>{if(!alive)return;
  if(!Quill.imports['formats/lessonImage']){
- const Block=Quill.import('blots/block/embed') as any;
+ const Block=Quill.import('blots/block/embed') as typeof import('quill/blots/block')['BlockEmbed'];
  class LessonImage extends Block{static blotName='lessonImage';static tagName='IMG';static create(v:MediaValue){const node=super.create() as HTMLImageElement;node.src=safeLink(v?.src)??'';node.alt=v?.caption??'';return node}static value(node:HTMLImageElement){return {src:node.getAttribute('src')??'',caption:node.alt}}}
  class LessonVideo extends Block{static blotName='lessonVideo';static tagName='VIDEO';static create(v:MediaValue){const node=super.create() as HTMLVideoElement;node.src=safeLink(v?.src)??'';node.controls=true;node.playsInline=true;node.preload='metadata';node.setAttribute('aria-label',v?.caption??'Video');return node}static value(node:HTMLVideoElement){return {src:node.getAttribute('src')??'',caption:node.getAttribute('aria-label')??''}}}
  Quill.register({'formats/lessonImage':LessonImage,'formats/lessonVideo':LessonVideo},true);
@@ -28,8 +28,8 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const toolbar=[['bold','italic'],[{header:[2,false]}],[{list:'ordered'},{list:'bullet'}],['blockquote','link'],['clean'],...(media.current?[['lessonImage','lessonVideo']]:[])];
  const q=new Quill(editor,{theme:'snow',bounds:wrapper,readOnly:disabled,placeholder:placeholder??t('اینجا بنویسید…','Write here…'),formats:['bold','italic','header','list','blockquote','link','lessonImage','lessonVideo'],modules:{toolbar:{container:toolbar,handlers:{lessonImage:()=>media.current?.(),lessonVideo:()=>media.current?.()}},history:{userOnly:true}}});
  quill.current=q;q.root.dir='auto';q.root.setAttribute('aria-label',label??t('ویرایشگر متن','Text editor'));q.root.setAttribute('aria-required',String(required));if(id)q.root.id=id;
- q.setContents(richDelta(latest.current) as any,'silent');last.current=latest.current;
- q.on('text-change',(_delta,_old,source)=>{if(source!=='user')return;const next=richStorage(q.getContents() as any);if(next.length>maxLength){q.setContents(richDelta(last.current) as any,'silent');setError(t('متن از حد مجاز طولانی‌تر است.','Text exceeds the allowed length.'));return}last.current=next;setError('');change.current(next)});
+ q.setContents(new Delta(richDelta(latest.current).ops),'silent');last.current=latest.current;
+ q.on('text-change',(_delta,_old,source)=>{if(source!=='user')return;const next=richStorage(q.getContents());if(next.length>maxLength){q.setContents(new Delta(richDelta(last.current).ops),'silent');setError(t('متن از حد مجاز طولانی‌تر است.','Text exceeds the allowed length.'));return}last.current=next;setError('');change.current(next)});
  for(const button of wrapper.querySelectorAll('button')){button.type='button';const key=button.className.replace('ql-','');const names:Record<string,string>={bold:'پررنگ',italic:'مورب',header:'عنوان',list:'فهرست',blockquote:'نقل قول',link:'پیوند',clean:'پاک‌کردن قالب',lessonImage:'افزودن عکس',lessonVideo:'افزودن ویدئو'};const name=lang==='fa'?(names[key]??key):key;button.setAttribute('aria-label',name);button.title=name}
  delta.current=Delta;
  emojiRange.current=null;
@@ -46,8 +46,9 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  setReady(true);
  }).catch(()=>{if(alive)setError(t('ویرایشگر بارگیری نشد؛ صفحه را تازه کنید.','Editor could not load. Refresh the page.'))});
  return()=>{alive=false;quill.current?.disable();quill.current=null;wrapper.replaceChildren()};
- },[lang,compact]);
- useEffect(()=>{const q=quill.current;if(q&&last.current!==value){const range=q.getSelection();q.setContents(richDelta(value) as any,'silent');last.current=value;if(range)q.setSelection(Math.min(range.index,Math.max(0,q.getLength()-1)),0,'silent')}},[value,ready]);
+ });
+ useEffect(()=>install(),[lang,compact]);
+ useEffect(()=>{const q=quill.current;if(q&&delta.current&&last.current!==value){const range=q.getSelection();q.setContents(new delta.current(richDelta(value).ops),'silent');last.current=value;if(range)q.setSelection(Math.min(range.index,Math.max(0,q.getLength()-1)),0,'silent')}},[value,ready]);
  useEffect(()=>{quill.current?.enable(!disabled&&!host.current?.closest('fieldset[disabled]'))},[disabled,ready,value]);
  useEffect(()=>{
   if(!emojiOpen)return;
