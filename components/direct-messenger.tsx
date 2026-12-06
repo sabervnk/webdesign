@@ -1,7 +1,7 @@
 'use client';
 import {readJson} from '@/lib/client-json';
-import {threadResponse,sentResponse,conversationsResponse,editedResponse} from '@/lib/client-response-schemas';
-import {notifyMessageChange} from '@/hooks/use-message-unread';
+import {threadResponse,sentResponse,editedResponse} from '@/lib/client-response-schemas';
+import {notifyMessageChange,useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
 import {useEffect,useRef,useState} from 'react';
 import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Search} from 'lucide-react';
 import {RichTextEditor} from './rich-text-editor';
@@ -193,26 +193,14 @@ function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;la
 
 const searchName=(name:string)=>name.toLowerCase().trim().replaceAll('ي','ی').replaceAll('ك','ک').replace(/[\s\u200c\u200d]+/g,' ');
 
-export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,lang='fa',onWorkspaceChange}:{
- students:Pick<Student,'id'|'name'>[];initialStudentId?:string;legacy?:Message[];teacherId?:string;lang?:Lang;onWorkspaceChange?:()=>void;
+export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,lang='fa',onWorkspaceChange,counts:sharedCounts}:{
+ students:Pick<Student,'id'|'name'>[];initialStudentId?:string;legacy?:Message[];teacherId?:string;lang?:Lang;onWorkspaceChange?:()=>void;counts?:ConversationCounts;
 }){
  const [selected,setSelected]=useState(initialStudentId??''),[query,setQuery]=useState('');
  const active=students.some(student=>student.id===selected)?selected:students[0]?.id;
- const [counts,setCounts]=useState<Record<string,{unread:number;available:boolean}>>({});
+ const activity=useMessageActivity(!sharedCounts&&!initialStudentId&&!!active,teacherId,true);
+ const counts=sharedCounts??activity.conversations??{};
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- async function refresh(){
-  try{
-   const r=await fetch('/api/messages'+(teacherId?'?teacherId='+encodeURIComponent(teacherId):''),{cache:'no-store'});
-   const j=await readJson(r,conversationsResponse);
-   setCounts(Object.fromEntries(j.conversations.map(c=>[c.id,c])));
-  }catch{}
- }
- useEffect(()=>{
-  const update=()=>{if(document.visibilityState==='visible')void refresh()};
-  update();const timer=setInterval(update,10000);
-  document.addEventListener('visibilitychange',update);
-  return()=>{clearInterval(timer);document.removeEventListener('visibilitychange',update)};
- },[teacherId]);
  if(!active)return <section className="panel"><p className="chat-empty">{t('ابتدا یک زبان‌آموز به فهرست اضافه کنید.','Add a student first.')}</p></section>;
  const visible=students.filter(student=>searchName(student.name).includes(searchName(query)));
  return <div className="direct-messaging-layout" dir={lang==='fa'?'rtl':'ltr'}>
@@ -230,7 +218,7 @@ export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,
    </div>
   </aside>}
   <section className="direct-conversation-panel">
-   <DirectConversation key={(teacherId??'own')+':'+active} studentId={active} teacherId={teacherId} lang={lang} onActivity={refresh} onWorkspaceChange={onWorkspaceChange}/>
+   <DirectConversation key={(teacherId??'own')+':'+active} studentId={active} teacherId={teacherId} lang={lang} onWorkspaceChange={onWorkspaceChange}/>
    {legacy.some(m=>m.studentId===active)&&<details className="legacy-message-notes">
     <summary>{t('یادداشت‌ها و پیش‌نویس‌های قبلی — ارسال نشده‌اند','Previous notes & drafts — not sent')}</summary>
     {legacy.filter(m=>m.studentId===active).map(m=><article key={m.id}><BlogContent content={m.text}/><time>{displayDate(m.date,lang,{day:'numeric',month:'short',year:'numeric'})}</time></article>)}

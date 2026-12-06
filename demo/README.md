@@ -1,6 +1,6 @@
 # Classer: original interface on Cloudflare Pages
 
-The demo now imports the actual application components directly from `app/` and `components/`. It imports all the original layout styles from `app/layout.tsx`. The public site, sticky header, teacher workspace, administrator workspace, learner panel, login form, profile editors and Quill editor are the originals, not separately rebuilt imitations.
+The demo now imports the actual application components directly from `app/` and `components/`. Public and common styles load with the entry page. The private panel and content studio styles load with their respective routes. The public site, sticky header, teacher workspace, administrator workspace, learner panel, login form, profile editors and Quill editor are the originals, not separately rebuilt imitations.
 
 Only the server connection is adapted: a browser Service Worker handles the application's existing `/api/` contracts using a dedicated IndexedDB database. This is a browser feature; it does **not** deploy a Cloudflare Worker or require R2, D1, a subscription or a payment card.
 

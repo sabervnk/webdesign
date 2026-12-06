@@ -15,3 +15,12 @@ export async function readJson<T>(response: Response, schema: z.ZodType<T>, fall
   if (!parsed.success) throw new Error('پاسخ سرور معتبر نیست. / Invalid server response.');
   return parsed.data;
 }
+
+export function localizedApiMessage(message: string, lang: 'fa' | 'en') {
+  const separator = message.indexOf(' / ');
+  if (separator < 0) return message;
+  const fa = message.slice(0, separator);
+  const en = message.slice(separator + 3);
+  const persian = /[\u0600-\u06ff]/;
+  return persian.test(fa) && en && !persian.test(en) ? (lang === 'en' ? en : fa) : message;
+}

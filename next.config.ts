@@ -10,8 +10,6 @@ const nextConfig: NextConfig = {
     {key:'Permissions-Policy',value:'camera=(), microphone=(), geolocation=()'},
     {key:'Content-Security-Policy',value:"object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"},
   ]}]},
-  serverExternalPackages: ['sql.js', '@netlify/blobs'],
-  typescript: {tsconfigPath: process.env.NEXT_PUBLIC_HOSTING_TARGET==='netlify'?'tsconfig.netlify.json':'tsconfig.json'},
 };
 
 export default nextConfig;

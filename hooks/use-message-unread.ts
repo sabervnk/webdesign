@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {readJson} from '@/lib/client-json';
-import {unreadResponse} from '@/lib/client-response-schemas';
+import {conversationsResponse,unreadResponse} from '@/lib/client-response-schemas';
 
 const changed='classer-messages-changed';
 
@@ -9,20 +9,39 @@ export function notifyMessageChange(){
  window.dispatchEvent(new Event(changed));
 }
 
+export type ConversationCounts=Record<string,{unread:number;available:boolean}>;
+type MessageActivity={messages:number;threads:number;conversations?:ConversationCounts};
+
 export function useMessageUnread(enabled=true,teacherId?:string){
- const [counts,setCounts]=useState({messages:0,threads:0});
+ return useMessageActivity(enabled,teacherId);
+}
+
+export function useMessageActivity(enabled:boolean,teacherId?:string,includeConversations=false){
+ const [counts,setCounts]=useState<MessageActivity>({messages:0,threads:0});
  useEffect(()=>{
   if(!enabled)return;
   const abort=new AbortController();
-  const url='/api/messages?'+new URLSearchParams({unread:'1',...(teacherId?{teacherId}:{})});
+  const params=new URLSearchParams(teacherId?{teacherId}:{});
+  if(!includeConversations)params.set('unread','1');
+  const url='/api/messages'+(params.size?'?'+params:'');
   let sequence=0;
   async function load(){
    if(document.visibilityState!=='visible')return;
    const request=++sequence;
    try{
     const response=await fetch(url,{cache:'no-store',signal:abort.signal});
-    const result=await readJson(response,unreadResponse);
-    if(!abort.signal.aborted&&request===sequence)setCounts(result);
+    if(includeConversations){
+     const {conversations}=await readJson(response,conversationsResponse);
+     if(abort.signal.aborted||request!==sequence)return;
+     setCounts({
+      messages:conversations.reduce((total,item)=>total+item.unread,0),
+      threads:conversations.filter(item=>item.unread>0).length,
+      conversations:Object.fromEntries(conversations.map(item=>[item.id,item])),
+     });
+    }else{
+     const result=await readJson(response,unreadResponse);
+     if(!abort.signal.aborted&&request===sequence)setCounts(result);
+    }
    }catch{}
   }
   void load();
@@ -35,6 +54,6 @@ export function useMessageUnread(enabled=true,teacherId?:string){
    events.forEach(event=>window.removeEventListener(event,load));
    document.removeEventListener('visibilitychange',load);
   };
- },[enabled,teacherId]);
+ },[enabled,teacherId,includeConversations]);
  return counts;
 }

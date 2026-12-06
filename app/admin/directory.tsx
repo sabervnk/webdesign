@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 
 import {useSiteConfirmation} from '@/components/site-confirmation';
 import {ProfileAvatar} from '@/components/profile-avatar';
@@ -9,7 +10,7 @@ import {CommissionSettings} from '@/components/commission-settings';
 import {Pagination,usePagination} from '@/components/pagination';
 import {displayDate} from '@/lib/date-display';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
-import {readJson,responseError} from '@/lib/client-json';
+import {readJson,responseError,localizedApiMessage} from '@/lib/client-json';
 import {financeResponse,type FinanceTeacher,type FinanceSession} from '@/lib/client-response-schemas';
 import {feeSplit,splitTotals} from '@/lib/finance';
 import {billable,currencies,formatMoney,levels,skillKeys} from '@/lib/model';
@@ -85,12 +86,12 @@ function TeacherRecord({teacher,finance,superAdmin,reload,lang}:{teacher:Directo
   <Breakdown lang={lang} sessions={finance?.sessions.filter(billable)??[]}/>
   {finance&&<CommissionSettings lang={lang} ownerId={teacher.id} onSaved={reload}/>}
   <div className="actions">
-   {teacher.publicId&&!!teacher.published&&<a className="btn" href={'/teachers/'+encodeURIComponent(teacher.publicId)} target="_blank" rel="noopener noreferrer">{t("پروفایل عمومی","Public profile")} <ArrowUpRight size={15}/></a>}
-   <a className="btn" href={'/admin?section=learners&teacher='+encodeURIComponent(teacher.id)}>{t("زبان‌آموزان این معلم","This teacher’s learners")}</a>
+   {teacher.publicId&&!!teacher.published&&<Link className="btn" href={'/teachers/'+encodeURIComponent(teacher.publicId)} target="_blank" rel="noopener noreferrer">{t("پروفایل عمومی","Public profile")} <ArrowUpRight size={15}/></Link>}
+   <Link className="btn" href={'/admin?section=learners&teacher='+encodeURIComponent(teacher.id)}>{t("زبان‌آموزان این معلم","This teacher’s learners")}</Link>
    <button type="button" className="btn" disabled={busy} data-action={teacher.active===0?'save':'warning'} onClick={()=>void change(teacher.active===0?'activate':'deactivate')}>{teacher.active===0?t("فعال‌سازی معلم","Activate teacher"):t("تعلیق معلم","Suspend teacher")}</button>
    {superAdmin&&<button type="button" className="btn danger" disabled={busy} data-action="danger" onClick={()=>void change('delete')}>{t("حذف معلم","Delete teacher")}</button>}
   </div>
-  {error&&<p className="form-error" role="alert">{error}</p>}
+  {error&&<p className="form-error" role="alert">{localizedApiMessage(error,lang)}</p>}
   {feedback&&<p role="status">{feedback}</p>}
  </div>;
 }
@@ -112,11 +113,11 @@ function LearnerRecord({student,teacher,sessions,lang}:{student:NonNullable<Dire
   </div>)}</dl>}
   <Breakdown lang={lang} sessions={sessions}/>
   <div className="actions">
-   <a className="btn" href={'/admin?section=teachers&teacher='+encodeURIComponent(teacher.id)}>{t("پروندهٔ معلم","Teacher record")} <ArrowUpRight size={15}/></a>
-   <a className="btn" href={student.accountId?'/admin?section=users&account='+encodeURIComponent(student.accountId):
+   <Link className="btn" href={'/admin?section=teachers&teacher='+encodeURIComponent(teacher.id)}>{t("پروندهٔ معلم","Teacher record")} <ArrowUpRight size={15}/></Link>
+   <Link className="btn" href={student.accountId?'/admin?section=users&account='+encodeURIComponent(student.accountId):
     '/admin?'+new URLSearchParams({section:'users',teacher:teacher.id,student:student.id})}>
     {student.accountId?t("حساب کاربری","User account"):t("ایجاد حساب ورود","Create login account")}
-   </a>
+   </Link>
   </div>
  </div>;
 }
@@ -180,7 +181,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
     <label className="field">{learners?t("زبان کلاس","Class language"):t("زبان تدریس","Teaching language")}<select value={language} onChange={event=>setLanguage(event.target.value)}><option value="">{t("همهٔ زبان‌ها","All languages")}</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][lang==='fa'?0:1]}</option>)}</select></label>
     <label className="field">{t("وضعیت","Status")}<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">{t("همه","All")}</option><option value="active">{t("فعال","Active")}</option><option value="suspended">{t("تعلیق‌شده","Suspended")}</option>{!learners&&<option value="unlinked">{t("بدون حساب ورود","No login account")}</option>}</select></label>
    </div>
-   {failure?<p role="alert" className="form-error">{failure}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<p className="admin-directory-empty">{t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters.")}</p>:<>
+   {failure?<p role="alert" className="form-error">{localizedApiMessage(failure,lang)}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<p className="admin-directory-empty">{t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters.")}</p>:<>
     <ul className="admin-directory-list">
      {rows.slice(page.start,page.end).map(row=>{
       const {teacher,student,ledger,sessions}=row,expanded=row.key===open;

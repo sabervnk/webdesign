@@ -4,7 +4,6 @@ import {getRecoveryMailConfig} from '@platform/recovery-config';
 import {createEmailRecovery,RecoveryRateLimit} from '@/lib/server/email-recovery';
 import {recoveryEmailSender} from '@/lib/server/recovery-mail';
 import {isVeryWeakPassword} from '@/lib/password-policy';
-import {POST as platformPost} from '@platform/auth-api';
 import {database} from '@/db/storage';
 import {json,payload,validOrigin,landing} from '@/lib/server/access';
 import {accountSession,allowAttempt,digest,expiredCookie,hashPassword,issueSession,passwordValid,sessionToken,usernameValid,verifyPassword,type AccountRow} from '@/lib/server/accounts';
@@ -14,7 +13,6 @@ const badPassword=()=>json({error:'رمز عبور باید ۸ تا ۱۲۸ نو�
 const weakPassword=()=>json({error:'رمز خیلی ضعیف است. رمز قوی‌تری انتخاب کنید. / Choose a stronger password.'},400);
 function withCookie(body:unknown,cookie:string){return Response.json(body,{headers:{'Set-Cookie':cookie,'Cache-Control':'private, no-store'}})}
 export async function POST(r:Request,{params}:{params:Promise<{action:string}>}){
- if(process.env.NEXT_PUBLIC_HOSTING_TARGET==='netlify')return platformPost(r,{params});
  if(!validOrigin(r))return json({},403);
  const {action}=await params;
  try{

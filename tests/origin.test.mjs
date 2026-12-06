@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mutationOriginAllowed} from '../lib/server/origin.ts';
-const trusted='https://missmahta.netlify.app';
+const trusted='https://classer.sabervanaki.ir';
 test('mutations fail closed and do not trust attacker-controlled request hosts',()=>{
  const allowed=(headers={},url=trusted)=>mutationOriginAllowed(new Request(url,{method:'POST',headers}),trusted);
  assert.equal(allowed(),false);

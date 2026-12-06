@@ -33,7 +33,7 @@ export async function DELETE(r:Request){
   if(typeof b.teacherId==='string'&&typeof b.studentId==='string'&&b.teacherId.length<=160&&b.studentId.length<=80&&b.teacherId&&b.studentId){const status=await removeIdentity('',u.id,{teacherId:b.teacherId,studentId:b.studentId});return json({deleted:status===200},status)}
   if(typeof b.id!=='string'||!b.id||b.id.length>160)return json({},400);
   const status=await removeIdentity(b.id,u.id);
-  return json(status===200?{deleted:true}:{error:status===403?'حساب مالک یا حساب خودتان قابل حذف نیست.':'کاربر پیدا نشد.'},status);
+  return json(status===200?{deleted:true}:{error:status===403?'حساب مالک یا حساب خودتان قابل حذف نیست. / The owner account and your own account cannot be deleted.':'کاربر پیدا نشد. / User not found.'},status);
  }catch(e){return requestFailure(e,'حذف کاربر انجام نشد. / Could not delete the user.')}
 }
 export async function POST(r:Request){
@@ -83,7 +83,7 @@ export async function PATCH(r:Request){
   if(b.action==='deactivate'||b.action==='activate'){
    const active=b.action==='activate'?1:0;
    const changed=await db.prepare('UPDATE classer_accounts SET active=?,epoch=epoch+1 WHERE id=? AND epoch=?').bind(active,a.id,a.epoch).run();
-   if(!changed.meta.changes)return json({error:'وضعیت حساب تغییر کرده است. دوباره تلاش کنید.'},409);
+   if(!changed.meta.changes)return json({error:'وضعیت حساب تغییر کرده است. دوباره تلاش کنید. / The account changed. Try again.'},409);
    return json({saved:true});
   }
   const v=values.safeParse(b);

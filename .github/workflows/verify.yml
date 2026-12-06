@@ -16,6 +16,7 @@ jobs:
           node-version: '24'
       - run: npm run install:ci
       - run: npm test
+      - run: npx --no-install tsc --noEmit
       - name: Lint changed lines
         if: github.event_name == 'pull_request'
         env:
