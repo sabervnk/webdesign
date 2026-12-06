@@ -18,5 +18,5 @@ export function AdminOverview({superAdmin,onNavigate,lang='fa'}:{superAdmin:bool
  <ul>{data.contactChanges.map(change=><li key={change.id}><strong dir="auto">{change.name}</strong>
  <span>{change.field==='email'?t('ایمیل تغییر کرد','Email changed'):t('شمارهٔ موبایل تغییر کرد','Mobile changed')}</span>
  <time dateTime={change.at}>{formatSiteDate(change.at,lang,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Tehran'})}</time></li>)}</ul>
- </section>}<AdminFinanceSummary/></div>;
+ </section>}<AdminFinanceSummary lang={lang}/></div>;
 }

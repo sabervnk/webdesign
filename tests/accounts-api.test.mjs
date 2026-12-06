@@ -193,17 +193,25 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   assert.equal((await request('/api/referrals','POST',{id:inquiry.id,version:1},teacherCookie)).status,404);
   assert.equal((await request('/api/admin/requests','PUT',{id:inquiry.id,version:1,status:'reviewing',action:'forward'},teacherCookie)).status,403);
   await ok(await request('/api/admin/requests','PUT',{id:inquiry.id,version:1,status:'reviewing',adminNote:'First private note'},admin));
-  const referred=await ok(await request('/api/admin/requests','PUT',{id:inquiry.id,version:2,status:'reviewing',adminNote:'Second private note',action:'forward',commissionPercent:25},admin));
+  const referred=await ok(await request('/api/admin/requests','PUT',{id:inquiry.id,version:2,status:'closed',adminNote:'Second private note',action:'forward',commissionPercent:25},admin));
+  assert.equal(referred.request.status,'reviewing');
+  assert(!referred.request.events.some(event=>event.type==='status:closed'));
+  const search=await ok(await request('/api/admin/requests?page=1&q='+inquiry.id.slice(0,8),'GET',undefined,admin));
+  assert.equal(search.total,1);assert.equal(search.requests[0].id,inquiry.id);
+  assert.equal((await ok(await request('/api/referrals?pending=1','GET',undefined,teacherCookie))).count,1);
   assert.equal(referred.request.email,'referred@example.com');assert.equal(referred.request.notes.length,2);assert.equal(referred.request.events.at(-1).type,'forwarded');
   const visibleReferrals=await ok(await request('/api/referrals','GET',undefined,teacherCookie));assert.equal(visibleReferrals.requests.length,1);assert(!JSON.stringify(visibleReferrals).includes('private note'));assert(!JSON.stringify(visibleReferrals).includes('notes'));
   const wrongTeacher={'oai-authenticated-user-id':'legacy-teacher','oai-authenticated-user-email':'legacy@example.com'};
   assert.equal((await ok(await request('/api/referrals','GET',undefined,wrongTeacher))).requests.length,0);assert.equal((await request('/api/referrals','POST',{id:inquiry.id,version:3},wrongTeacher)).status,404);
   const slot={...schedule,time:'20:00'};
+  assert.deepEqual((await ok(await request('/api/referrals?'+new URLSearchParams({preview:JSON.stringify(slot)}),'GET',undefined,teacherCookie))).conflicts,[]);
   await ok(await request('/api/referrals','PUT',{id:inquiry.id,version:3,action:'propose',slot,note:'New time for this class'},teacherCookie));
   assert.equal((await request('/api/referrals','POST',{id:inquiry.id,version:4},teacherCookie)).status,409);
   const pendingBooking=await ok(await request('/api/student/booking-requests','GET',undefined,learnerCookie));
   assert.equal(pendingBooking.requests[0].proposalNote,'New time for this class');
+  assert.equal((await ok(await request('/api/student/booking-requests?pending=1','GET',undefined,learnerCookie))).pending,true);
   await ok(await request('/api/student/booking-requests','PUT',{id:inquiry.id,version:4,accept:true},learnerCookie));
+  assert.equal((await ok(await request('/api/student/booking-requests?pending=1','GET',undefined,learnerCookie))).pending,false);
   const imported=await ok(await request('/api/referrals','POST',{id:inquiry.id,version:5},teacherCookie),201);
   const bookingDashboard=await ok(await request('/api/student','GET',undefined,learnerCookie));
   assert(bookingDashboard.sessions.filter(session=>session.time===slot.time).length>2);
@@ -221,6 +229,10 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   await ok(await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:15,version:1,students:{[imported.studentId]:20},sessions:{[classId]:32.5}},limited));
   book=await ok(await request('/api/workspace','GET',undefined,teacherCookie));assert.equal(book.data.sessions[0].commissionPercent,32.5);
   const perClass=(await ok(await request('/api/admin/finance?ownerId='+teacherCreated.id,'GET',undefined,limited))).teachers[0];assert.equal(perClass.sessions[0].split.admin,Math.round(perClass.sessions[0].rate*.325));assert.equal(perClass.policy.sessions[classId],32.5);
+  const reserved=perClass.sessions.find(session=>session.id===bookedSessions[0].id);
+  assert.equal(reserved.commissionPercent,25,'commission from the referral survives changes to the teacher and student rates');
+  const overviewFinance=await ok(await request('/api/admin/finance?view=summary','GET',undefined,limited));
+  assert.deepEqual(Object.keys(overviewFinance).sort(),['due','paid']);
   assert.equal((await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:15,version:2,students:{},sessions:{missing:10}},limited)).status,400);
   assert.equal((await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:15,version:2,students:{},sessions:{[classId]:101}},limited)).status,400);
   const settled={...book.data.sessions[0],commissionPercent:0,paid:true,paidAt:new Date().toISOString()};
@@ -228,7 +240,7 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   await ok(await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:50,version:2,students:{}},admin));
   book=await ok(await request('/api/workspace','GET',undefined,teacherCookie));assert.equal(book.data.sessions[0].commissionPercent,32.5,'paid share remains immutable');
   book.data.sessions[0].notes=[{id:crypto.randomUUID(),text:'Separate dated note',createdAt:new Date().toISOString()}];
-  book=await ok(await request('/api/workspace','PUT',{version:book.version,data:book.data},teacherCookie));assert.equal(book.data.sessions[0].notes.length,1);
+  book=await ok(await request('/api/workspace','PUT',{version:book.version,patch:{fields:{},sessions:{upsert:[book.data.sessions[0]],removed:[]}}},teacherCookie));assert.equal(book.data.sessions[0].notes.length,1);
   assert.equal((await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:50,version:3,students:{},sessions:{[classId]:10}},limited)).status,409,'settled class commission cannot be rewritten');
   const report=await ok(await request('/api/admin/finance','GET',undefined,admin));const row=report.teachers.find(t=>t.id===teacherCreated.id).sessions[0];assert.equal(row.split.admin,Math.round(row.rate*.325));assert(!JSON.stringify(report).includes('Separate dated note'));
 

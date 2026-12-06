@@ -57,7 +57,7 @@ const inquiry = person.extend({
   updatedAt: string,
   version: number,
 });
-export const inboxResponse = z.object({requests: z.array(inquiry)});
+export const inboxResponse = z.object({requests:z.array(inquiry),total:z.number().optional(),counts:z.record(z.string(),z.number()).optional()});
 export const inquiryResponse = z.object({request: inquiry});
 export const overviewResponse = z.object({
   newLearners:z.array(z.object({id:string,name:string,at:string})).optional(),

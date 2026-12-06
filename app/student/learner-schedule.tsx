@@ -11,50 +11,59 @@ import {formatMoney} from '@/lib/model';
 import {calendarDays,calendarMonth,calendarWeekStart,type LearnerCalendar} from '@/lib/learner-calendar';
 import type {LearnerSession} from '@/lib/learner-dashboard';
 
-const digits=new Intl.NumberFormat('fa-IR');
-export function learnerDate(day:string,calendar:LearnerCalendar,options:Intl.DateTimeFormatOptions={weekday:'long',day:'numeric',month:'long',year:'numeric'}){
- return displayDate(day,'fa',{calendar,...options});
+type Lang='fa'|'en';
+const locale=(lang:Lang)=>lang==='fa'?'fa-IR':'en-GB';
+const translate=(lang:Lang)=>(fa:string,en:string)=>lang==='fa'?fa:en;
+export function learnerDate(day:string,calendar:LearnerCalendar,options:Intl.DateTimeFormatOptions={weekday:'long',day:'numeric',month:'long',year:'numeric'},lang:Lang='fa'){
+ return displayDate(day,lang,{calendar,...options});
 }
-const localTime=(time:string)=>time.replace(/\d/g,digit=>digits.format(Number(digit)));
+const localTime=(time:string,lang:Lang)=>lang==='en'?time:time.replace(/\d/g,digit=>'۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
 export function learnerSessionState(session:LearnerSession){
  return session.suspended?'paused':session.status;
 }
-const statusText={held:'برگزارشده',cancelled:'لغوشده',paused:'معلق',scheduled:'برنامه‌ریزی‌شده'};
+const statuses={
+ fa:{held:'برگزارشده',cancelled:'لغوشده',paused:'معلق',scheduled:'برنامه‌ریزی‌شده'},
+ en:{held:'Completed',cancelled:'Cancelled',paused:'Paused',scheduled:'Scheduled'},
+};
 function endTime(session:LearnerSession){
  const [hour,minute]=session.time.split(':').map(Number);
  const end=hour*60+minute+session.duration;
  return String(Math.floor(end/60)%24).padStart(2,'0')+':'+String(end%60).padStart(2,'0');
 }
 
-export function LearnerSessionCard({session,calendar,showDate=false,onChange}:{session:LearnerSession;calendar:LearnerCalendar;showDate?:boolean;onChange?:()=>void}){
+export function LearnerSessionCard({session,calendar,showDate=false,onChange,lang='fa'}:{session:LearnerSession;calendar:LearnerCalendar;showDate?:boolean;onChange?:()=>void;lang?:Lang}){
+ const t=translate(lang),digits=new Intl.NumberFormat(locale(lang));
  const state=learnerSessionState(session),online=session.type==='online',Icon=online?Video:MapPin;
  return <article className="learner-lesson" data-status={state}>
   <div className="learner-lesson-top">
    <span className="learner-lesson-icon"><Icon size={18} aria-hidden="true"/></span>
-   <div><h3>{online?'کلاس آنلاین':'کلاس حضوری'}</h3>
-    {showDate&&<p>{learnerDate(session.date,calendar,{weekday:'long',day:'numeric',month:'long'})}</p>}
+   <div><h3>{online?t('کلاس آنلاین','Online class'):t('کلاس حضوری','In-person class')}</h3>
+    {showDate&&<p>{learnerDate(session.date,calendar,{weekday:'long',day:'numeric',month:'long'},lang)}</p>}
    </div>
-   <span className="learner-status" data-status={state}>{statusText[state]}</span>
+   <span className="learner-status" data-status={state}>{statuses[lang][state]}</span>
   </div>
   <div className="learner-lesson-time"><Clock size={15} aria-hidden="true"/>
-   <span>ساعت <bdi dir="ltr">{localTime(session.time)} – {localTime(endTime(session))}</bdi></span>
-   <span>مدت {digits.format(session.duration)} دقیقه</span>
+   <span>{t('ساعت','Time')} <bdi dir="ltr">{localTime(session.time,lang)} – {localTime(endTime(session),lang)}</bdi></span>
+   <span>{t('مدت','Duration')} {digits.format(session.duration)} {t('دقیقه','min')}</span>
   </div>
   <footer>
-   <span>{session.billable&&!session.paid?'قابل پرداخت · ':session.paid?'تسویه‌شده · ':session.status==='cancelled'?'بدون هزینه · ':'شهریهٔ جلسه · '}
-    {formatMoney(session.status==='cancelled'&&!session.billable&&!session.paid?0:session.rate,session.currency)}</span>
-   <Link className="btn compact" href={'/student?view=files&session='+encodeURIComponent(session.id)}><FolderOpen size={15} aria-hidden="true"/>فایل‌های جلسه</Link>
+   <span>{session.billable&&!session.paid?t('قابل پرداخت','Due'):session.paid?t('تسویه‌شده','Paid'):session.status==='cancelled'?t('بدون هزینه','No fee'):t('شهریهٔ جلسه','Class fee')}
+     · {formatMoney(session.status==='cancelled'&&!session.billable&&!session.paid?0:session.rate,session.currency,lang)}</span>
+   <Link className="btn compact" href={'/student?view=files&session='+encodeURIComponent(session.id)}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌های جلسه','Session files')}</Link>
   </footer>
-  {session.cancellationNote&&<p className="small muted" dir="auto">دلیل لغو · {session.cancellationNote}</p>}
-  {onChange&&<StudentCancelClass session={session} id={session.id} onComplete={onChange}/>}
+  {session.cancellationNote&&<p className="small muted" dir="auto">{t('دلیل لغو','Cancellation reason')} · {session.cancellationNote}</p>}
+  {onChange&&<StudentCancelClass session={session} id={session.id} onComplete={onChange} lang={lang}/>}
  </article>;
 }
 
 type Mode='week'|'month'|'list';
-const modes=[['week','هفته',CalendarRange],['month','ماه',Calendar],['list','فهرست',List]] as const;
-const weekdays=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+const modes=[['week','هفته','Week',CalendarRange],['month','ماه','Month',Calendar],['list','فهرست','List',List]] as const;
+const weekdays={fa:['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'],en:['Saturday','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday']};
 
-export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:LearnerSession[];calendar:LearnerCalendar;today:string;onChange:()=>void}){
+export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{sessions:LearnerSession[];calendar:LearnerCalendar;today:string;onChange:()=>void;lang?:Lang}){
+ const t=translate(lang),digits=new Intl.NumberFormat(locale(lang));
+ const dateLabel=(day:string,options?:Intl.DateTimeFormatOptions)=>learnerDate(day,calendar,options,lang);
+ const Previous=lang==='fa'?ChevronRight:ChevronLeft,Next=lang==='fa'?ChevronLeft:ChevronRight;
  const [selected,setSelected]=useState(today);
  const [mode,setMode]=useState<Mode>('week');
  const [filter,setFilter]=useState('');
@@ -81,8 +90,8 @@ export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:Lea
   shownDays.set(session.date,day);
  }
  const dayPage=usePagination(selectedSessions.length,selected+'|'+filter);
- const monthLabel=learnerDate(selected,calendar,{month:'long',year:'numeric'});
- const dayLabel=(day:string)=>learnerDate(day,calendar,{day:'numeric',month:'long'});
+ const monthLabel=dateLabel(selected,{month:'long',year:'numeric'});
+ const dayLabel=(day:string)=>dateLabel(day,{day:'numeric',month:'long'});
  function move(direction:number){
   setSelected(mode==='week'?shiftDay(selected,7*direction):
    direction===1?month.next:calendarMonth(shiftDay(month.first,-1),calendar).first);
@@ -90,55 +99,55 @@ export function LearnerSchedule({sessions,calendar,today,onChange}:{sessions:Lea
 
  return <section className="learner-schedule">
   <header className="learner-section-heading schedule-heading">
-   <div className="schedule-heading-title"><span><CalendarDays size={22} aria-hidden="true"/></span><h2>برنامهٔ کلاس‌ها</h2></div>
-   <div className="learner-segments" role="group" aria-label="نمای برنامه">{modes.map(([key,label,Icon])=>
-    <button type="button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}><Icon size={16} aria-hidden="true"/>{label}</button>)}</div>
+   <div className="schedule-heading-title"><span><CalendarDays size={22} aria-hidden="true"/></span><h2>{t('برنامهٔ کلاس‌ها','Class schedule')}</h2></div>
+   <div className="learner-segments" role="group" aria-label={t('نمای برنامه','Schedule view')}>{modes.map(([key,fa,en,Icon])=>
+    <button type="button" key={key} aria-pressed={mode===key} onClick={()=>setMode(key)}><Icon size={16} aria-hidden="true"/>{t(fa,en)}</button>)}</div>
   </header>
   <div className="learner-schedule-toolbar">
    {mode!=='list'&&<div className="learner-calendar-nav">
-    <strong aria-live="polite">{mode==='week'?dayLabel(week)+' تا '+dayLabel(shiftDay(week,6)):monthLabel}</strong>
+    <strong aria-live="polite">{mode==='week'?dayLabel(week)+t(' تا ',' to ')+dayLabel(shiftDay(week,6)):monthLabel}</strong>
     <div className="schedule-nav-buttons">
-     <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ قبل':'ماه قبل'} onClick={()=>move(-1)}><ChevronRight size={17}/></button>
-     <button className="btn compact" type="button" onClick={()=>setSelected(today)}>امروز</button>
-     <button className="btn compact" type="button" aria-label={mode==='week'?'هفتهٔ بعد':'ماه بعد'} onClick={()=>move(1)}><ChevronLeft size={17}/></button>
+     <button className="btn compact" type="button" aria-label={mode==='week'?t('هفتهٔ قبل','Previous week'):t('ماه قبل','Previous month')} onClick={()=>move(-1)}><Previous size={17}/></button>
+     <button className="btn compact" type="button" onClick={()=>setSelected(today)}>{t('امروز','Today')}</button>
+     <button className="btn compact" type="button" aria-label={mode==='week'?t('هفتهٔ بعد','Next week'):t('ماه بعد','Next month')} onClick={()=>move(1)}><Next size={17}/></button>
     </div>
    </div>}
-   <label className="learner-filter"><span>وضعیت جلسه</span><select value={filter} onChange={event=>setFilter(event.target.value)}>
-    <option value="">همهٔ وضعیت‌ها</option>
-    {Object.entries(statusText).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+   <label className="learner-filter"><span>{t('وضعیت جلسه','Class status')}</span><select value={filter} onChange={event=>setFilter(event.target.value)}>
+    <option value="">{t('همهٔ وضعیت‌ها','All statuses')}</option>
+    {Object.entries(statuses[lang]).map(([key,label])=><option key={key} value={key}>{label}</option>)}
    </select></label>
   </div>
   {mode==='list'?<div className="learner-agenda">
    {[...shownDays].map(([day,items])=><section key={day}>
-    <h3>{learnerDate(day,calendar,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
-    <div className="learner-lessons">{items.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange}/>)}</div>
+    <h3>{dateLabel(day,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</h3>
+    <div className="learner-lessons">{items.map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange} lang={lang}/>)}</div>
    </section>)}
-   <Pagination value={agendaPage}/>
-   {!daysBySession.size&&<p className="learner-empty">جلسه‌ای با این وضعیت پیدا نشد.</p>}
+   <Pagination value={agendaPage} lang={lang}/>
+   {!daysBySession.size&&<p className="learner-empty">{t('جلسه‌ای با این وضعیت پیدا نشد.','No classes match this status.')}</p>}
   </div>:<>
    <div className="learner-calendar" data-mode={mode}>
-    <div className="learner-calendar-weekdays" aria-hidden="true">{weekdays.map(label=><span key={label}>{label}</span>)}</div>
+    <div className="learner-calendar-weekdays" aria-hidden="true">{weekdays[lang].map(label=><span key={label}>{label}</span>)}</div>
     <div className="learner-calendar-grid">{days.map(day=>{
      const items=daysBySession.get(day)??[],outside=mode==='month'&&(day<month.first||day>=month.next);
      return <button type="button" key={day} aria-pressed={selected===day} aria-current={day===today?'date':undefined}
-      aria-label={learnerDate(day,calendar)+'، '+digits.format(items.length)+' کلاس'} data-outside={outside} data-has-lessons={items.length>0}
+      aria-label={dateLabel(day)+', '+digits.format(items.length)+' '+t('کلاس',items.length===1?'class':'classes')} data-outside={outside} data-has-lessons={items.length>0}
       onClick={()=>setSelected(day)}>
-      <span className="schedule-day-head"><b>{learnerDate(day,calendar,{day:'numeric'})}</b></span>
-      {!!items.length&&<span className="learner-day-count">{digits.format(items.length)} کلاس</span>}
+      <span className="schedule-day-head"><b>{dateLabel(day,{day:'numeric'})}</b></span>
+      {!!items.length&&<span className="learner-day-count">{digits.format(items.length)} {t('کلاس',items.length===1?'class':'classes')}</span>}
       {mode==='week'&&items.slice(0,2).map(item=><span key={item.id} className="learner-day-slot" data-status={learnerSessionState(item)}
-       title={statusText[learnerSessionState(item)]}>ساعت <bdi dir="ltr">{localTime(item.time)}</bdi></span>)}
+       title={statuses[lang][learnerSessionState(item)]}>{t('ساعت','Time')} <bdi dir="ltr">{localTime(item.time,lang)}</bdi></span>)}
      </button>;
     })}</div>
    </div>
    <div className="learner-selected-day" aria-live="polite">
     <header className="schedule-day-title">
      <span className="schedule-day-icon"><CalendarDays size={20} aria-hidden="true"/></span>
-     <div><p>جلسه‌های روز انتخاب‌شده</p><h3><time dateTime={selected}>{learnerDate(selected,calendar)}</time></h3></div>
-     <span className="schedule-day-total">{digits.format(selectedSessions.length)} کلاس</span>
+     <div><p>{t('جلسه‌های روز انتخاب‌شده','Classes on the selected day')}</p><h3><time dateTime={selected}>{dateLabel(selected)}</time></h3></div>
+     <span className="schedule-day-total">{digits.format(selectedSessions.length)} {t('کلاس',selectedSessions.length===1?'class':'classes')}</span>
     </header>
-    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange}/>)}</div>:
-     <p className="learner-empty">{filter?'در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.':'برای این روز جلسه‌ای ثبت نشده است.'}</p>}
-    <Pagination value={dayPage}/>
+    {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange} lang={lang}/>)}</div>:
+     <p className="learner-empty">{filter?t('در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.','No classes match this status on the selected day.'):t('برای این روز جلسه‌ای ثبت نشده است.','No classes are scheduled for this day.')}</p>}
+    <Pagination value={dayPage} lang={lang}/>
    </div>
   </>}
  </section>;

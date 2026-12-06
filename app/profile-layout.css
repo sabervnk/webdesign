@@ -163,3 +163,9 @@
 .booking-schedule-controls input{inline-size:100%;min-inline-size:0}
 .booking-first-date{display:flex;align-items:center;gap:6px;margin:0;color:var(--primary);font-size:.85rem}
 @media(max-width:370px){.booking-frequency button{gap:5px;padding:7px}.booking-frequency button small{font-size:.72rem}}
+.booking-pagination{justify-content:center;gap:12px;flex-wrap:wrap;padding:12px}
+.booking-pagination [aria-current="page"]{min-inline-size:1.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.referral-cards article{min-inline-size:0;overflow-wrap:anywhere}
+.referral-cards .booking-timing .form-error{margin-block:8px}
+
+#class-referrals{scroll-margin-block-start:96px}

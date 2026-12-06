@@ -9,13 +9,29 @@ import PublicSite from './public-site';
 import {publicCatalogue,articleSummary,articleView,profileView,type ArticleRow,type ProfileRow} from '@/lib/server/catalogue';
 import {identity,siteOrigin} from '@/lib/server/access';
 import {database} from '@/db/storage';
-import {sampleTeachers,sampleArticles,type Catalogue} from '@/lib/catalogue';
+import {type Catalogue} from '@/lib/catalogue';
 export async function PublicPage({view,id}:{view:'home'|'teachers'|'teacher'|'blog'|'article'|'contact',id?:string}){
  let data:Catalogue;
  let videoUrl:string|undefined;
  try{
-  const h=await headers();data=await publicCatalogue((await identity(new Request(siteOrigin,{headers:h})))?.isAdmin||false);
+  const h=await headers();
+  const isAdmin=(await identity(new Request(siteOrigin,{headers:h})))?.isAdmin||false;
+  const limits={
+   home:{teacherLimit:3,articleLimit:3,registeredLimit:3},
+   teachers:{articleLimit:0},
+   blog:{registeredLimit:0},
+  };
+  data=view==='home'||view==='teachers'||view==='blog'?await publicCatalogue(isAdmin,limits[view]):{teachers:[],articles:[],isAdmin};
   const db=database();let teacherId=view==='teacher'?id:undefined;
+  if(view==='home'){
+   const known=new Set(data.teachers.map(teacher=>teacher.id));
+   const authors=[...new Set(data.articles.map(article=>article.teacherId))].filter(id=>!known.has(id));
+   if(authors.length){
+    const rows=await db.prepare(`SELECT * FROM teacher_public_profiles WHERE id IN (${authors.map(()=>'?').join(',')})
+     AND published=1 AND ${teachingOwner('teacher_public_profiles.owner_id')}`).bind(...authors).all<ProfileRow>();
+    data.teachers.push(...rows.results.map(row=>publicTeachingProfile(profileView(row))));
+   }
+  }
   if(view==='article'&&id){
    const row=await db.prepare(`SELECT a.* FROM teacher_articles a INNER JOIN teacher_public_profiles p ON p.id=a.teacher_id WHERE a.id=? AND a.status='published' AND p.published=1 AND ${teachingOwner('p.owner_id')}`).bind(id).first<ArticleRow>();
    if(row){const full=articleView(row);teacherId=full.teacherId;data.articles=[full,...data.articles.filter(a=>a.id!==id)]}

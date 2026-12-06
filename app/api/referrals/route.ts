@@ -1,3 +1,4 @@
+import {pendingReferrals} from '@/lib/server/catalogue';
 import {bookableSlot,bookingConflicts,bookingReviewSchema,bookingSlotSchema,scheduleBookedClass} from '@/lib/booking-request';
 import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {tehranDay} from '@/lib/session-policy';
@@ -12,7 +13,16 @@ import {RequestError,requestFailure} from '@/lib/server/http';
 export const dynamic='force-dynamic';
 export async function GET(r:Request){const u=await teacherIdentity(r);if(!u)return json({},401);try{
  const db=database();
- const date=new URL(r.url).searchParams.get('proposalDate');
+ const params=new URL(r.url).searchParams,date=params.get('proposalDate');
+ if(params.has('pending'))return json({count:await pendingReferrals(u.id)});
+ const preview=params.get('preview');
+ if(preview){
+  let value:unknown;try{value=JSON.parse(preview)}catch{return json({},400)}
+  const slot=bookingSlotSchema.safeParse(value),today=tehranDay();
+  if(!slot.success||!slot.data.weekdays||!bookableSlot(slot.data,today))return json({},400);
+  const w=await financialWorkspace(u.id);
+  return w&&!w.data.demo?json({conflicts:bookingConflicts(w.data,slot.data,today).slice(0,4)}):json({},404);
+ }
  if(date){const w=await financialWorkspace(u.id);if(!w||w.data.demo)return json({},404);const day=classroomProposalDay(w.data,tehranDay(),date);return day?json(day):json({},400);}
  const rows=await db.prepare("SELECT i.id,i.data,i.version,i.created_at,i.status FROM site_inquiries i JOIN teacher_public_profiles p ON p.id=json_extract(i.data,'$.teacherId') WHERE p.owner_id=? AND json_extract(i.data,'$.teacherOwnerId')=? AND json_extract(i.data,'$.forwardedAt') IS NOT NULL ORDER BY i.updated_at DESC LIMIT 500").bind(u.id,u.id).all<{id:string;data:string;version:number;created_at:string;status:string}>();
  const w=await financialWorkspace(u.id);

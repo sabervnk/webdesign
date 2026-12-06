@@ -1,3 +1,4 @@
+import {pendingReferrals} from '@/lib/server/catalogue';
 import {attachmentStorage,libraryActionSchema,libraryFiles,libraryFolder,libraryReport,updateLibrary} from '@/lib/class-library';
 import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {database,bucket,deleteVideo,readVideo} from '@/db/storage';
@@ -59,13 +60,14 @@ export async function GET(r:Request){
    const record=await database().prepare('SELECT data FROM teacher_workspaces WHERE owner_id=?').bind(user.id).first<{data:string}>();
    return json({updates:record?classroomUpdates(JSON.parse(record.data),'teacher'):[]});
   }
-  if(new URL(r.url).searchParams.has('pending')){
+  const params=new URL(r.url).searchParams;
+  if(params.has('pending')){
    const teacher=await teacherIdentity(r);
    if(!teacher)return json({},403);
-   const [settings,count]=await Promise.all([getClassroomSettings(),database().prepare(
+   const [settings,count,referrals]=await Promise.all([getClassroomSettings(),database().prepare(
     "SELECT count(*) AS total FROM teacher_workspaces w,json_each(w.data,'$.classRequests') r WHERE w.owner_id=? AND json_extract(r.value,'$.status')='pending' AND COALESCE(json_extract(r.value,'$.hidden'),0)=0"
-   ).bind(teacher.id).first<{total:number}>()]);
-   return json({count:settings.requests?(count?.total??0):0});
+   ).bind(teacher.id).first<{total:number}>(),params.has('referrals')?pendingReferrals(teacher.id):undefined]);
+   return json({count:settings.requests?(count?.total??0):0,referrals});
   }
   const context=await scope(r),{actor,ownerId,studentId,url,settings,library}=context;
   const proposalDate=url.searchParams.get('proposalDate');

@@ -1,15 +1,49 @@
 'use client';
 import {readJson} from '@/lib/client-json';
-import {financeResponse,type FinanceSession,type FinanceTeacher} from '@/lib/client-response-schemas';
+import {financeResponse,type FinanceTeacher} from '@/lib/client-response-schemas';
 import {displayDate as formatSiteDate} from '@/lib/date-display';
 import {CommissionSettings} from './commission-settings';
-import {useState,useEffect} from 'react';
-import {FeeBreakdown,FeeSummary} from './fee-breakdown';
+import {useState,useEffect,useCallback} from 'react';
+import {FeeBreakdown,FeeSummary,FeeTotals} from './fee-breakdown';
 import {billable} from '@/lib/model';
-export function AdminFinanceSummary(){const [rows,setRows]=useState<FinanceSession[]>([]),[error,setError]=useState('');useEffect(()=>{let active=true;fetch('/api/admin/finance',{cache:'no-store'}).then(async r=>{const j=await readJson(r,financeResponse);if(active)setRows(j.teachers.flatMap(t=>t.sessions.filter(billable)))}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[]);return <section className="panel"><div className="panel-head"><div><h2>نمای مالی سایت</h2><p>شهریه زبان‌آموزان و سهم مدیر و معلم به تفکیک ارز</p></div></div><div className="panel-body">{error?<p role="alert">{error}</p>:<><h3>تسویه‌نشده</h3><FeeSummary sessions={rows.filter(s=>!s.paid)}/><h3>دریافت‌شده</h3><FeeSummary sessions={rows.filter(s=>s.paid)}/></>}</div></section>}
-export function AdminFinance(){
+import type {splitTotals} from '@/lib/finance';
+type Summary={due:ReturnType<typeof splitTotals>;paid:ReturnType<typeof splitTotals>};
+export function AdminFinanceSummary({lang='fa'}:{lang?:string}){
+ const [summary,setSummary]=useState<Summary>(),[error,setError]=useState(false);
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ useEffect(()=>{
+  const abort=new AbortController();
+  fetch('/api/admin/finance?view=summary',{cache:'no-store',signal:abort.signal}).then(async response=>{
+   if(!response.ok)throw new Error('Finance summary unavailable.');
+   if(!abort.signal.aborted)setSummary(await response.json() as Summary);
+  }).catch(()=>{if(!abort.signal.aborted)setError(true);});
+  return ()=>abort.abort();
+ },[]);
+ return <section className="panel"><div className="panel-head"><div><h2>{t('نمای مالی سایت','Site finance overview')}</h2>
+  <p>{t('شهریه و سهم مدیر و معلم به تفکیک ارز','Fees and commission by currency')}</p></div></div>
+  <div className="panel-body">{error?<p role="alert">{t('گزارش مالی در دسترس نیست.','Finance summary unavailable.')}</p>:summary?<>
+  <h3>{t('تسویه‌نشده','Outstanding')}</h3><FeeTotals values={summary.due} lang={lang}/>
+  <h3>{t('دریافت‌شده','Received')}</h3><FeeTotals values={summary.paid} lang={lang}/>
+  </>:<p role="status">{t('در حال دریافت گزارش مالی…','Loading finance summary…')}</p>}</div>
+ </section>;
+}
+export function AdminFinance({lang='fa'}:{lang?:'fa'|'en'}){
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const [directory,setDirectory]=useState<Pick<FinanceTeacher,'id'|'name'>[]>([]);
  const [teachers,setTeachers]=useState<FinanceTeacher[]>([]),[id,setId]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[filter,setFilter]=useState('all');
- async function load(){setBusy(true);try{const r=await fetch('/api/admin/finance',{cache:'no-store'}),j=await readJson(r,financeResponse);setTeachers(j.teachers);setError('')}catch(e){setError((e as Error).message)}finally{setBusy(false)}}useEffect(()=>{void load()},[]);
- const teacher=teachers.find(x=>x.id===id),rows=(teacher?[teacher]:teachers).flatMap(t=>t.sessions.filter(billable).map(s=>({...s,ownerId:t.id,teacherName:t.name,studentName:t.students.find(x=>x.id===s.studentId)?.name}))).filter(s=>filter==='all'||(filter==='paid'?s.paid:!s.paid));
- return <section className="panel"><div className="panel-head"><div><h2>شهریه و سهم مدیر</h2><p>کل شهریه، سهم معلم و سهم مدیر با تفکیک ارز و وضعیت تسویه.</p></div><button className="btn" disabled={busy} onClick={load} data-action="info">تازه‌سازی</button></div><div className="panel-body"><div className="filters"><label className="field">معلم<select value={id} onChange={e=>setId(e.target.value)}><option value="">همه معلم‌ها</option>{teachers.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select></label><label className="field">وضعیت تسویه<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">همه</option><option value="due">تسویه‌نشده</option><option value="paid">تسویه‌شده</option></select></label></div>{error&&<p role="alert" className="form-error">{error}</p>}<FeeSummary sessions={rows}/>{teacher&&<CommissionSettings key={teacher.id+':'+teacher.policy.version} ownerId={teacher.id} onSaved={load}/>}<div className="admin-finance-rows">{rows.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(s=><article key={s.teacherName+':'+s.id}><div><strong>{s.studentName}</strong><span>{s.teacherName}</span><small>{formatSiteDate(s.date,'fa',{dateStyle:'medium'})} · {s.time} · {s.duration} دقیقه · {s.paid?'تسویه‌شده':'تسویه‌نشده'}</small></div><FeeBreakdown session={s}/></article>)}</div></div></section>;
+ const [revision,setRevision]=useState(0);
+ const reload=useCallback(()=>setRevision(value=>value+1),[]);
+ useEffect(()=>{
+  const abort=new AbortController();
+  setBusy(true);setError('');
+  fetch('/api/admin/finance'+(id?'?ownerId='+encodeURIComponent(id):''),{cache:'no-store',signal:abort.signal})
+   .then(r=>readJson(r,financeResponse)).then(j=>{
+    if(abort.signal.aborted)return;
+    setTeachers(j.teachers);if(!id)setDirectory(j.teachers.map(({id,name})=>({id,name})));
+   }).catch(e=>{if(!abort.signal.aborted)setError((e as Error).message)})
+   .finally(()=>{if(!abort.signal.aborted)setBusy(false)});
+  return ()=>abort.abort();
+ },[id,revision]);
+ const teacher=teachers.find(x=>x.id===id),rows=(id?teachers.filter(x=>x.id===id):teachers).flatMap(t=>t.sessions.filter(billable).map(s=>({...s,ownerId:t.id,teacherName:t.name,studentName:t.students.find(x=>x.id===s.studentId)?.name}))).filter(s=>filter==='all'||(filter==='paid'?s.paid:!s.paid));
+ return <section className="panel"><div className="panel-head"><div><h2>{t('شهریه و سهم مدیر','Tuition and admin commission')}</h2><p>{t('کل شهریه، سهم معلم و سهم مدیر با تفکیک ارز و وضعیت تسویه.','Tuition and teacher and admin shares by currency and payment status.')}</p></div><button className="btn" disabled={busy} onClick={reload} data-action="info">{t('تازه‌سازی','Refresh')}</button></div><div className="panel-body"><div className="filters"><label className="field">{t('معلم','Teacher')}<select value={id} onChange={e=>setId(e.target.value)}><option value="">{t('همه معلم‌ها','All teachers')}</option>{directory.map(x=><option value={x.id} key={x.id}>{x.name}</option>)}</select></label><label className="field">{t('وضعیت تسویه','Payment status')}<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">{t('همه','All')}</option><option value="due">{t('تسویه‌نشده','Outstanding')}</option><option value="paid">{t('تسویه‌شده','Paid')}</option></select></label></div>{error&&<p role="alert" className="form-error">{error}</p>}<FeeSummary sessions={rows} lang={lang}/>{teacher&&<CommissionSettings key={teacher.id+':'+teacher.policy.version} ownerId={teacher.id} onSaved={reload} lang={lang}/>}<div className="admin-finance-rows">{rows.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(s=><article key={s.teacherName+':'+s.id}><div><strong>{s.studentName}</strong><span>{s.teacherName}</span><small>{formatSiteDate(s.date,lang,{dateStyle:'medium'})} · {lang==='fa'?s.time.replace(/\d/g,digit=>'۰۱۲۳۴۵۶۷۸۹'[Number(digit)]):s.time} · {s.duration.toLocaleString(lang==='fa'?'fa-IR':'en-GB')} {t('دقیقه','min')} · {s.paid?t('تسویه‌شده','Paid'):t('تسویه‌نشده','Outstanding')}</small></div><FeeBreakdown session={s} lang={lang}/></article>)}</div></div></section>;
 }

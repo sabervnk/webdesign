@@ -1,3 +1,5 @@
+import {inboxFilters,inquiryPage,inquiryPageSize} from '../../lib/inquiry-list';
+import {applyWorkspacePatch} from '../../lib/workspace-patch';
 import {adminLearner} from '../../lib/admin-learner';
 import {isTeachingLanguage} from '../../lib/teaching-languages';
 import {studentContactAction,studentContactExpiry,type StudentContactNotice} from '../../lib/student-contact-change';
@@ -15,11 +17,11 @@ import {classroomProposalDay} from '../../lib/classroom-conflicts';
 import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,classroomUpdates,updateClassroom} from '../../lib/classroom';
 import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/classroom-file';
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
-import {feeSplit,normalizeFinance,type CommissionPolicy} from '../../lib/finance';
+import {feeSplit,normalizeFinance,splitTotals,type CommissionPolicy} from '../../lib/finance';
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
-import {sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
-import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,offerFor,inquirySchema} from '../../lib/catalogue';
+import {billable,sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
+import {sampleTeachers,sampleArticles,publicTeachingProfile,profilePatchSchema,publicProfileSchema,articleSchema,portfolioIdentity,offerFor,inquirySchema,sameInquiry} from '../../lib/catalogue';
 import catalogue from '../../lib/site-copy-catalogue.json';
 import dictionary from '../../lib/translation-dictionary.json';
 import {captchaImage} from '../../lib/captcha-image';
@@ -130,7 +132,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p==='/api/student/booking-contact'||p==='/api/student/booking-requests'){
   if(a?.role!=='student'||a.must_change)throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);
-  if(p.endsWith('booking-contact'))return json({name:a.name,email:a.email,phone:a.phone});
+  if(p.endsWith('booking-contact')){
+   const teacher=url.searchParams.get('teacherId');
+   if(teacher&&a.teacher_id&&a.teacher_id!==teacher&&s.teachers.some(item=>item.id===teacher))return json({code:'different_teacher'},409);
+   return json({name:a.name,email:a.email,phone:a.phone});
+  }
   const requests=s.requests.filter(x=>x.learnerId===a.id);
   if(method==='PUT'){
    const item=requireValue(requests.find(x=>x.id===b.id));
@@ -140,7 +146,10 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    item.proposalAccepted=b.accept;item.version++;item.updatedAt=now();
    return json({ok:true});
   }
-  return json({requests:requests.map(({id,status,version,schedule,proposal,proposalNote,proposalAccepted,confirmedSlot,teacherName,offerTitle,duration,rate,currency,forwardedAt})=>({id,status,version,schedule,proposal,proposalNote,proposalAccepted,confirmedSlot,teacherName,offerTitle,duration,rate,currency,forwardedAt}))});
+  if(url.searchParams.has('pending'))return json({pending:requests.some(item=>item.status==='reviewing'&&item.proposal&&item.proposalAccepted===undefined&&!item.confirmedSlot&&bookableSlot(item.proposal,today()))});
+  const limit=url.searchParams.has('page')?inquiryPageSize:100,offset=url.searchParams.has('page')?(inquiryPage(url.searchParams)-1)*limit:0;
+  requests.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
+  return json({hasMore:requests.length>offset+limit,requests:requests.slice(offset,offset+limit).map(({id,status,version,schedule,proposal,proposalNote,proposalAccepted,confirmedSlot,teacherName,offerTitle,duration,rate,currency,forwardedAt})=>({id,status,version,schedule,proposal,proposalNote,proposalAccepted,confirmedSlot,teacherName,offerTitle,duration,rate,currency,forwardedAt}))});
  }
  if(p==='/api/student/profile'||p==='/api/student/photo'){
   if(!a||a.role!=='student'||a.must_change)throw new DemoError('دسترسی ندارید.',403);
@@ -202,7 +211,8 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(method==='GET'&&url.searchParams.has('pending')){
    if(a.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
    const requests=s.workspaces[a.id]?.data.classRequests??[];
-   return json({count:settings.requests?requests.filter(request=>request.status==='pending'&&!request.hidden).length:0});
+   const referrals=url.searchParams.has('referrals')?s.requests.filter(x=>x.teacherOwnerId===a.id&&x.forwardedAt&&x.status==='reviewing'&&!x.convertedStudentId).length:undefined;
+   return json({count:settings.requests?requests.filter(request=>request.status==='pending'&&!request.hidden).length:0,referrals});
   }
   const studentId=a.role==='student'?a.student_id:url.searchParams.get('student');
   const teacherId=a.role==='student'?a.teacher_id:a.id;
@@ -291,7 +301,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/workspace'){
   if(a?.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
   const doc=requireValue(s.workspaces[a.id]);
-  if(method==='PUT'){versionCheck(b.version,doc.version);const next=workspaceSchema.parse(b.data);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;next.classFolders=doc.data.classFolders;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
+  if(method==='PUT'){versionCheck(b.version,doc.version);let candidate=b.data;try{if(b.patch!==undefined)candidate=applyWorkspacePatch(doc.data,b.patch)}catch{throw new DemoError('تغییرات پرونده معتبر نیست.')}const next=workspaceSchema.parse(candidate);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;next.classFolders=doc.data.classFolders;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
   if(method==='GET'){const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}}
   return json({ownerId:a.id,data:doc.data,version:doc.version,isAdmin:false,localAccount:true,classroomSettings:settings,portfolioIdentity:portfolioIdentity(requireValue(s.teachers.find(t=>t.id===a.id)))});
  }
@@ -348,12 +358,21 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/requests'&&method==='POST'){
   if(b.kind==='class'&&(a?.role!=='student'||a.must_change))throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);
   const accountDetails=b.kind==='class'&&a?{name:a.name,email:a.email,phone:a.phone}:{};
-  const input=inquirySchema.parse({...b,...accountDetails}),teacher=s.teachers.find(t=>t.id===input.teacherId);
+  const {website,...draft}=inquirySchema.parse({...b,...accountDetails});
+  if(website)throw new DemoError('درخواست معتبر نیست.');
+  const input={...draft,email:draft.email.toLowerCase(),...(draft.kind==='class'?{learnerId:a?.id}:{})};
+  const existing=s.requests.find(item=>item.id===input.id);
+  if(existing){
+   if(!sameInquiry(existing,input))throw new DemoError('این شناسه برای درخواست دیگری ثبت شده است.',409);
+   return json({ok:true,reference:input.id.slice(0,8).toUpperCase()});
+  }
+  const teacher=s.teachers.find(t=>t.id===input.teacherId);
+  if(input.kind==='class'&&a?.teacher_id&&a.teacher_id!==teacher?.id)return json({code:'different_teacher',error:'این حساب به مدرس دیگری متصل است.'},409);
   const offer=input.kind==='class'&&teacher?.published?offerFor(teacher,input.language,input.format,input.offerId||undefined):undefined;
   if(input.kind==='class'&&!offer)throw new DemoError('این گونهٔ زبانی یا مدل کلاس در پرتفولیو ارائه نمی‌شود.');
   if(offer&&input.teacherVersion!==teacher?.version)throw new DemoError('پرتفولیو تغییر کرده است. صفحه را تازه کنید.',409);
   if(input.kind==='class'&&(!input.schedule||!bookableSlot(input.schedule,today())||!contactEmailValid(input.email)||!internationalPhone(input.phone,inferPhoneCountry(input.phone))))throw new DemoError('زمان کلاس یا اطلاعات پروفایل معتبر نیست.');
-  if(!s.requests.some(x=>x.id===input.id))s.requests.unshift({...input,learnerId:input.kind==='class'?a?.id:undefined,teacherName:teacher?.name||'',offerTitle:offer?.title||'',rate:offer&&input.schedule?proportionalFee(offer.rate,offer.duration,input.schedule.duration,offer.currency):offer?.rate??null,currency:offer?.currency??null,duration:input.schedule?.duration??offer?.duration??null,status:'new',adminNote:'',notes:[],events:[],createdAt:now(),updatedAt:now(),version:1});
+  s.requests.unshift({...input,teacherName:teacher?.name||'',offerTitle:offer?.title||'',rate:offer&&input.schedule?proportionalFee(offer.rate,offer.duration,input.schedule.duration,offer.currency):offer?.rate??null,currency:offer?.currency??null,duration:input.schedule?.duration??offer?.duration??null,status:'new',adminNote:'',notes:[],events:[],createdAt:now(),updatedAt:now(),version:1});
   return json({ok:true,reference:input.id.slice(0,8).toUpperCase(),message:'درخواست نمونه فقط در همین مرورگر ثبت شد.'});
  }
  if(p.startsWith('/api/admin/')&&a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
@@ -403,21 +422,40 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    const sessions=(data?.sessions??[]).map(({id,studentId,date,time,duration,status,charge,cancelReason,paid,paidAt,rate,currency,pricing,commissionPercent})=>({id,studentId,date,time,duration,status,charge,cancelReason,paid,paidAt,rate,currency,pricing,commissionPercent:commissionPercent??0,split:feeSplit({rate,currency,commissionPercent})}));
    return {id:t.id,name:t.name,policy,students,sessions};
   });
+  if(url.searchParams.get('view')==='summary'){
+   const sessions=teachers.flatMap(teacher=>teacher.sessions.filter(billable));
+   return json({due:splitTotals(sessions.filter(session=>!session.paid)),paid:splitTotals(sessions.filter(session=>session.paid))});
+  }
   return json({teachers});
  }
  if(p==='/api/admin/requests'){
   if(method==='PUT'){
    const item=requireValue(s.requests.find(x=>x.id===b.id));
    versionCheck(b.version,item.version);
+   const at=now(),author=a?.name??'Administrator',nextStatus=b.action==='forward'?'reviewing':b.status??item.status;
+   const notes=[...(item.notes??[])],events=[...(item.events??[])];
+   if(!notes.length&&item.adminNote?.trim())notes.push({id:'legacy-note',text:item.adminNote,at:item.createdAt,author:'Administrator',dateUnknown:true});
+   if(b.adminNote?.trim())notes.push({id:crypto.randomUUID(),text:b.adminNote.trim(),at,author});
+   if(nextStatus!==item.status)events.push({id:crypto.randomUUID(),type:'status:'+nextStatus,at,author});
    if(b.action==='forward'){
     if(item.kind!=='class'||item.convertedStudentId||!Number.isFinite(b.commissionPercent)||b.commissionPercent<0||b.commissionPercent>100)throw new DemoError('درصد کمیسیون معتبر نیست.');
-    item.status='reviewing';item.teacherOwnerId=item.teacherId;item.forwardedAt=now();item.commissionPercent=b.commissionPercent;
-   }else item.status=b.status??item.status;
-   item.adminNote=b.adminNote??item.adminNote;
+    if(item.learnerId&&!s.accounts.some(user=>user.id===item.learnerId&&user.role==='student'&&user.active&&(!user.teacher_id||user.teacher_id===item.teacherId)))throw new DemoError('این زبان‌آموز دیگر برای ارجاع در دسترس نیست.',409);
+    item.teacherOwnerId=item.teacherId;item.forwardedAt=at;item.commissionPercent=b.commissionPercent;
+    events.push({id:crypto.randomUUID(),type:'forwarded',at,author});
+   }
+   Object.assign(item,{status:nextStatus,adminNote:'',notes,events});
    item.version++;item.updatedAt=now();
    return json({request:item,...item});
   }
-  return json({requests:s.requests});
+  const params=url.searchParams,{status,kind,search}=inboxFilters(params),paged=params.has('page');
+  const limit=paged?inquiryPageSize:1000,offset=paged?(inquiryPage(params)-1)*limit:0;
+  const rows=s.requests.filter(item=>(!status||item.status===status)
+   &&(!kind||(kind==='forwarded'?!!item.forwardedAt:item.kind===kind))
+   &&(!search||[item.id,item.name,item.email,item.phone,item.teacherName].join(' ').toLowerCase().includes(search)))
+   .sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||b.id.localeCompare(a.id));
+  const counts:Record<string,number>={new:0,reviewing:0,closed:0};
+  for(const item of s.requests)if(Object.hasOwn(counts,item.status))counts[item.status]++;
+  return json({requests:rows.slice(offset,offset+limit),total:rows.length,counts});
  }
  if(p==='/api/referrals'){
   if(a?.role!=='teacher'||a.must_change)throw new DemoError('دسترسی ندارید.',403);
@@ -426,6 +464,14 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   if(date){const day=classroomProposalDay(doc.data,today(),date);return day?json(day):json({},400);}
   const requests=s.requests.filter(x=>x.teacherOwnerId===a.id&&x.forwardedAt);
   const conflicts=(slot:BookingSlot)=>bookingConflicts(doc.data,slot,today());
+  if(url.searchParams.has('pending'))return json({count:requests.filter(item=>item.status==='reviewing'&&!item.convertedStudentId).length});
+  const preview=url.searchParams.get('preview');
+  if(preview){
+   let value:unknown;try{value=JSON.parse(preview)}catch{return json({},400)}
+   const slot=bookingSlotSchema.safeParse(value);
+   if(!slot.success||!slot.data.weekdays||!bookableSlot(slot.data,today()))return json({},400);
+   return json({conflicts:conflicts(slot.data).slice(0,4)});
+  }
   if(method==='PUT'){
    const review=bookingReviewSchema.parse(b),slot=review.slot;
    const item=requireValue(requests.find(x=>x.id===review.id));
