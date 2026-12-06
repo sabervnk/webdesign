@@ -10,7 +10,7 @@ import {RichTextEditor} from '@/components/rich-text-editor';
 import {BlogContent} from '@/components/blog-content';
 import {TeacherBlog} from '@/components/teacher-blog';
 import {useSiteText} from '@/components/site-copy-provider';
-import {AmountInput,amountExample} from '@/components/amount-input';
+import {AmountInput} from '@/components/amount-input';
 import {TeacherVideoSettings} from '@/components/profile-media';
 import PageSkeleton from '@/components/page-skeleton';
 import React,{useState,useEffect,useRef} from 'react';
@@ -39,11 +39,17 @@ export function PortfolioItems({title,placeholder,items,onChange,t}:{title:strin
 const formatLabel=(format:ClassOffer['format'],t:T)=>format==='online'?t('آنلاین','Online'):t('حضوری','In person');
 const localeOptions=(t:T)=>contentLanguageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const);
 const availableFormats=['online','in-person'] as const;
-function defaultOffer(p:PublicProfileInput,language:TeachingLanguage,format:ClassOffer['format']):DisplayOffer{
- return {id:crypto.randomUUID(),language,format,rate:p.rate,currency:p.currency,duration:p.duration};
+function namedOffers(profile:PublicProfileInput,t:T){
+ return storedClassOffers(profile).map(offer=>({...offer,title:offer.title??formatLabel(offer.format,t)}));
 }
-function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false}:{
- offer:DisplayOffer;fallbackDuration:number;t:T;lang:Lang;onChange:(offer:DisplayOffer)=>void;newOffer?:boolean;
+function completeOffer(offer:DisplayOffer|undefined){
+ return !!offer?.title?.trim()&&classOfferSchema.safeParse(offer).success;
+}
+function defaultOffer(p:PublicProfileInput,language:TeachingLanguage,format:ClassOffer['format']):DisplayOffer{
+ return {id:crypto.randomUUID(),language,format,rate:NaN,currency:p.currency,duration:p.duration};
+}
+function ClassOfferFields({offer,fallbackDuration,t,onChange,newOffer=false}:{
+ offer:DisplayOffer;fallbackDuration:number;t:T;onChange:(offer:DisplayOffer)=>void;newOffer?:boolean;
 }){
  const base=useRef({rate:offer.rate,duration:offer.duration,currency:offer.currency});
  const currentBase=()=>{
@@ -53,35 +59,35 @@ function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false
  const baseDuration=()=>offer.duration>=15?offer.duration:(base.current.duration||fallbackDuration);
  return <>
   <label className="field class-offer-name"><span>{t('نام کلاس','Class name')}</span>
-   <input autoFocus={newOffer} required={newOffer} maxLength={100} value={offer.title??''}
+   <input autoFocus={newOffer} required maxLength={100} value={offer.title??''}
     placeholder={t('مثلاً مکالمهٔ خصوصی','e.g. Private conversation')} onChange={event=>onChange({...offer,title:event.target.value})}/>
   </label>
   <label className="field"><span>{t('نوع کلاس','Class format')}</span>
-   <select value={offer.format} onChange={event=>onChange({...offer,format:event.target.value as ClassOffer['format']})}>
+   <select required value={offer.format} onChange={event=>onChange({...offer,format:event.target.value as ClassOffer['format']})}>
     {availableFormats.map(format=><option key={format} value={format}>{formatLabel(format,t)}</option>)}
    </select>
   </label>
   <label className="field"><span>{t('مبلغ هر جلسه','Session fee')}</span>
-   <AmountInput key={offer.currency} className="class-fee-input" showValue={newOffer} value={offer.rate} currency={offer.currency} required
+   <AmountInput key={offer.currency} className="class-fee-input" showValue value={Number.isFinite(offer.rate)?offer.rate:''} currency={offer.currency} required
     onAmountChange={value=>{
-     const rate=Number(value);
+     const rate=value===''?NaN:Number(value);
      base.current={rate,duration:baseDuration(),currency:offer.currency};
      onChange({...offer,rate});
-    }} placeholder={amountExample(offer.currency,lang)}/>
+    }} placeholder=""/>
   </label>
   <label className="field"><span>{t('مدت (دقیقه)','Duration (minutes)')}</span>
-   <NumberInput type="number" placeholder={t('مثلاً ۶۰ دقیقه','e.g. 60 minutes')} dir="ltr"
+   <input type="number" dir="ltr"
     required min={15} max={300} step={1} value={offer.duration||''} onChange={event=>{
      const duration=Number(event.target.value),baseline=currentBase();
-     const rate=duration>=15&&duration<=300?proportionalFee(baseline.rate,baseline.duration,duration,offer.currency):offer.rate;
+     const rate=duration>=15&&duration<=300&&Number.isFinite(baseline.rate)?proportionalFee(baseline.rate,baseline.duration,duration,offer.currency):offer.rate;
      onChange({...offer,duration,rate});
     }}/>
   </label>
   <label className="field"><span>{t('واحد پول','Currency')}</span>
-   <select value={offer.currency} onChange={event=>{
+   <select className="class-currency-select" required value={offer.currency} onChange={event=>{
     const currency=event.target.value as ClassOffer['currency'];
-    base.current={rate:0,duration:baseDuration(),currency};
-    onChange({...offer,currency,rate:0});
+    base.current={rate:NaN,duration:baseDuration(),currency};
+    onChange({...offer,currency,rate:NaN});
    }}><option value="TOMAN">{t('تومان','Toman')}</option><option value="USD">{t('دلار آمریکا','US dollar')}</option></select>
   </label>
  </>;
@@ -90,7 +96,7 @@ function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false
 export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
  p:PublicProfileInput;lang:Lang;t:T;onChange:(offers:DisplayOffer[])=>void;onEditLanguages?:()=>void;draftOwner?:string;
 }){
- const rows=storedClassOffers(p);
+ const rows=namedOffers(p,t);
  const chosen=teachingLanguages(p);
  const variants=englishVarieties.filter(code=>chosen.includes(code));
  const available:TeachingLanguage[]=chosen.filter(code=>code!=='en');
@@ -109,9 +115,12 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
    const saved=JSON.parse(localStorage.getItem(draftKey)??'null');
    if(!saved)return;
    const selected=isTeachingLanguage(saved.language)?saved.language:'';
-   const parsed=classOfferSchema.safeParse(saved.draft?.duration===0?{...saved.draft,duration:p.duration}:saved.draft);
-   const restored=parsed.success&&parsed.data.id&&parsed.data.duration!==undefined?
-    {...parsed.data,duration:saved.draft.duration??p.duration}:undefined;
+   const savedOffer=saved.draft;
+   const parsed=savedOffer&&classOfferSchema.safeParse({...savedOffer,rate:0,duration:p.duration});
+   const restored=parsed?.success&&parsed.data.id?{
+    ...parsed.data,duration:Number.isFinite(savedOffer.duration)?savedOffer.duration:p.duration,
+    rate:saved.version===2&&Number.isFinite(savedOffer.rate)?savedOffer.rate:NaN,
+   }:undefined;
    setEditorState({language:selected,draft:restored,step:saved.step==='details'&&restored&&selected?'details':'language'});
   }catch{}
  },[draftKey]);
@@ -119,7 +128,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
   setEditorState(next);
   if(!draftKey)return;
   try{
-   if(next.language||next.draft)localStorage.setItem(draftKey,JSON.stringify(next));
+   if(next.language||next.draft)localStorage.setItem(draftKey,JSON.stringify({...next,version:2}));
    else localStorage.removeItem(draftKey);
   }catch{}
  }
@@ -139,8 +148,8 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
    updateDraft({language,draft:draft?{...draft,language}:defaultOffer(p,language,'online'),step:'details'});
    return;
   }
-  if(!draft||!draft.title?.trim())return;
-  onChange([...rows,{...draft,title:draft.title.trim()}]);
+  if(!draft||!completeOffer(draft))return;
+  onChange([...rows,{...draft,title:draft.title!.trim()}]);
   clearEditor();
  }
  return <fieldset className="studio-fees field wide">
@@ -163,7 +172,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
         {available.map(code=><option key={code} value={code}>{label(code)}</option>)}
        </select>
       </label>:draft&&<div className="class-offer-fields">
-       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} lang={lang} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
+       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
       </div>}
       <div className="actions">
        <button className="btn" type="button" onClick={()=>step==='language'?openEditor(false):updateDraft({language,draft,step:'language'})}>
@@ -171,7 +180,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
        </button>
        <button className="btn" type="button" onClick={()=>openEditor(false)} hidden={step==='language'}>{t('بستن و ادامه در فرصت بعد','Close and resume later')}</button>
        {(language||draft)&&<button className="text-link" type="button" onClick={clearEditor}>{t('حذف پیش‌نویس','Discard draft')}</button>}
-       <button className="btn primary" type="submit" disabled={!language||step==='details'&&!draft?.title?.trim()}>
+       <button className="btn primary" type="submit" disabled={!language||step==='details'&&!completeOffer(draft)}>
         {step==='language'?t('ادامه','Continue'):t('افزودن به پرتفولیو','Add to portfolio')}
        </button>
       </div>
@@ -197,7 +206,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
       {variants.map(code=><option key={code} value={code}>{label(code)}</option>)}
      </select>
     </label>}
-    <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t} lang={lang}
+    <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t}
      onChange={next=>onChange(rows.map(row=>row.id===next.id?next:row))}/>
     <button className="btn danger" type="button" onClick={()=>onChange(rows.filter(row=>row.id!==offer.id))} data-action="danger">
      {t('حذف مدل کلاس','Remove option')}
@@ -230,7 +239,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
   if(!loading&&profile&&requestedTab==='extra-classes')document.getElementById('extra-class-settings')?.scrollIntoView({block:'start'});
  },[loading,profile?.id,requestedTab]);
  async function load(){setLoading(true);setError('');try{const r=await fetch('/api/studio',{cache:'no-store'});const j=await r.json() as {profile:Teacher,articles:Article[],error?:string};if(!r.ok)throw Error(j.error);setProfile(j.profile);onIdentity(portfolioIdentity(j.profile));setArticles(j.articles)}catch(e){setError((e as Error).message)}finally{setLoading(false)}}useEffect(()=>{load()},[]);
- async function publishProfile(e:React.FormEvent){e.preventDefault();if(!profile)return;setError('');const offers=storedClassOffers(profile);const p=publicProfileSchema.safeParse({...profile,formats:availableFormats.filter(f=>offers.some(o=>o.format===f)),offers});if(!p.success){setError(p.error.issues[0].message);return}setSaving(true);try{const r=await fetch('/api/studio/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:p.data,version:profile.version})});const j=await r.json() as {version:number,error?:string};if(!r.ok)throw Error(j.error);setProfile({...profile,...p.data,version:j.version});onIdentity(portfolioIdentity(p.data));toast.success(profile.published?t('پرتفولیو منتشر شد.','Portfolio published.'):t('پرتفولیو به‌صورت پیش‌نویس ذخیره شد.','Portfolio saved as a draft.'))}catch(e){setError((e as Error).message)}finally{setSaving(false)}}
+ async function publishProfile(e:React.FormEvent){e.preventDefault();if(!profile)return;setError('');const offers=namedOffers(profile,t);if(offers.some(offer=>!completeOffer(offer))){setError(t('تمام فیلدهای هر کلاس را کامل کنید.','Complete every field for each class.'));return}const p=publicProfileSchema.safeParse({...profile,formats:availableFormats.filter(f=>offers.some(o=>o.format===f)),offers});if(!p.success){setError(p.error.issues[0].message);return}setSaving(true);try{const r=await fetch('/api/studio/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile:p.data,version:profile.version})});const j=await r.json() as {version:number,error?:string};if(!r.ok)throw Error(j.error);setProfile({...profile,...p.data,version:j.version});onIdentity(portfolioIdentity(p.data));toast.success(profile.published?t('پرتفولیو منتشر شد.','Portfolio published.'):t('پرتفولیو به‌صورت پیش‌نویس ذخیره شد.','Portfolio saved as a draft.'))}catch(e){setError((e as Error).message)}finally{setSaving(false)}}
  async function editArticle(article:Article){setError('');try{const r=await fetch('/api/studio/posts?id='+encodeURIComponent(article.id));const j=await r.json() as {article:Article,error?:string};if(!r.ok)throw Error(j.error);setEditor(j.article)}catch(e){setError((e as Error).message)}}
  async function deleteArticle(){if(!remove)return;setDeleting(true);try{const r=await fetch('/api/studio/posts',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:remove.id,version:remove.version})});const j=await r.json() as {error?:string};if(!r.ok)throw Error(j.error);setArticles(articles.filter(a=>a.id!==remove.id));setRemove(null);toast.success(t('مقاله حذف شد.','Article deleted.'))}catch(e){toast.error((e as Error).message)}finally{setDeleting(false)}}
  if(loading)return <PageSkeleton compact label={t('در حال دریافت پرتفولیو و مقاله‌ها…','Loading your portfolio and articles…')}/>;

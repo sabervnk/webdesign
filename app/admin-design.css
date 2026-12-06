@@ -118,3 +118,12 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
 .account-profile-link{justify-self:start}
 .learner-record h3{margin:0}
 .learner-record-skills{padding-block:8px;border-block:1px solid var(--admin-line)}
+
+.admin-directory-row[data-expanded="true"] {
+  border-color: var(--admin-teal);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--admin-teal) 14%, transparent);
+}
+.admin-directory-row[data-expanded="true"] > .admin-directory-row-main {
+  background: color-mix(in srgb, var(--admin-teal) 7%, var(--card));
+  border-radius: 11px 11px 0 0;
+}

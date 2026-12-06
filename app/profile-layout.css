@@ -75,3 +75,17 @@
 .studio-teaching-languages .studio-language-choice{min-inline-size:0;display:flex;align-items:center;gap:7px;padding:8px 10px}
 .studio-teaching-languages .studio-language-choice .teaching-language,.studio-english-summary .teaching-language{white-space:normal;padding:1px 5px;line-height:1.4}
 @media (max-width:440px){.studio-english-summary .teaching-language{font-size:.7rem}.studio-english-toggle{grid-template-columns:auto minmax(0,1fr) auto}}
+
+.field select.class-currency-select {
+  inline-size: 100%;
+  min-block-size: 38px;
+  padding-inline: 10px;
+  border: 1px solid var(--input);
+  border-radius: 8px;
+  background-color: var(--card);
+  color: var(--foreground);
+}
+.field select.class-currency-select:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

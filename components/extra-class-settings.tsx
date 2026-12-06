@@ -2,7 +2,7 @@
 
 import {useState} from 'react';
 import {CalendarPlus} from 'lucide-react';
-import {AmountInput,amountExample} from './amount-input';
+import {AmountInput} from './amount-input';
 import {extraClassPricingSchema,type ExtraClassPricing} from '@/lib/classroom-schemas';
 
 const weekdays=[['یکشنبه','Sunday'],['دوشنبه','Monday'],['سه‌شنبه','Tuesday'],
@@ -34,7 +34,7 @@ export function ExtraClassSettings({pricing,currency,lang,busy,onSave}:{
   }}>
    <fieldset disabled={busy}>
     <label className="field extra-class-currency">{t('واحد پول تک‌جلسه','Extra class currency')}
-     <select value={unit} onChange={event=>setUnit(event.target.value as typeof unit)}>
+     <select className="class-currency-select" required value={unit} onChange={event=>setUnit(event.target.value as typeof unit)}>
       <option value="TOMAN">{t('تومان','Toman')}</option><option value="USD">{t('دلار آمریکا','US dollar')}</option>
      </select>
     </label>
@@ -47,7 +47,7 @@ export function ExtraClassSettings({pricing,currency,lang,busy,onSave}:{
        <label><input type="checkbox" checked={rate!==null} onChange={event=>change(event.target.checked?'':null)}/> {t(fa,en)}</label>
        {rate!==null&&<div className="extra-class-amount">
         <AmountInput aria-label={t(weekdays[day][0],weekdays[day][1])+' · '+t(fa,en)+' · '+(unit==='USD'?t('دلار','USD'):t('تومان','Toman'))}
-         className="class-fee-input" required showValue currency={unit} value={rate} placeholder={amountExample(unit,lang)} onAmountChange={change}/>
+         className="class-fee-input" required showValue currency={unit} value={rate} placeholder="" onAmountChange={change}/>
         <span aria-hidden="true">{unit==='USD'?t('دلار','USD'):t('تومان','Toman')}</span>
        </div>}
       </div>;

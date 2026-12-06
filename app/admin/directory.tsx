@@ -5,6 +5,7 @@ import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ArrowUpRight, Users, Wallet} from 'lucide-react';
 import {CommissionSettings} from '@/components/commission-settings';
 import {Pagination,usePagination} from '@/components/pagination';
+import {displayDate} from '@/lib/date-display';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {readJson,responseError} from '@/lib/client-json';
 import {financeResponse,type FinanceTeacher,type FinanceSession} from '@/lib/client-response-schemas';
@@ -87,7 +88,7 @@ const learnerSkills={listening:'شنیداری',speaking:'گفتاری',reading:
 function LearnerRecord({student,teacher,sessions}:{student:NonNullable<DirectoryRow['student']>;teacher:DirectoryTeacher;sessions:FinanceSession[]}){
  const facts=[
   ['معلم',teacher.name],['عنوان معلم',teacher.headline||'ثبت نشده'],['سطح',student.level],
-  ['ایمیل',student.email],['شمارهٔ همراه',student.phone],['آغاز همکاری',student.since],
+  ['ایمیل',student.email],['شمارهٔ همراه',student.phone],['آغاز همکاری',student.since?displayDate(student.since,'fa',{day:'numeric',month:'long',year:'numeric'}):undefined],
   ['وضعیت حساب ورود',student.accountId?(student.accountActive?'فعال':'غیرفعال'):'حساب ساخته نشده'],
  ];
  return <div className="admin-directory-detail learner-record">
@@ -172,7 +173,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
       const rate=student?.rate!==undefined&&student.currency?{rate:student.rate,currency:student.currency,commissionPercent:student.commissionPercent}:null;
       const split=rate?feeSplit(rate):null;
       const tags=student?(student.language?[student.language]:[]):teacher.languages??[];
-      return <li key={row.key} className="admin-directory-row">
+      return <li key={row.key} className="admin-directory-row" data-expanded={expanded}>
        <div className="admin-directory-row-main">
         <div className="admin-directory-identity"><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
          <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderLabel[student.gender??'unspecified']}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?'فعال':row.status==='suspended'?'تعلیق‌شده':'بدون حساب ورود'}</span></div>
