@@ -1,4 +1,5 @@
 'use client';
+import '../app/content-workbench.css';
 import {useSiteConfirmation} from '@/components/site-confirmation';
 import {useEffect,useMemo,useState} from 'react';
 import {Search,Palette,Globe,Type,Image as ImageIcon,LayoutTemplate,Check,Save,RotateCcw,Eye,RefreshCw,CheckCircle2,AlertCircle,FileText,SlidersHorizontal,Monitor,Smartphone,ChevronDown} from 'lucide-react';

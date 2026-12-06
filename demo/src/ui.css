@@ -1,13 +1,10 @@
 @import '../../app/globals.css';
 @import '../../app/public.css';
-@import '../../app/workspace-responsive.css';
-@import '../../app/student/dashboard.css';
 @import '../../app/admin-design.css';
 @import '../../app/profile-layout.css';
 @import '../../app/messaging-security.css';
 @import '../../app/admin-profile-polish.css';
 @import '../../app/action-colors.css';
-@import '../../app/content-workbench.css';
 @source '../../app';
 @source '../../components';
 @source '../../hooks';

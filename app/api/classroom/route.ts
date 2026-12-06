@@ -50,7 +50,9 @@ function report({data,actor,studentId,student,settings,url,library}:Scope){
 }
 export async function GET(r:Request){
  try{
-  if(new URL(r.url).searchParams.has('updates')){
+  const params=new URL(r.url).searchParams;
+  const includeUpdates=params.has('updates');
+  if(includeUpdates&&!params.has('pending')){
    const user=await identity(r);
    if(!user||user.mustChange||user.role==='admin')return json({},403);
    if(user.role==='student'){
@@ -60,10 +62,19 @@ export async function GET(r:Request){
    const record=await database().prepare('SELECT data FROM teacher_workspaces WHERE owner_id=?').bind(user.id).first<{data:string}>();
    return json({updates:record?classroomUpdates(JSON.parse(record.data),'teacher'):[]});
   }
-  const params=new URL(r.url).searchParams;
   if(params.has('pending')){
    const teacher=await teacherIdentity(r);
    if(!teacher)return json({},403);
+   if(includeUpdates){
+    const [settings,record,referrals]=await Promise.all([
+     getClassroomSettings(),
+     database().prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id=?').bind(teacher.id).first<{data:string;version:number}>(),
+     params.has('referrals')?pendingReferrals(teacher.id):undefined,
+    ]);
+    const workspace=record?JSON.parse(record.data) as import('@/lib/model').Workspace:undefined;
+    const count=settings.requests?(workspace?.classRequests??[]).filter(request=>request.status==='pending'&&!request.hidden).length:0;
+    return json({count,referrals,updates:workspace?classroomUpdates(workspace,'teacher'):[],version:record?.version});
+   }
    const [settings,count,referrals]=await Promise.all([getClassroomSettings(),database().prepare(
     "SELECT count(*) AS total FROM teacher_workspaces w,json_each(w.data,'$.classRequests') r WHERE w.owner_id=? AND json_extract(r.value,'$.status')='pending' AND COALESCE(json_extract(r.value,'$.hidden'),0)=0"
    ).bind(teacher.id).first<{total:number}>(),params.has('referrals')?pendingReferrals(teacher.id):undefined]);

@@ -1,4 +1,5 @@
 'use client';
+import '../private-panel.css';
 
 import {ProfileAvatar} from '@/components/profile-avatar';
 import {TeachingLanguageBadge} from '@/components/teaching-language';

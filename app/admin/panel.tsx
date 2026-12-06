@@ -1,4 +1,5 @@
 'use client';
+import '../private-panel.css';
 import {ProfileAvatar} from '@/components/profile-avatar';
 import {useSiteConfirmation} from '@/components/site-confirmation';
 import {AccountContactFields} from '@/components/account-contact-fields';

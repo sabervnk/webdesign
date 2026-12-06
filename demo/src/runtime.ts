@@ -204,15 +204,21 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/classroom'){
   if(!a)throw new DemoError('ورود لازم است.',401);
   if(a.role==='admin')throw new DemoError('دسترسی ندارید.',403);
-  if(method==='GET'&&url.searchParams.has('updates')){
+  const includeUpdates=url.searchParams.has('updates');
+  if(method==='GET'&&includeUpdates&&!url.searchParams.has('pending')){
    const doc=requireValue(s.workspaces[(a.role==='teacher'?a.id:a.teacher_id)??'']);
    return json({updates:classroomUpdates(doc.data,a.role,a.student_id??undefined)});
   }
   if(method==='GET'&&url.searchParams.has('pending')){
    if(a.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
-   const requests=s.workspaces[a.id]?.data.classRequests??[];
+   const workspace=s.workspaces[a.id];
+   const requests=workspace?.data.classRequests??[];
    const referrals=url.searchParams.has('referrals')?s.requests.filter(x=>x.teacherOwnerId===a.id&&x.forwardedAt&&x.status==='reviewing'&&!x.convertedStudentId).length:undefined;
-   return json({count:settings.requests?requests.filter(request=>request.status==='pending'&&!request.hidden).length:0,referrals});
+   return json({
+    count:settings.requests?requests.filter(request=>request.status==='pending'&&!request.hidden).length:0,
+    referrals,
+    ...(includeUpdates?{updates:workspace?classroomUpdates(workspace.data,'teacher'):[],version:workspace?.version}:{}),
+   });
   }
   const studentId=a.role==='student'?a.student_id:url.searchParams.get('student');
   const teacherId=a.role==='student'?a.teacher_id:a.id;

@@ -31,6 +31,14 @@ test('private materials, ranged playback and the request lifecycle honor classro
   const teacher='/api/classroom?student=elena',learner='/api/classroom?',admin='/api/classroom?owner=teacher-a&student=elena';
   const action=(role,path,data,method='POST')=>call(role,path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const upload=(name,body,session='')=>call('teacher',teacher+'&upload=1'+(session?'&session='+encodeURIComponent(session):''),{method:'POST',headers:{'X-File-Name':name,'Content-Type':'application/octet-stream','Content-Length':String(body.length)},body});
+  const classroomActivity='/api/classroom?pending=1&referrals=1&updates=1';
+  const activity=await call('teacher',classroomActivity);
+  assert.equal(activity.status,200,await activity.clone().text());
+  const counts=await (await call('teacher','/api/classroom?pending=1&referrals=1')).json();
+  const updates=await (await call('teacher','/api/classroom?updates=1')).json();
+  assert.deepEqual(await activity.json(),{...counts,...updates,version:1});
+  assert.equal((await call('one',classroomActivity)).status,403);
+  assert.equal((await call('admin',classroomActivity)).status,403);
   assert.equal((await upload('run.exe','MZ')).status,415);
   assert.equal((await upload('wrong.pdf','<html>')).status,415);
   const session=workspace.sessions.find(item=>item.studentId==='elena');

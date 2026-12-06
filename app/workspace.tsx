@@ -1,4 +1,5 @@
 'use client';
+import './private-panel.css';
 import {workspacePatch} from '@/lib/workspace-patch';
 import {ProfileAvatar} from '@/components/profile-avatar';
 import {SearchInput} from '@/components/search-input';
@@ -9,7 +10,7 @@ import {RequestUpdates} from '@/components/request-updates';
 import {ExtraClassSettings} from '@/components/extra-class-settings';
 import {Pagination,usePagination} from '@/components/pagination';
 import {ViewDensity,useViewDensity} from '@/components/view-density';
-import {useClassroomUpdates} from '@/hooks/use-classroom-updates';
+import {useTeacherClassroomActivity} from '@/hooks/use-classroom-updates';
 import {DashboardNotice} from '@/components/dashboard-notice';
 import {NumberInput} from '@/components/number-input';
 import {useMessageUnread} from '@/hooks/use-message-unread';
@@ -189,13 +190,6 @@ export default function TeacherWorkspace(){
  const date=(s:string,opts:Intl.DateTimeFormatOptions={day:'numeric',month:'long'})=>formatSiteDate(s,lang,{calendar,...opts});
  async function load(){setLoadError('');try{const r=await fetch('/api/workspace',{cache:'no-store'}),j=await r.json() as {ownerId:string;data:Workspace;version:number;isAdmin:boolean;portfolioIdentity?:PortfolioIdentity|null;localAccount?:boolean;classroomSettings?:ClassroomSettings;error?:string};if(!r.ok)throw Error(j.error);setClassroomSettings(j.classroomSettings??defaultClassroomSettings);setOwnerId(j.ownerId);setIdentity(j.portfolioIdentity??null);setW(j.data);setIsAdmin(j.isAdmin);setLocalAccount(!!j.localAccount);setVersion(j.version);setLoaded(true)}catch(e){setLoadError((e as Error).message)}}
  useEffect(()=>{const day=tehranDay();setToday(day);setSelectedDay(day);setLang(localStorage.getItem('mahela-language')==='en'?'en':'fa');setDark(localStorage.getItem('mahela-theme')==='dark');load()},[]);
- useEffect(()=>{
-  if(route!=='class-requests')return;
-  const refresh=()=>{if(document.visibilityState==='visible')void load()};
-  window.addEventListener('focus',refresh);
-  const timer=window.setInterval(refresh,20000);
-  return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh)};
- },[route]);
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr';localStorage.setItem('mahela-language',lang)},[lang]);
  useEffect(()=>{document.documentElement.classList.toggle('dark',dark);localStorage.setItem('mahela-theme',dark?'dark':'light')},[dark]);
  useEffect(()=>{setSearch('');setLevel('all');document.title=(studentId?w.students.find(s=>s.id===studentId)?.name||t('پرونده','Profile'):labels[route]?t(labels[route][0],labels[route][1]):brand)+' | '+brand},[path,lang,w.students,brand]);
@@ -240,31 +234,14 @@ export default function TeacherWorkspace(){
  const overdue=w.sessions.filter(s=>!pausedClass(s)&&sessionNeedsReview(s,now)).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
  const unpaid=w.sessions.filter(s=>billable(s)&&!s.paid);const start=weekStart(today);const weekSessions=w.sessions.filter(s=>s.date>=start&&s.date<addDays(start,7)&&s.status!=='cancelled'&&!pausedClass(s));const teachingMinutes=weekSessions.reduce((total,session)=>total+session.duration,0);
  const teachingTime=n(Math.floor(teachingMinutes/60))+' '+t('ساعت','h')+' '+n(teachingMinutes%60)+' '+t('دقیقه','min');
- const requestUpdates=useClassroomUpdates(loaded);
+ const activity=useTeacherClassroomActivity(loaded);
+ const {updates:requestUpdates,referrals:pendingReferrals=0}=activity;
+ useEffect(()=>{
+  if(route==='class-requests'&&!busy&&activity.version!==undefined&&activity.version>version)void load();
+ },[route,busy,activity,version]);
  const highlightedRequest=useSearchParams().get('request')??undefined;
  const [rosterDensity,setRosterDensity]=useViewDensity('roster');
- const [liveRequests,setLiveRequests]=useState<number>(),[pendingReferrals,setPendingReferrals]=useState(0);
- useEffect(()=>{
-  if(!loaded)return;
-  const abort=new AbortController();
-  async function refresh(){
-   if(document.visibilityState!=='visible')return;
-   try{
-    const response=await fetch('/api/classroom?pending=1&referrals=1',{cache:'no-store',signal:abort.signal});
-    if(!response.ok)return;
-    const {count,referrals}=await response.json() as {count?:number;referrals?:number};
-    if(abort.signal.aborted)return;
-    if(typeof count==='number')setLiveRequests(count);
-    if(typeof referrals==='number')setPendingReferrals(referrals);
-   }catch{}
-  }
-  void refresh();
-  const timer=setInterval(refresh,12000);
-  window.addEventListener('focus',refresh);
-  document.addEventListener('visibilitychange',refresh);
-  return()=>{abort.abort();clearInterval(timer);window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh)};
- },[loaded,route,w.classRequests]);
- const pendingRequests=liveRequests??(w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length;
+ const pendingRequests=activity.count??(w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length;
  const heading=student?student.name:(labels[route]?t(labels[route][0],labels[route][1]):t('صفحه پیدا نشد','Page not found'));
  return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account} unread={unread.threads} requests={Math.max(pendingRequests,requestUpdates.length)+pendingReferrals}/><div className="workspace">{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
  <header className="topbar"><div className="crumb"><SidebarTrigger className="mobile-menu" aria-label={t('باز کردن منو','Open menu')}/><nav className="workspace-crumb-links" aria-label={t('مسیر صفحه','Breadcrumb')}>

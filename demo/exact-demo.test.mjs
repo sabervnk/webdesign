@@ -847,3 +847,17 @@ test('learner signup, admin referral and teacher scheduling preserve authenticat
  assert(workspace.sessions.filter(item=>item.seriesId===plan.id).length>2);
  assert(workspace.sessions.filter(item=>item.seriesId===plan.id).every(item=>weekdays.includes(weekdayOf(item.date))&&item.commissionPercent===22));
 });
+
+test('teacher classroom activity combines updates, counts, and the workspace version',async()=>{
+ const state=createState();
+ state.currentAccount='sample-sara';
+ const read=async path=>(await call(state,path)).json();
+ const counts=await read('/api/classroom?pending=1&referrals=1');
+ const updates=await read('/api/classroom?updates=1');
+ const workspace=await read('/api/workspace');
+ assert.deepEqual(await read('/api/classroom?pending=1&referrals=1&updates=1'),{
+  ...counts,...updates,version:workspace.version,
+ });
+ state.currentAccount='demo-admin';
+ assert.equal((await call(state,'/api/classroom?pending=1&referrals=1&updates=1')).status,403);
+});
