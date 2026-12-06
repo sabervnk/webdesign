@@ -23,7 +23,7 @@ const skillLabels={listening:'شنیدن',speaking:'گفتار',reading:'خوا�
 const tabs=[['profile','حساب معلم'],['students','زبان‌آموزان'],['sessions','جلسه‌ها'],['assessments','ارزیابی‌ها'],['messages','پیام‌ها'],['memos','یادداشت‌های معلم']] as const;
 export type Tab=typeof tabs[number][0];
 export function Field({label,value,onChange,type='text',max,required=false,area=false}:{label:string;value?:string;onChange:(v:string)=>void;type?:string;max?:number;required?:boolean;area?:boolean}){
- return <label className="field">{label}{area?<RichTextEditor value={value??''} onChange={onChange} maxLength={max} required={required} label={label} compact/>:<input dir={type==='text'?'auto':'ltr'} type={type} value={value??''} onChange={e=>onChange(e.target.value)} maxLength={max} required={required}/>}</label>
+ return area?<div className="field">{label}<RichTextEditor value={value??''} onChange={onChange} maxLength={max} required={required} label={label} compact/></div>:<label className="field">{label}<input dir={type==='text'?'auto':'ltr'} type={type} value={value??''} onChange={e=>onChange(e.target.value)} maxLength={max} required={required}/></label>
 }
 export function Select<V extends string>({label,value,onChange,items}:{label:string;value:V;onChange:(v:V)=>void;items:readonly (readonly [V,string])[]}){
  return <label className="field">{label}<select value={value} onChange={e=>onChange(e.target.value as V)}>{items.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>

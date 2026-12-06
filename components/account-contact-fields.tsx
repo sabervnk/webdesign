@@ -29,6 +29,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
   return {names,countries};
  },[lang]);
  const filteredCountries=countryPickerOpen?options.countries.filter(code=>matchesPhoneCountry(code,options.names[code],countryQuery)):[];
+ const dial=(code:string)=>new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB',{useGrouping:false}).format(Number(phonePlans[code][0]));
  const searchLabel=t('جست‌وجوی نام کشور یا پیش‌شماره','Search by country or dial code');
  return <>
   <div className="field account-contact-field" data-no-translate>
@@ -44,7 +45,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
    <div className="account-phone-line" dir="ltr">
     <Popover open={countryPickerOpen} onOpenChange={open=>{setCountryPickerOpen(open);if(!open)setCountryQuery('')}}>
      <PopoverTrigger className="select-input account-phone-country" aria-label={t('کشور و پیش‌شماره','Country and dial code')} title={options.names[country][0]}>
-      <span className="phone-country-summary"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(country)}</span> +{phonePlans[country][0]}</span>
+      <span className="phone-country-summary"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(country)}</span> +{dial(country)}</span>
       <ChevronDown size={16} aria-hidden="true"/>
      </PopoverTrigger>
      <PopoverContent align="start" className="account-phone-options p-0" aria-label={t('انتخاب کشور','Choose a country')} data-no-translate>
@@ -55,7 +56,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
       <ul className="phone-country-results" ref={optionsList} aria-label={t('کشورها','Countries')}>
        {filteredCountries.map(code=><li key={code}>
         <button type="button" dir="ltr" aria-pressed={country===code} onClick={()=>{setCountry(code);setCountryPickerOpen(false);setCountryQuery('')}}>
-         <span className="phone-country-option"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(code)}</span><span dir="auto">{options.names[code][0]}</span><bdi>+{phonePlans[code][0]}</bdi></span>
+         <span className="phone-country-option"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(code)}</span><span dir="auto">{options.names[code][0]}</span><bdi>+{dial(code)}</bdi></span>
          {country===code&&<Check size={15} aria-hidden="true"/>}
         </button>
        </li>)}
@@ -64,7 +65,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
      </PopoverContent>
     </Popover>
     <input id={id+'-phone'} type="tel" dir="ltr" inputMode="tel" autoComplete="tel-national" maxLength={26}
-     placeholder={country==='IR'?'912 345 6789':t('شمارهٔ محلی','Local number')} value={number} required={phoneRequired}
+     placeholder={country==='IR'?t('۹۱۲ ۳۴۵ ۶۷۸۹','912 345 6789'):t('شمارهٔ محلی','Local number')} value={number} required={phoneRequired}
      onBlur={()=>setPhoneTouched(true)} onChange={event=>{
       const value=event.target.value;
       if(/^(?:\+|00)/.test(value.trim())&&value.length>7){

@@ -230,7 +230,7 @@ function LanguageSettings({source,target,lang,t,prefix,setSource,setTarget}:{sou
 }
 function TextPair({label,base,translated,source,target,t,max,area=false,required=false,onBase,onTranslated}:{label:string,base:string,translated?:string,source:ContentLocale,target:ContentLocale,t:T,max:number,area?:boolean,required?:boolean,onBase:(v:string)=>void,onTranslated:(v:string)=>void}){
  return <div className="studio-text-pair field wide">
-  {([[source,base,onBase,required],[target,translated??'',onTranslated,false]] as const).map(([locale,value,change,must])=><label className="field" key={locale}><span>{label} <small className="studio-lang-tag">{t(languages[locale][0],languages[locale][1])}</small></span>{area?<RichTextEditor lang={locale} value={value} onChange={change} maxLength={max} required={must} label={label} compact/>:<input dir="auto" lang={locale} maxLength={max} value={value} onChange={e=>change(e.target.value)} required={must}/>}</label>)}
+  {([[source,base,onBase,required],[target,translated??'',onTranslated,false]] as const).map(([locale,value,change,must])=><div className="field" key={locale}><span>{label} <small className="studio-lang-tag">{t(languages[locale][0],languages[locale][1])}</small></span>{area?<RichTextEditor lang={locale} value={value} onChange={change} maxLength={max} required={must} label={label} compact/>:<input dir="auto" lang={locale} maxLength={max} value={value} onChange={e=>change(e.target.value)} aria-label={label} required={must}/>}</div>)}
  </div>;
 }
 function Placeholder({text,children}:{text:string,children?:React.ReactNode}){return <Empty className="pub-empty"><EmptyHeader><BookOpen/><EmptyDescription>{text}</EmptyDescription></EmptyHeader>{children&&<EmptyContent>{children}</EmptyContent>}</Empty>}

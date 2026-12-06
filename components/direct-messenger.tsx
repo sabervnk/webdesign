@@ -161,7 +161,7 @@ function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;
   setSaving(true);setError('');
   try{await onSave(text.trim())}catch(e){setError((e as Error).message)}finally{setSaving(false)}
  }}>
-  <RichTextEditor lang={lang} value={text} onChange={setText} maxLength={4000} compact emoji disabled={saving} label={t('متن پیام','Message text')}/>
+  <RichTextEditor lang={lang} value={text} onChange={setText} maxLength={4000} compact disabled={saving} label={t('متن پیام','Message text')}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!text.trim()||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
    <button type="button" className="btn compact" disabled={saving} onClick={onCancel}>{t('انصراف','Cancel')}</button></div>
@@ -181,7 +181,7 @@ function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;la
   try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}
  }
  return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}>
-  <RichTextEditor lang={lang} value={text} onChange={update} maxLength={4000} compact emoji disabled={sending} placeholder={t('پیامتان را بنویسید…','Write a message…')}/>
+  <RichTextEditor lang={lang} value={text} onChange={update} maxLength={4000} compact disabled={sending} placeholder={t('پیامتان را بنویسید…','Write a message…')}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="direct-composer-actions">
    {onAttach?<button className="btn" type="button" disabled={sending} onClick={onAttach}><Paperclip size={16}/>{t('ارسال فایل','Attach files')}</button>:

@@ -167,7 +167,7 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 /* One locally bundled Quill editor for prose throughout Classer. */
 .standard-rich-editor{min-width:0;width:100%;border:1px solid var(--border);border-radius:12px;background:var(--card);overflow:visible;color:var(--foreground);font:inherit;text-align:start}
 .standard-rich-editor .ql-toolbar.ql-snow{border:0;border-bottom:1px solid var(--border);border-radius:12px 12px 0 0;background:var(--muted);font-family:inherit;padding:10px;display:flex;flex-wrap:wrap;gap:4px;direction:ltr}
-.standard-rich-editor .ql-toolbar .ql-formats{margin:0 8px 0 0}.standard-rich-editor .ql-toolbar button{border-radius:5px;min-height:29px;padding:5px}.standard-rich-editor .ql-toolbar button:hover,.standard-rich-editor .ql-toolbar button.ql-active{background:var(--accent)}
+.standard-rich-editor .ql-toolbar .ql-formats{margin:0 8px 0 0}.standard-rich-editor .ql-toolbar button{border-radius:5px;min-height:29px;padding:5px}.standard-rich-editor .ql-toolbar button.ql-active{background:var(--accent);color:var(--primary)}
 .standard-rich-editor .ql-container.ql-snow{font:inherit;border:0}.standard-rich-editor .ql-editor{min-height:330px;padding:22px;line-height:2;font-family:inherit;font-size:.94rem;color:var(--foreground);text-align:start;overflow-wrap:anywhere;white-space:pre-wrap}.standard-rich-editor.compact .ql-editor{min-height:135px;max-height:420px;padding:16px;font-size:.88rem}
 .standard-rich-editor .ql-editor.ql-blank::before{font-style:normal;color:var(--muted-foreground);text-align:start;inset-inline:16px}.standard-rich-editor:focus-within{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)}
 .standard-rich-editor .ql-snow .ql-stroke{stroke:var(--foreground)}.standard-rich-editor .ql-snow .ql-fill{fill:var(--foreground)}.standard-rich-editor .ql-picker{color:var(--foreground)}.standard-rich-editor .ql-picker-options,.standard-rich-editor .ql-tooltip{background:var(--card);color:var(--foreground);border-color:var(--border);z-index:20}.standard-rich-editor .ql-tooltip{max-width:calc(100vw - 40px);white-space:normal}.standard-rich-editor .ql-tooltip input{background:var(--card);color:var(--foreground);max-width:170px}
@@ -373,3 +373,11 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .classer-confirmation [data-slot=alert-dialog-header]{text-align:start}
 .classer-confirmation-icon{display:grid;place-items:center;inline-size:42px;block-size:42px;border-radius:11px;background:var(--accent);color:var(--accent-foreground)}
 .classer-confirmation [data-slot=alert-dialog-description]{white-space:pre-line;overflow-wrap:anywhere}
+
+.standard-rich-editor .ql-toolbar button:focus-visible{outline:2px solid var(--ring);outline-offset:1px}
+.standard-rich-editor .ql-toolbar.ql-snow button.ql-bold:not(.ql-active) .ql-stroke{stroke:var(--foreground)}
+.standard-rich-editor .ql-toolbar.ql-snow button.ql-bold:not(.ql-active) .ql-fill{fill:var(--foreground)}
+.standard-rich-editor .ql-toolbar.ql-snow button.ql-bold.ql-active .ql-stroke{stroke:var(--primary)}
+.standard-rich-editor .ql-toolbar.ql-snow button.ql-bold.ql-active .ql-fill{fill:var(--primary)}
+.standard-rich-editor .ql-snow .ql-header [data-normal-label]::before{content:attr(data-normal-label)}
+.standard-rich-editor .ql-snow .ql-header [data-heading-label][data-value="2"]::before{content:attr(data-heading-label)}
