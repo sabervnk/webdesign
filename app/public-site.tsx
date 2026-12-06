@@ -1,7 +1,7 @@
 'use client';
 import {AccountContactFields} from '@/components/account-contact-fields';
 import {bookingSlotSchema,bookableSlot,nextBookingDate} from '@/lib/booking-request';
-import {pasteTime,parseTimeParts} from '@/lib/class-form';
+import {formatClockInput,pasteTime,parseTimeParts} from '@/lib/class-form';
 import {BookingWeekdays} from '@/components/booking-weekdays';
 import {tehranDay,proportionalFee} from '@/lib/session-policy';
 import {ProfileAvatar} from '@/components/profile-avatar';
@@ -217,7 +217,7 @@ function InquiryForm({teacher,drafts,initialOffer,demoRequests=false}:{teacher?:
  </div>
  {frequency&&<><BookingWeekdays lang={lang} days={days} single={frequency==='single'} onChange={next=>frequency==='weekly'?set('weeklyDays',next):set('singleDay',next[0])}/>
  <div className="booking-schedule-controls">
-  <label className="field">{t('ساعت به وقت تهران *','Time in Tehran *')}<input required type="text" dir="ltr" inputMode="numeric" maxLength={5} placeholder={t('مثلاً ۱۸:۳۰','e.g. 18:30')} value={localizedTime(form.time??'')} onChange={e=>set('time',e.target.value.replace(/[^0-9۰-۹٠-٩:：]/g,''))}/></label>
+  <label className="field">{t('ساعت به وقت تهران *','Time in Tehran *')}<input required type="text" dir="ltr" inputMode="numeric" placeholder={t('مثلاً ۱۸:۳۰','e.g. 18:30')} value={localizedTime(form.time??'')} onChange={e=>set('time',formatClockInput(e.target.value,form.time??''))}/></label>
   <label className="field">{t('مدت هر جلسه، دقیقه *','Minutes per session *')}<input required type="text" inputMode="numeric" maxLength={3} placeholder={t('مثلاً ','e.g. ')+n(quote?.duration??60)} value={form.classMinutes?n(Number(form.classMinutes)):''} onChange={e=>set('classMinutes',e.target.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/\D/g,'').slice(0,3))}/></label>
  </div>
  {firstDate&&<p className="booking-first-date" aria-live="polite"><CalendarDays size={16} aria-hidden="true"/>
