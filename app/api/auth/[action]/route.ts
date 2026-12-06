@@ -1,3 +1,4 @@
+import {studentSignupPrefix,studentSignupSchema} from '@/lib/student-signup';
 import {captchaLimit,consumeCaptcha} from '@/lib/captcha-policy';
 import {getRecoveryMailConfig} from '@platform/recovery-config';
 import {createEmailRecovery,RecoveryRateLimit} from '@/lib/server/email-recovery';
@@ -24,8 +25,20 @@ export async function POST(r:Request,{params}:{params:Promise<{action:string}>})
    return withCookie({next:'/signin'},expiredCookie());
   }
   const b=await payload(r,2500);
-  if(['login','reset','recovery-request'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
+  if(['login','reset','recovery-request','signup'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
   const password=typeof b.password==='string'?b.password:'';
+  if(action==='signup'){
+   const input=studentSignupSchema.safeParse(b);
+   if(!input.success)return json({error:'اطلاعات حساب را کامل کنید و رمز قوی انتخاب کنید. / Complete your account details and choose a strong password.'},400);
+   if(!await captchaLimit(db,'signup:'+(r.headers.get('cf-connecting-ip')??'unknown'),10,3600))return json({error:'بعداً دوباره امتحان کنید. / Try again later.'},429);
+   const a=input.data,id=studentSignupPrefix+crypto.randomUUID(),hash=await hashPassword(a.password);
+   const result=await db.prepare(`INSERT OR IGNORE INTO classer_accounts(id,username,name,email,phone,role,password_hash,active,must_change,created_at)
+    SELECT ?,?,?,?,?,'student',?,1,0,? WHERE NOT EXISTS(SELECT 1 FROM classer_accounts WHERE lower(trim(email))=?)`)
+    .bind(id,a.username,a.name,a.email,a.phone,hash,new Date().toISOString(),a.email).run();
+   if(!result.meta.changes)return json({error:'نام کاربری یا ایمیل قابل استفاده نیست. / This username or email is unavailable.'},409);
+   return withCookie({next:'/teachers'},await issueSession({id,epoch:0}));
+  }
+
   if(['recovery-request','recovery-verify','recovery-reset'].includes(action)){
    const config=getRecoveryMailConfig();
    if(!config)return json({error:'ارسال ایمیل بازیابی هنوز فعال نشده است. با مدیر سایت تماس بگیرید.'},503);

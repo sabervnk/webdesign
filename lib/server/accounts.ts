@@ -19,7 +19,7 @@ export async function accountSession(r:Request){
  const token=sessionToken(r);if(!token)return null;
  return database().prepare('SELECT a.* FROM classer_sessions s JOIN classer_accounts a ON a.id=s.account_id WHERE s.token=? AND s.expires>? AND a.active=1 AND a.epoch=s.epoch').bind(await digest(token),Date.now()).first<AccountRow>();
 }
-export async function issueSession(a:AccountRow){
+export async function issueSession(a:Pick<AccountRow,'id'|'epoch'>){
  const token=randomCode(),db=database();
  await db.prepare('DELETE FROM classer_sessions WHERE expires<=?').bind(Date.now()).run();
  await db.prepare('INSERT INTO classer_sessions VALUES(?,?,?,?)').bind(await digest(token),a.id,a.epoch,Date.now()+SESSION_SECONDS*1000).run();

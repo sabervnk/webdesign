@@ -4,7 +4,7 @@ import {useId,useMemo,useState} from 'react';
 import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
 import {contactEmailValid,flagForCountry,inferPhoneCountry,internationalPhone,nationalPhoneInput,phoneCountries,phonePlans} from '@/lib/country-contact';
 
-export function AccountContactFields({email='',phone='',lang,submitted}:{email?:string;phone?:string;lang:'fa'|'en';submitted:boolean}){
+export function AccountContactFields({email='',phone='',lang,submitted,phoneRequired=true,markRequired=false}:{email?:string;phone?:string;lang:'fa'|'en';submitted:boolean;phoneRequired?:boolean;markRequired?:boolean}){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const id=useId();
  const [mail,setMail]=useState(email);
@@ -15,7 +15,7 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
  const validEmail=contactEmailValid(mail);
  const fullPhone=internationalPhone(number,country);
  const showEmail=(submitted||mailTouched)&&!validEmail;
- const showPhone=(submitted||phoneTouched)&&!fullPhone;
+ const showPhone=(submitted||phoneTouched)&&!fullPhone&&(phoneRequired||!!number.trim());
  const options=useMemo(()=>{
   const names=new Intl.DisplayNames([lang],{type:'region'});
   return phoneCountries.map(code=>({code,name:names.of(code)??code})).sort((a,b)=>
@@ -23,7 +23,7 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
  },[lang]);
  return <>
   <div className="field account-contact-field" data-no-translate>
-   <label htmlFor={id+'-email'}>{t('ایمیل','Email')}</label>
+   <label htmlFor={id+'-email'}>{t('ایمیل','Email')}{markRequired&&' *'}</label>
    <input id={id+'-email'} type="email" name="email" dir="ltr" autoComplete="email" required maxLength={200} value={mail}
     onBlur={()=>setMailTouched(true)} onChange={event=>setMail(event.target.value)}
     aria-invalid={showEmail||undefined} aria-describedby={showEmail?id+'-email-error':undefined}/>
@@ -31,7 +31,7 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
    {showEmail&&<small className="form-error" id={id+'-email-error'} role="status">{t('نشانی ایمیل را کامل و درست وارد کنید.','Enter a complete, valid email address.')}</small>}
   </div>
   <div className="field account-contact-field" data-no-translate>
-   <label htmlFor={id+'-phone'}>{t('شمارهٔ تلفن همراه','Mobile number')}</label>
+   <label htmlFor={id+'-phone'}>{t('شمارهٔ تلفن همراه','Mobile number')}{markRequired&&phoneRequired&&' *'}</label>
    <div className="account-phone-line" dir="ltr">
     <Select value={country} onValueChange={setCountry} dir="ltr">
      <SelectTrigger className="select-input account-phone-country" aria-label={t('کشور و پیش‌شماره','Country and dial code')}>
@@ -44,7 +44,7 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
      </SelectContent>
     </Select>
     <input id={id+'-phone'} type="tel" dir="ltr" inputMode="tel" autoComplete="tel-national" maxLength={26}
-     placeholder={country==='IR'?'912 345 6789':t('شمارهٔ محلی','Local number')} value={number} required
+     placeholder={country==='IR'?'912 345 6789':t('شمارهٔ محلی','Local number')} value={number} required={phoneRequired}
      onBlur={()=>setPhoneTouched(true)} onChange={event=>{
       const value=event.target.value;
       if(/^(?:\+|00)/.test(value.trim())&&value.length>7){
@@ -55,6 +55,7 @@ export function AccountContactFields({email='',phone='',lang,submitted}:{email?:
      }} aria-invalid={showPhone||undefined} aria-describedby={showPhone?id+'-phone-error':undefined}/>
    </div>
    <input type="hidden" name="phone" value={fullPhone}/>
+   <input type="hidden" name="contactPhoneValid" value={fullPhone||(!phoneRequired&&!number.trim())?'yes':''}/>
    {showPhone&&<small className="form-error" id={id+'-phone-error'} role="status">{t('شماره را کامل و مطابق پیش‌شمارهٔ کشور وارد کنید.','Enter a complete phone number for the selected country.')}</small>}
   </div>
  </>;

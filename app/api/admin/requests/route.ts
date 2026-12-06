@@ -16,11 +16,12 @@ export async function PUT(r:Request){const u=await identity(r);if(!u?.isAdmin||!
  const data={...old,adminNote:'',notes,events};
  if(x.action==='forward'){
   if(old.kind!=='class'||old.convertedStudentId)return json({error:'Only an unconverted class request can be referred.'},400);
+  if(old.learnerId&&x.commissionPercent===undefined)return json({error:'درصد کمیسیون را وارد کنید. / Set a commission percentage.'},400);
   if(!/^\+?[\d\s()-]{8,30}$/.test(old.phone??''))return json({error:'شماره تماس درخواست کامل نیست. / The request needs a valid phone number.'},400);
   const target=await db.prepare('SELECT owner_id FROM teacher_public_profiles WHERE id=?').bind(old.teacherId).first<{owner_id:string}>();if(!target)return json({error:'Teacher not found.'},404);
   data.teacherOwnerId=target.owner_id;data.forwardedAt=now;data.commissionPercent=x.commissionPercent??old.commissionPercent??0;
   events.push({id:crypto.randomUUID(),type:'forwarded',at:now,author});
  }
- const changed=await db.prepare('UPDATE site_inquiries SET data=?,status=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(JSON.stringify(data),x.status,now,x.id,x.version).run();if(!changed.meta.changes)return json({error:'Request changed; reload.'},409);
- return json({version:x.version+1,request:{...data,id:x.id,status:x.status,version:x.version+1,createdAt:row.created_at,updatedAt:now}});
+ const changed=await db.prepare('UPDATE site_inquiries SET data=?,status=?,version=version+1,updated_at=? WHERE id=? AND version=?').bind(JSON.stringify(data),x.action==='forward'?'reviewing':x.status,now,x.id,x.version).run();if(!changed.meta.changes)return json({error:'Request changed; reload.'},409);
+ return json({version:x.version+1,request:{...data,id:x.id,status:x.action==='forward'?'reviewing':x.status,version:x.version+1,createdAt:row.created_at,updatedAt:now}});
  }catch(e){return requestFailure(e,'Could not save request.')}}

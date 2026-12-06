@@ -11,9 +11,9 @@ import {sessionEndTimestamp} from '@/lib/session-policy';
 type Day=NonNullable<ReturnType<typeof classroomProposalDay>>;
 export type ProposalTime={date:string;time:string};
 
-export function ClassroomProposalFields({base,value,onChange,onValid,duration,today,calendar,lang}:{
+export function ClassroomProposalFields({base,value,onChange,onValid,duration,today,calendar,lang,maxDays=classroomRequestDays}:{
  base:string;value:ProposalTime;onChange:(value:ProposalTime)=>void;onValid:(valid:boolean)=>void;duration:number;today:string;
- calendar:'persian'|'gregory';lang:'fa'|'en';
+ calendar:'persian'|'gregory';lang:'fa'|'en';maxDays?:number;
 }){
  const [day,setDay]=useState<Day>();
  const [failedDate,setFailedDate]=useState('');
@@ -45,7 +45,7 @@ export function ClassroomProposalFields({base,value,onChange,onValid,duration,to
   <div>
    <h4>{t('تاریخ پیشنهادی','Proposed date')}</h4>
    <ClassDatePicker value={date} onChange={next=>onChange({date:next,time:''})} today={today}
-    editing={false} calendar={calendar} lang={lang} latest={shiftDay(today,classroomRequestDays)}/>
+    editing={false} calendar={calendar} lang={lang} latest={shiftDay(today,maxDays)}/>
   </div>
   <section className="classroom-proposal-day" aria-label={t('کنداکتور روز انتخاب‌شده','Schedule for the selected day')}>
    <h4><CalendarClock size={17}/>{t('برنامهٔ معلم در این روز','Teacher schedule for this day')}</h4>

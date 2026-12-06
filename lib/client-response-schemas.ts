@@ -1,3 +1,4 @@
+import {bookingSlotSchema} from './booking-request.ts';
 import {z} from 'zod';
 import {articleSchema} from './catalogue.ts';
 import {sessionSchema,studentSchema} from './model.ts';
@@ -46,6 +47,8 @@ const inquiry = person.extend({
   adminNote: string.default(''),
   notes: z.array(z.object({id: string, text: string, at: string, author: string, dateUnknown: boolean.optional()})).optional(),
   events: z.array(z.object({id: string, type: string, at: string, author: string})).optional(),
+  learnerId:string.optional(),
+  schedule:bookingSlotSchema.optional(),
   teacherOwnerId: string.optional(),
   forwardedAt: string.optional(),
   convertedStudentId: string.optional(),
@@ -57,6 +60,7 @@ const inquiry = person.extend({
 export const inboxResponse = z.object({requests: z.array(inquiry)});
 export const inquiryResponse = z.object({request: inquiry});
 export const overviewResponse = z.object({
+  newLearners:z.array(z.object({id:string,name:string,at:string})).optional(),
   contactChanges:z.array(z.object({id:string,name:string,field:z.enum(['email','phone']),at:string})).optional(),
   counts: z.record(string, number.nullable().transform(value => value ?? 0)),
   recent: z.array(person.extend({
@@ -85,6 +89,8 @@ export const categoryResponse = z.object({name: string});
 export const categoriesResponse = z.object({categories: z.array(categoryResponse)});
 export const referralsResponse = z.object({requests: z.array(person.extend({
   version: number, email: string, phone: string, message: string, offerTitle: string.default(''),
+  schedule:bookingSlotSchema.optional(),proposal:bookingSlotSchema.optional(),proposalNote:string.optional(),proposalAccepted:boolean.optional(),
+  confirmedSlot:bookingSlotSchema.nullish(),status:string.optional(),conflicts:z.array(z.object({time:string,duration:number})).optional(),
   rate: number, currency, duration: number, forwardedAt: string, convertedStudentId: string.optional(), commissionPercent: number,
 }))});
 export const referralError = z.object({error: string.optional(), existingStudent: person.optional()});

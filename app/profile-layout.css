@@ -128,3 +128,19 @@
  .extra-rate-steps li{flex-direction:column;line-height:1.3;text-align:center;font-size:.74rem;gap:4px;padding:5px}
  .extra-rate-fields{grid-template-columns:minmax(0,1fr)}
 }
+
+.booking-contact{border:1px solid var(--border);background:var(--background);border-radius:13px;padding:12px;margin:0;min-inline-size:0}
+.booking-contact legend{font-weight:700;padding-inline:7px;color:var(--primary)}
+.booking-contact .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,144px),1fr))}
+.booking-contact input[readonly]{background:var(--muted);color:var(--muted-foreground)}
+.booking-contact input{min-inline-size:0;inline-size:100%}
+.booking-auth{margin-block:12px}
+.booking-timing{background:var(--accent);border:1px solid var(--border);padding:9px 12px;border-radius:10px;margin-block:9px}
+.booking-timing [role=status]{margin-block:6px 0}
+.booking-list{display:grid;gap:10px}
+.booking-card{border:1px solid var(--border);border-radius:12px;background:var(--card);padding:13px}
+.account-contact-field [role=status]{color:#a52943;font-weight:650;background:#a5294310;border-radius:7px;padding:4px 8px}
+.dark .account-contact-field [role=status]{color:#ffc0cb}
+
+.booking-timing .classroom-proposal-fields .wide{grid-column:1/-1}
+.booking-proposal-note{white-space:pre-wrap;overflow-wrap:anywhere}

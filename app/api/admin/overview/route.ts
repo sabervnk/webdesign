@@ -14,7 +14,8 @@ export async function GET(r:Request){
  const recent=await db.prepare("SELECT id,status,created_at,json_extract(data,'$.name') AS name,json_extract(data,'$.teacherName') AS teacherName,json_extract(data,'$.kind') AS kind,json_extract(data,'$.forwardedAt') AS forwardedAt FROM site_inquiries ORDER BY created_at DESC LIMIT 6").all();
  const contactChanges=await db.prepare(`SELECT c.id,a.name,c.field,c.completed_at AS at FROM classer_student_contact_changes c
  JOIN classer_accounts a ON a.id=c.account_id WHERE c.completed_at IS NOT NULL ORDER BY c.completed_at DESC LIMIT 20`).all();
- return json({contactChanges:contactChanges.results,counts:{...counts,...users},recent:recent.results,superAdmin:superAdministrator(u)});
+ const newLearners=await db.prepare("SELECT id,name,created_at AS at FROM classer_accounts WHERE role='student' AND id LIKE 'student-signup-%' ORDER BY created_at DESC LIMIT 10").all();
+ return json({newLearners:newLearners.results,contactChanges:contactChanges.results,counts:{...counts,...users},recent:recent.results,superAdmin:superAdministrator(u)});
  }catch{return json({error:'دریافت آمار ممکن نشد. دوباره تلاش کنید.'},503)}
 }
 

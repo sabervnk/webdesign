@@ -10,6 +10,7 @@ import {useMessageUnread} from '@/hooks/use-message-unread';
 import {useEffect,useState} from 'react';
 import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,FolderOpen,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,UserRound,Wallet} from 'lucide-react';
 import {DashboardNotice} from '@/components/dashboard-notice';
+import {LearnerBookingRequests} from '@/components/learner-booking-requests';
 import {StudentProfile} from './student-profile';
 import {ClassroomMaterials} from '@/components/classroom-materials';
 import {ClassroomTools} from '@/components/classroom-tools';
@@ -23,7 +24,7 @@ import {LearnerSchedule,LearnerSessionCard} from './learner-schedule';
 const views=[
  ['overview','نمای کلی',LayoutDashboard],['classes','برنامهٔ کلاس‌ها',CalendarDays],['skills','سطح و مهارت‌ها',GraduationCap],
  ['files','فایل‌های آموزشی',FolderOpen],['requests','درخواست تک‌جلسه',CalendarPlus],['fees','شهریه و پرداخت‌ها',Wallet],
- ['conversation','گفت‌وگو با معلم',MessageSquare],['profile','پروفایل من',UserRound],
+ ['booking','درخواست کلاس',CalendarPlus],['conversation','گفت‌وگو با معلم',MessageSquare],['profile','پروفایل من',UserRound],
 ] as const;
 const skillNames=[
  ['listening','شنیدن',Headphones],['speaking','گفتار',Mic],['reading','خواندن',BookOpen],['writing','نوشتن',PenLine],
@@ -83,15 +84,16 @@ function Fees({data}:{data:LearnerDashboard}){
 export default function StudentPanel({view,sessionId,requestId}:{view?:string|null;sessionId?:string|null;requestId?:string|null}={}){
  const current=views.find(([key])=>key===view)?.[0]??(view==='classroom'?'requests':'overview');
  const [data,setData]=useState<LearnerDashboard|null>(null),[error,setError]=useState('');
- const [revision,setRevision]=useState(0);
+ const [revision,setRevision]=useState(0),[unlinked,setUnlinked]=useState(false);
  const unread=useMessageUnread();
  const requestUpdates=useClassroomUpdates();
  useEffect(()=>{
   const abort=new AbortController();
   fetch('/api/student',{cache:'no-store',signal:abort.signal}).then(async response=>{
    const learner=await response.json() as LearnerDashboard&{error?:string};
+   if(response.status===404&&'unlinked' in learner){setData(null);setError('');setUnlinked(true);return;}
    if(!response.ok)throw Error(learner.error||'دسترسی به پرونده ممکن نیست.');
-   if(!abort.signal.aborted){setData(learner);setError('')}
+   if(!abort.signal.aborted){setData(learner);setError('');setUnlinked(false)}
   }).catch(error=>{if(!abort.signal.aborted)setError(error.message)});
   return ()=>abort.abort();
  },[revision,current]);
@@ -124,7 +126,9 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
     {unread.messages>0&&<DashboardNotice tone="message" title={number.format(unread.messages)+' پیام خوانده‌نشده از معلم'}
      action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}/>}
     {current!=='profile'&&error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
-    {current!=='profile'&&!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
+    {current!=='profile'&&current!=='booking'&&!unlinked&&!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
+    {(current==='booking'||unlinked&&current!=='profile')&&<LearnerBookingRequests/>}
+    {current==='overview'&&!unlinked&&data&&<LearnerBookingRequests summary/>}
     {current==='profile'&&<StudentProfile gender={data?.gender}/>}
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title="برنامهٔ کلاس شما فعلاً معلق است"/>}

@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {createState,handle} from './.test/runtime.mjs';
+import {shiftDay} from '../lib/class-form.ts';
+import {createState,handle,today} from './.test/runtime.mjs';
 const storage=new Map(),blobs={get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,v),remove:async k=>storage.delete(k)};
 function call(state,path,method='GET',body){return handle(new Request('https://demo.example'+path,{method,...body!==undefined?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}}),state,blobs)}
 test('original UI modules and original styles are the build inputs',async()=>{const source=await readFile(new URL('./src/application.tsx',import.meta.url),'utf8');for(const p of ['app/public-site','app/workspace','app/admin/panel','app/student/student-panel','components/local-login'])assert.ok(source.includes('../../'+p),p);const metadata=JSON.parse(await readFile(new URL('./dist/demo-version.json',import.meta.url),'utf8'));assert.equal(metadata.ui,'original-components');for(const [path,hash] of Object.entries(metadata.sourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex'),hash,path);const css=await readFile(new URL('./src/ui.css',import.meta.url),'utf8');assert.ok(css.includes("@import '../../app/admin-design.css'"));assert.ok(!source.includes('teacherCard('));});
@@ -724,8 +725,9 @@ test('every supported teaching language has a locally published flag',async()=>{
 test('a booking keeps the selected English variety and rejects a different variety for the same offer',async()=>{
  const state=createState(),teacher=state.teachers[0];
  const offer=teacher.offers.find(offer=>offer.language==='en-GB');
+ state.currentAccount='demo-student';
  const data={id:crypto.randomUUID(),kind:'class',teacherId:teacher.id,teacherVersion:teacher.version,offerId:offer.id,
-  language:'en-GB',format:offer.format,name:'Sample Learner',email:'learner@example.com',phone:'+989121234567',message:'British English for work.'};
+  schedule:{date:shiftDay(today(),2),time:'18:00',duration:offer.duration},language:'en-GB',format:offer.format,name:'Sample Learner',email:'learner@example.com',phone:'+989121234567',message:'British English for work.'};
  assert.equal((await call(state,'/api/requests','POST',{...data,language:'en-US'})).status,400);
  const response=await call(state,'/api/requests','POST',data);
  assert.equal(response.status,200);
@@ -763,4 +765,49 @@ test('country contact input normalizes numbers and checks local lengths',async()
  assert.equal(internationalPhone('07700','GB'),'');
  assert.equal(contactEmailValid('missing@'),false);
  assert.equal(contactEmailValid('learner@example.com'),true);
+});
+
+
+test('learner signup, admin referral and teacher scheduling preserve authenticated contact and prevent overlaps',async()=>{
+ const state=createState(),teacher=state.teachers[0],offer=teacher.offers[0];
+ const schedule={date:shiftDay(today(),3),time:'18:00',duration:90},id=crypto.randomUUID();
+ const booking={id,kind:'class',teacherId:teacher.id,teacherVersion:teacher.version,offerId:offer.id,language:offer.language,format:offer.format,
+  schedule,name:'Changed Name',email:'changed@example.com',phone:'+989111111111',message:'I would like conversation practice.'};
+ assert.equal((await call(state,'/api/requests','POST',booking)).status,403);
+ const signup=await call(state,'/api/auth/signup','POST',{username:'first-learner',name:'First Learner',email:'first@example.com',phone:'+989121234567',password:'Autumn mist in the mountains',captchaCode:'123456'});
+ assert.equal(signup.status,201,await signup.clone().text());
+ const learner=state.currentAccount;
+ assert.equal((await call(state,'/api/student')).status,404);
+ assert.equal((await call(state,'/api/requests','POST',booking)).status,200);
+ state.currentAccount='demo-admin';
+ const overview=await (await call(state,'/api/admin/overview')).json();
+ assert.equal(overview.newLearners[0].id,learner);
+ assert.ok(overview.newLearners[0].at);
+ const saved=(await (await call(state,'/api/admin/requests')).json()).requests[0];
+ assert.equal(saved.name,'First Learner');
+ assert.equal(saved.email,'first@example.com');
+ assert.equal(saved.rate,offer.rate*1.5);
+ assert.equal((await call(state,'/api/admin/requests','PUT',{id,version:1,action:'forward',commissionPercent:25})).status,200);
+ const workspace=state.workspaces[teacher.id].data;
+ workspace.sessions.push({...workspace.sessions[0],id:crypto.randomUUID(),...schedule,status:'scheduled',paid:false,paidAt:''});
+ state.currentAccount=teacher.id;
+ const referral=(await (await call(state,'/api/referrals')).json()).requests[0];
+ assert.equal(referral.conflicts.length,1);
+ assert.equal((await call(state,'/api/referrals','POST',{id,version:2})).status,409);
+ assert.equal((await call(state,'/api/referrals','PUT',{id,version:2,action:'propose',slot:schedule})).status,409);
+ const slot={...schedule,time:'20:00'};
+ assert.equal((await call(state,'/api/referrals','PUT',{id,version:2,action:'propose',slot,note:'This time is available.'})).status,200);
+ assert.equal((await call(state,'/api/referrals','POST',{id,version:3})).status,409);
+ state.currentAccount='demo-student';
+ assert.deepEqual((await (await call(state,'/api/student/booking-requests')).json()).requests,[]);
+ state.currentAccount=learner;
+ assert.equal((await (await call(state,'/api/student/booking-requests')).json()).requests[0].proposalNote,'This time is available.');
+ assert.equal((await call(state,'/api/student/booking-requests','PUT',{id,version:3,accept:true})).status,200);
+ state.currentAccount=teacher.id;
+ const final=await call(state,'/api/referrals','POST',{id,version:4});
+ assert.equal(final.status,201);
+ const {studentId}=await final.json();
+ assert.equal(workspace.sessions.find(session=>session.studentId===studentId).commissionPercent,25);
+ state.currentAccount=learner;
+ assert.ok((await (await call(state,'/api/student')).json()).sessions.some(session=>session.time===slot.time));
 });
