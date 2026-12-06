@@ -7,6 +7,15 @@ export const phonePlans=metadata as unknown as Record<string,Plan>;
 export const phoneCountries=Object.keys(phonePlans);
 const digits=(value:string)=>value.replace(/[۰-۹٠-٩]/g,char=>String(char.charCodeAt(0)-(char>='۰'?1776:1632)));
 const compact=(value:string)=>digits(value).replace(/[\s()-]/g,'');
+const searchableName=(value:string)=>value.normalize('NFD').replace(/\p{M}/gu,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c-]+/g,'').toLowerCase();
+export function matchesPhoneCountry(country:string,names:readonly string[],query:string){
+ const term=query.trim();
+ if(!term)return true;
+ const dialQuery=compact(term);
+ if(/^(?:\+|00)?\d+$/.test(dialQuery))return phonePlans[country][0].startsWith(dialQuery.replace(/^(?:\+|00)/,''));
+ const nameQuery=searchableName(term);
+ return !!nameQuery&&names.some(name=>searchableName(name).includes(nameQuery));
+}
 const emailAddress=z.email().max(200);
 export const contactEmailValid=(value:string)=>emailAddress.safeParse(value.trim()).success;
 

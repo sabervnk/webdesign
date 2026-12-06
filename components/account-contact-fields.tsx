@@ -1,8 +1,10 @@
 'use client';
 
 import {useId,useMemo,useState} from 'react';
-import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
-import {contactEmailValid,flagForCountry,inferPhoneCountry,internationalPhone,nationalPhoneInput,phoneCountries,phonePlans} from '@/lib/country-contact';
+import {Combobox as ComboboxPrimitive} from '@base-ui/react';
+import {Combobox,ComboboxContent,ComboboxEmpty,ComboboxItem,ComboboxList,ComboboxTrigger} from '@/components/ui/combobox';
+import {SearchInput} from '@/components/search-input';
+import {contactEmailValid,flagForCountry,inferPhoneCountry,internationalPhone,matchesPhoneCountry,nationalPhoneInput,phoneCountries,phonePlans} from '@/lib/country-contact';
 
 export function AccountContactFields({email='',phone='',lang,submitted,phoneRequired=true,markRequired=false}:{email?:string;phone?:string;lang:'fa'|'en';submitted:boolean;phoneRequired?:boolean;markRequired?:boolean}){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
@@ -17,10 +19,13 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
  const showEmail=(submitted||mailTouched)&&!validEmail;
  const showPhone=(submitted||phoneTouched)&&!fullPhone&&(phoneRequired||!!number.trim());
  const options=useMemo(()=>{
-  const names=new Intl.DisplayNames([lang],{type:'region'});
-  return phoneCountries.map(code=>({code,name:names.of(code)??code})).sort((a,b)=>
-   a.code==='IR'?-1:b.code==='IR'?1:a.name.localeCompare(b.name,lang));
+  const localNames=new Intl.DisplayNames([lang],{type:'region'});
+  const otherNames=new Intl.DisplayNames([lang==='fa'?'en':'fa'],{type:'region'});
+  const names=Object.fromEntries(phoneCountries.map(code=>[code,[localNames.of(code)??code,otherNames.of(code)??code]]));
+  const countries=[...phoneCountries].sort((a,b)=>a==='IR'?-1:b==='IR'?1:names[a][0].localeCompare(names[b][0],lang));
+  return {names,countries};
  },[lang]);
+ const searchLabel=t('جست‌وجوی نام کشور یا پیش‌شماره','Search by country or dial code');
  return <>
   <div className="field account-contact-field" data-no-translate>
    <label htmlFor={id+'-email'}>{t('ایمیل','Email')}{markRequired&&' *'}</label>
@@ -33,16 +38,23 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
   <div className="field account-contact-field" data-no-translate>
    <label htmlFor={id+'-phone'}>{t('شمارهٔ تلفن همراه','Mobile number')}{markRequired&&phoneRequired&&' *'}</label>
    <div className="account-phone-line" dir="ltr">
-    <Select value={country} onValueChange={setCountry} dir="ltr">
-     <SelectTrigger className="select-input account-phone-country" aria-label={t('کشور و پیش‌شماره','Country and dial code')}>
-      <SelectValue aria-hidden><span className="phone-country-summary"><span className="phone-country-flag">{flagForCountry(country)}</span> +{phonePlans[country][0]}</span></SelectValue>
-     </SelectTrigger>
-     <SelectContent className="account-phone-options" data-no-translate>
-      {options.map(({code,name})=><SelectItem key={code} value={code} textValue={name}>
-       <span className="phone-country-option"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(code)}</span><span dir="auto">{name}</span><bdi>+{phonePlans[code][0]}</bdi></span>
-      </SelectItem>)}
-     </SelectContent>
-    </Select>
+    <Combobox items={options.countries} value={country} onValueChange={value=>{if(value)setCountry(value)}}
+     filter={(code,query)=>matchesPhoneCountry(code,options.names[code],query)} autoHighlight>
+     <ComboboxTrigger className="select-input account-phone-country" aria-label={t('کشور و پیش‌شماره','Country and dial code')} title={options.names[country][0]}>
+      <span className="phone-country-summary"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(country)}</span> +{phonePlans[country][0]}</span>
+     </ComboboxTrigger>
+     <ComboboxContent className="account-phone-options" aria-label={t('انتخاب کشور','Choose a country')} data-no-translate>
+      <div className="phone-country-search" dir={lang==='fa'?'rtl':'ltr'}>
+       <ComboboxPrimitive.Input aria-label={searchLabel} placeholder={searchLabel} autoComplete="off" render={<SearchInput/>}/>
+      </div>
+      <ComboboxEmpty>{t('کشوری پیدا نشد.','No countries found.')}</ComboboxEmpty>
+      <ComboboxList dir="ltr">
+       {(code:string)=><ComboboxItem key={code} value={code}>
+        <span className="phone-country-option"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(code)}</span><span dir="auto">{options.names[code][0]}</span><bdi>+{phonePlans[code][0]}</bdi></span>
+       </ComboboxItem>}
+      </ComboboxList>
+     </ComboboxContent>
+    </Combobox>
     <input id={id+'-phone'} type="tel" dir="ltr" inputMode="tel" autoComplete="tel-national" maxLength={26}
      placeholder={country==='IR'?'912 345 6789':t('شمارهٔ محلی','Local number')} value={number} required={phoneRequired}
      onBlur={()=>setPhoneTouched(true)} onChange={event=>{

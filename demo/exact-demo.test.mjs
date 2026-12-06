@@ -768,6 +768,17 @@ test('country contact input normalizes numbers and checks local lengths',async()
 });
 
 
+test('dial code search matches Persian and English country names and localized digits',async()=>{
+ const {matchesPhoneCountry}=await import('../lib/country-contact.ts');
+ const iran=['ایران','Iran'];
+ const britain=['بریتانیا','United Kingdom'];
+ for(const query of ['Iran','ايران','98','+۹۸','٠٠٩٨','۹۸'])assert(matchesPhoneCountry('IR',iran,query),query);
+ assert(matchesPhoneCountry('GB',britain,'kingdom'));
+ assert(matchesPhoneCountry('GB',britain,'44'));
+ assert(!matchesPhoneCountry('IR',iran,'44'));
+ assert(!matchesPhoneCountry('GB',britain,'Germany'));
+});
+
 test('learner signup, admin referral and teacher scheduling preserve authenticated contact and prevent overlaps',async()=>{
  const state=createState(),teacher=state.teachers[0],offer=teacher.offers[0];
  const schedule={date:shiftDay(today(),3),time:'18:00',duration:90},id=crypto.randomUUID();

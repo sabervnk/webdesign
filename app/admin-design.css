@@ -115,7 +115,11 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
 .phone-country-option{display:grid;grid-template-columns:22px minmax(0,1fr) auto;inline-size:100%;gap:8px}
 .phone-country-option bdi{color:var(--muted-foreground)}
 .phone-country-flag{font-family:"Country flags","Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:1rem;line-height:1}
-.account-phone-options{max-inline-size:calc(100vw - 30px);min-inline-size:min(260px,calc(100vw - 30px))}
+.account-phone-options{inline-size:280px;max-inline-size:min(var(--available-width),calc(100vw - 30px));min-inline-size:0}
+.phone-country-search{padding:8px;border-block-end:1px solid var(--border)}
+.phone-country-search input{min-block-size:36px;font-size:1rem}
+.account-phone-options [data-slot=combobox-list]{max-block-size:min(288px,calc(var(--available-height) - 55px))}
+.account-phone-options [data-slot=combobox-item]{min-block-size:36px}
 .account-contact-field small{margin:0}
 .account-contact-field [aria-invalid=true]{border-color:var(--destructive)}
 .account-profile-link{justify-self:start}
