@@ -475,3 +475,79 @@
  .library-file-grid[data-density=list] .classroom-file>:is(img,video,audio){grid-row:4}
  .library-file-grid[data-density=list] .library-recipients{grid-row:5}
 }
+
+/* Teacher workspace */
+.teacher-nav nav{display:grid;gap:10px;padding-block:8px 16px}
+.teacher-nav-group{padding:0 14px}
+.teacher-nav-label{margin:0 10px 5px;color:var(--muted-foreground);font-size:.72rem;font-weight:750}
+.teacher-nav .workspace-menu-link{min-block-size:43px}
+.teacher-nav .workspace-menu-link[aria-current="page"]{
+ background:color-mix(in srgb,var(--primary) 12%,var(--card));
+ color:var(--primary);font-weight:800;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--primary) 24%,transparent);
+}
+.teacher-workspace .main-content{max-inline-size:1440px;margin-inline:auto}
+.teacher-workspace .teacher-overview-heading{margin-block-end:16px}
+.teacher-overview-heading .btn,.teacher-next-session .btn{min-block-size:44px}
+.teacher-next-session{
+ display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;
+ padding:clamp(16px,3vw,26px);margin-block-end:16px;border-radius:16px;
+ background:#126755;color:#fff;
+}
+.teacher-next-copy{display:flex;align-items:flex-start;gap:12px;min-inline-size:0}
+.teacher-next-icon{
+ display:grid;place-items:center;flex:none;inline-size:42px;block-size:42px;
+ border:1px solid #ffffff48;background:#ffffff14;border-radius:12px;
+}
+.teacher-next-copy h2{margin:0 0 3px;font-size:.86rem;color:#daf5ec;font-weight:700}
+.teacher-next-copy strong{display:block;font-size:clamp(1.15rem,2.5vw,1.5rem);line-height:1.45;overflow-wrap:anywhere}
+.teacher-next-copy p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:5px 0 0;color:#e6f6f1;font-size:.86rem}
+.teacher-next-copy bdi{font-variant-numeric:tabular-nums}
+.teacher-next-session .teacher-next-details{background:#fff;color:#124d40;border-color:#fff}
+.teacher-next-session .teacher-next-calendar{background:transparent;color:#fff;border-color:#ffffff80}
+.teacher-next-session .teacher-next-calendar:hover{background:#ffffff19}
+.teacher-next-session :is(button,a):focus-visible{outline:2px solid #fff;outline-offset:3px}
+.teacher-workspace .teacher-overview-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-block-end:20px}
+.teacher-overview-metrics .metric{min-inline-size:0;padding:14px;align-content:start}
+.teacher-overview-metrics .metric-top{gap:6px;font-weight:700}
+.teacher-overview-metrics .metric-top>span:first-child{overflow-wrap:anywhere}
+.teacher-overview-metrics .metric-number{margin-block:6px;overflow-wrap:anywhere}
+.teacher-overview-metrics .metric-bottom{font-size:.76rem}
+.teacher-activity{margin-block-end:20px}
+.teacher-activity h2{margin:0 0 8px;font-size:1rem}
+.teacher-activity .dashboard-notice{margin-block-end:8px}
+.teacher-activity .dashboard-notice:last-child{margin-block-end:0}
+.teacher-workspace[data-page=dashboard] .overview-grid{margin-block-end:18px}
+.teacher-request-sections{display:grid;gap:20px}
+.teacher-request-sections .teacher-class-requests{max-inline-size:none;inline-size:100%}
+.teacher-request-sections #class-referrals{scroll-margin-block-start:calc(var(--classer-demo-notice-height,0px) + 12px)}
+.teacher-week-total{
+ display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--muted-foreground);
+ margin:0;padding:0 clamp(12px,2vw,22px) 8px;font-size:.83rem;
+}
+.teacher-week-total bdi{color:var(--foreground);font-weight:850;font-variant-numeric:tabular-nums}
+.teacher-workspace .teacher-day-count{
+ display:grid;place-items:center;min-inline-size:19px;min-block-size:16px;padding-inline:3px;
+ border-radius:7px;background:var(--muted);color:var(--muted-foreground);font-size:.71rem;line-height:1.1;
+}
+.teacher-workspace .has-class .teacher-day-count{color:var(--primary);font-weight:800}
+.teacher-workspace .selected .teacher-day-count{background:#ffffff28;color:inherit}
+.teacher-workspace .teacher-calendar-header .week-controls :is(.icon-button,.btn),
+.teacher-workspace .learner-segments button{min-block-size:44px}
+.teacher-workspace .teacher-calendar-header .week-controls .icon-button{min-inline-size:44px}
+.teacher-workspace[data-page=messages] .direct-chat-log{block-size:clamp(200px,36svh,420px);min-block-size:0}
+.teacher-workspace[data-page=messages] .direct-chat-log:has(>.chat-empty){block-size:145px}
+@container workspace-main (max-width:780px){
+ .teacher-workspace .teacher-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .teacher-overview-metrics .metric{display:block}
+}
+@media(max-width:480px){
+ .teacher-workspace .teacher-overview-heading .actions,.teacher-next-session .actions{inline-size:100%;gap:7px}
+ .teacher-workspace .teacher-overview-heading .actions>*,
+ .teacher-next-session .actions>*{flex:1 1 auto}
+ .teacher-next-copy{gap:9px}
+ .teacher-next-icon{inline-size:35px;block-size:35px}
+ .teacher-next-icon svg{inline-size:18px}
+ .teacher-overview-metrics .metric{padding:10px}
+ .teacher-overview-metrics .metric-icon{inline-size:28px;block-size:28px}
+ .teacher-week-total{gap:5px}
+}
