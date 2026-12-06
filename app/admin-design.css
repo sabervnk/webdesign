@@ -59,6 +59,9 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
   padding: 15px;
 }
 .admin-directory-identity { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.admin-directory-identity:has(>.directory-avatar){grid-template-columns:42px minmax(0,1fr);column-gap:10px}
+.admin-directory-identity>.directory-avatar{grid-row:1/span 3;inline-size:42px;block-size:42px;border-radius:12px}
+.admin-directory-identity>.admin-directory-tags{grid-column:2}
 .admin-directory-identity strong { font-size: 15px; }
 .admin-directory-identity small, .admin-directory-muted { color: #5c697b; }
 .admin-directory-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 4px; }
@@ -127,3 +130,4 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
   background: color-mix(in srgb, var(--admin-teal) 7%, var(--card));
   border-radius: 11px 11px 0 0;
 }
+.admin-account-avatar{float:inline-start;inline-size:36px;block-size:36px;border-radius:9px;margin-inline-end:9px}

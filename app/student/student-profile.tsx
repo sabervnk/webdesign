@@ -1,5 +1,6 @@
 'use client';
 
+import {ProfileAvatar} from '@/components/profile-avatar';
 import {useEffect,useState} from 'react';
 import {Camera,KeyRound,LogOut,Mail,Phone,ShieldCheck,UserRound} from 'lucide-react';
 import {PhotoCrop} from '@/components/profile-media';
@@ -13,7 +14,7 @@ const path='/api/student/profile';
 const t=(fa:string)=>fa;
 const normalizeCode=(value:string)=>value.replace(/[۰-۹٠-٩]/g,digit=>String(digit.charCodeAt(0)&15)).replace(/\D/g,'').slice(0,6);
 
-export function StudentProfile(){
+export function StudentProfile({gender}:{gender?:string}){
  const [profile,setProfile]=useState<Profile>();
  const [crop,setCrop]=useState<File>();
  const [contact,setContact]=useState<{field:ContactField;value:string;challenge?:string;demo?:boolean}>();
@@ -48,7 +49,7 @@ export function StudentProfile(){
   {!profile&&!error&&<p role="status">در حال دریافت پروفایل…</p>}
   {profile&&<>
    <div className="learner-profile-photo">
-    <div className="learner-profile-avatar">{profile.photo?<img src={profile.photo} width={72} height={72} alt="عکس پروفایل"/>:<UserRound size={30} aria-hidden="true"/>}</div>
+    <div className="learner-profile-avatar"><ProfileAvatar photo={profile.photo} gender={gender} size={72} eager/></div>
     <div><strong dir="auto">{profile.name}</strong><p className="small muted">عکس حساب زبان‌آموز</p></div>
     <label className="btn compact"><Camera size={17}/>تغییر عکس
      <input className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" aria-label="تغییر عکس پروفایل" onChange={event=>{

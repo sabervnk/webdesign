@@ -42,7 +42,7 @@ export function createState(){
  const day=today();
  const workspaces:Record<string,{data:Workspace;version:number}>=Object.fromEntries(teachers.map((teacher,index)=>{
   const workspace=sampleWorkspace(day);
-  workspace.profile={...workspace.profile,name:teacher.name,nameFa:teacher.name,nameEn:['Sara Mehr','Arman Rad','Leila Navid'][index],email:['teacher','arman','leila'][index]+'@example.com',phone:'+98912000000'+index};
+  workspace.profile={...workspace.profile,gender:teacher.gender,name:teacher.name,nameFa:teacher.name,nameEn:['Sara Mehr','Arman Rad','Leila Navid'][index],email:['teacher','arman','leila'][index]+'@example.com',phone:'+98912000000'+index};
   const date=shiftDay(day,7);
   const template={...workspace.sessions[0],id:crypto.randomUUID(),date,time:'18:00',note:'تمرین مکالمه و مرور واژگان'};
   workspace.openCourses=[{id:template.id,template,weekdays:[new Date(date+'T12:00:00Z').getUTCDay()],generatedThrough:shiftDay(date,-1)}];

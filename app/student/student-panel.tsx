@@ -1,5 +1,6 @@
 'use client';
 
+import {ProfileAvatar} from '@/components/profile-avatar';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {SettlementBadge} from '@/components/settlement-badge';
 import Link from 'next/link';
@@ -99,7 +100,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
  const fileSession=current==='files'&&sessionId?data?.sessions.find(item=>item.id===sessionId):undefined;
  return <main className="learner-dashboard" dir="rtl">
   <header className="learner-banner">
-   <div className="learner-banner-title"><span className="learner-banner-icon"><GraduationCap aria-hidden="true"/></span>
+   <div className="learner-banner-title"><span className="learner-banner-icon"><ProfileAvatar gender={data?.gender} size={72} eager/></span>
     <div><p className="learner-role-label">پنل زبان‌آموز</p><h1>{data?.name??'پروندهٔ من'}</h1>{data?.language&&<TeachingLanguageBadge code={data.language}/>}</div>
    </div>
    <div className="learner-banner-side">
@@ -124,7 +125,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
      action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>باز کردن گفتگو</Link>}/>}
     {current!=='profile'&&error&&<DashboardNotice tone="error" title="بارگیری پرونده انجام نشد" details={error}/>}
     {current!=='profile'&&!data&&!error&&<p role="status">در حال دریافت پرونده…</p>}
-    {current==='profile'&&<StudentProfile/>}
+    {current==='profile'&&<StudentProfile gender={data?.gender}/>}
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title="برنامهٔ کلاس شما فعلاً معلق است"/>}
      {current==='overview'&&<div className="learner-overview">

@@ -1,4 +1,5 @@
 'use client';
+import {useSiteConfirmation} from '@/components/site-confirmation';
 import {useEffect,useMemo,useState} from 'react';
 import {Search,Palette,Globe,Type,Image as ImageIcon,LayoutTemplate,Check,Save,RotateCcw,Eye,RefreshCw,CheckCircle2,AlertCircle,FileText,SlidersHorizontal,Monitor,Smartphone,ChevronDown} from 'lucide-react';
 import type {CopyValues} from '@/lib/site-copy';
@@ -10,6 +11,7 @@ type Locale='fa'|'en';
 const fieldId=(key:string,locale:Locale)=>key+':'+locale;
 const label=(item:Item)=>item.label||item.fa.trim()||item.en.trim()||'متن بدون عنوان';
 export function ContentWorkbench(){
+ const confirmAction=useSiteConfirmation();
  const [data,setData]=useState<Data|null>(null),[key,setKey]=useState('1yauk8b'),[locale,setLocale]=useState<Locale>('fa'),[page,setPage]=useState('صفحهٔ اصلی'),[section,setSection]=useState('معرفی و تصویر آغازین'),[showDetails,setShowDetails]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[drafts,setDrafts]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[status,setStatus]=useState(''),[mobile,setMobile]=useState(false),[ready,setReady]=useState(false);
  const [limit,setLimit]=useState(40);
  async function load(){setLoading(true);setError('');try{const r=await fetch('/api/admin/content',{cache:'no-store'});if(!r.ok)throw Error('دریافت محتوا ممکن نشد. دوباره تلاش کنید.');setData(await r.json() as Data)}catch(e){setError((e as Error).message)}finally{setLoading(false)}}
@@ -26,7 +28,7 @@ export function ContentWorkbench(){
  const choose=(item:Item)=>{setKey(item.key);setStatus('');setError('')};
  async function save(reset=false){
   if(!data||!active||busy)return;
-  if(reset&&!window.confirm('متن این زبان به مقدار پیش‌فرض برگردد؟'))return;
+  if(reset&&!await confirmAction('copyReset'))return;
   const capturedId=id,capturedKey=key,capturedLocale=locale,value=reset?'':draft;
   setBusy(true);setError('');setStatus('');
   try{const r=await fetch('/api/admin/content',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:capturedKey,locale:capturedLocale,value,version:data.version})});const j=await r.json() as {error?:string;values:CopyValues;version:number};if(!r.ok){if(r.status===409){await load();throw Error('محتوا توسط مدیر دیگری تغییر کرده است. اطلاعات تازه شد؛ پیش‌نویس شما حفظ شده. آن را بررسی و دوباره ذخیره کنید.')}throw Error(j.error||'ذخیره انجام نشد. دوباره تلاش کنید.')}setData(d=>d?{...d,values:j.values,version:j.version}:d);setDrafts(d=>{const next={...d};delete next[capturedId];return next});setStatus(reset?'متن پیش‌فرض بازگردانی شد.':'تغییر ذخیره شد و روی سایت در دسترس است.')}catch(e){setError((e as Error).message)}finally{setBusy(false)}

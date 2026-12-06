@@ -1,3 +1,4 @@
+import {useSiteConfirmation} from '@/components/site-confirmation';
 import {BackToTop} from '../../components/back-to-top';
 import React,{lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
@@ -21,6 +22,7 @@ function DemoNotice({children}:{children:React.ReactNode}){
 const demoRoles=[['admin','پنل مدیر'],['teacher','پنل معلم'],['student','پنل شاگرد']] as const;
 
 function DemoNavigation(){
+ const confirmAction=useSiteConfirmation();
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  async function open(path:string,role?:string){
   setBusy(true);setError('');
@@ -36,7 +38,7 @@ function DemoNavigation(){
   <nav className="classer-demo-actions" aria-label="بخش‌های نسخهٔ نمایشی">
    <a href="/">خانهٔ دمو</a>
    {demoRoles.map(([role,label])=><button key={role} type="button" disabled={busy} onClick={()=>void open('/__classer_demo__/role',role)}>{label}</button>)}
-   <button type="button" disabled={busy} onClick={()=>{if(confirm('تغییرات همین نسخهٔ نمایشی بازنشانی شوند؟'))void open('/__classer_demo__/reset')}}>بازنشانی دمو</button>
+   <button type="button" disabled={busy} onClick={async()=>{if(await confirmAction('demoReset',{danger:true}))void open('/__classer_demo__/reset')}}>بازنشانی دمو</button>
    <a href={location.origin===classerProductionUrl?classerSitesUrl:classerProductionUrl}>سایت اصلی</a>
   </nav>
   {error&&<span role="alert">{error}</span>}

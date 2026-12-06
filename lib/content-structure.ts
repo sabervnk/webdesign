@@ -3,6 +3,8 @@ type Entry={key:string;fa:string;en:string;area:string;label?:string};
 type Boundary={start:string;page:string;section:string};
 
 const boundaries:Boundary[]=[
+ {start:'validation.required',page:'پیام‌های اعتبارسنجی',section:'هشدارهای فرم'},
+ {start:'confirmation.title',page:'پیام‌های اعتبارسنجی',section:'پنجره‌های تأیید'},
  {start:'site.brand',page:'تنظیمات سایت',section:'هویت، تصویر و سئو'},
  {start:'cj54lo',page:'اجزای مشترک',section:'برچسب‌ها و منوی بالای سایت'},
  {start:'1yauk8b',page:'صفحهٔ اصلی',section:'معرفی و تصویر آغازین'},
@@ -37,7 +39,7 @@ const boundaries:Boundary[]=[
  {start:'kuqzsk',page:'بلاگ معلم',section:'درخواست‌ها و وضعیت‌ها'},
  {start:'1lms4m4',page:'رسانهٔ معلم',section:'عکس پروفایل و ویدئو'},
 ];
-const pageOrder=['صفحهٔ اصلی','صفحهٔ معلم‌ها','صفحهٔ معلم','بلاگ عمومی','تماس با ما','پروفایل و کلاس','بلاگ معلم','رسانهٔ معلم','فضای معلم','اجزای مشترک','تنظیمات سایت'];
+const pageOrder=['صفحهٔ اصلی','صفحهٔ معلم‌ها','صفحهٔ معلم','بلاگ عمومی','تماس با ما','پروفایل و کلاس','بلاگ معلم','رسانهٔ معلم','فضای معلم','اجزای مشترک','پیام‌های اعتبارسنجی','تنظیمات سایت'];
 export type StructuredEntry={item:Entry;page:string;section:string;detail:boolean;order:number};
 export function structureContent(catalogue:Entry[]){
  const positions=new Map(catalogue.map((item,i)=>[item.key,i]));

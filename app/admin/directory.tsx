@@ -1,5 +1,7 @@
 'use client';
 
+import {useSiteConfirmation} from '@/components/site-confirmation';
+import {ProfileAvatar} from '@/components/profile-avatar';
 import {SearchInput} from '@/components/search-input';
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ArrowUpRight, Users, Wallet} from 'lucide-react';
@@ -47,12 +49,12 @@ function Breakdown({sessions}:{sessions:FinanceSession[]}){
 }
 
 function TeacherRecord({teacher,finance,superAdmin,reload}:{teacher:DirectoryTeacher;finance?:FinanceTeacher;superAdmin:boolean;reload:()=>Promise<void>}){
+ const confirmAction=useSiteConfirmation();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState('');
  async function change(action:'activate'|'deactivate'|'delete'){
   const deletion=action==='delete';
-  const question=deletion?'«'+teacher.name+'» و پرونده‌ها، کلاس‌ها و حساب‌های وابسته برای همیشه حذف شوند؟':
-   action==='deactivate'?'ورود «'+teacher.name+'» تعلیق شود؟':'ورود «'+teacher.name+'» دوباره فعال شود؟';
-  if(!window.confirm(question))return;
+  const question=deletion?'teacherDelete':action==='deactivate'?'teacherSuspend':'teacherActivate';
+  if(!await confirmAction(question,{name:teacher.name,danger:deletion}))return;
   setBusy(true);setError('');setFeedback('');
   try{
    const response=await fetch('/api/admin/accounts',{method:deletion?'DELETE':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:teacher.id,action})});
@@ -175,7 +177,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
       const tags=student?(student.language?[student.language]:[]):teacher.languages??[];
       return <li key={row.key} className="admin-directory-row" data-expanded={expanded}>
        <div className="admin-directory-row-main">
-        <div className="admin-directory-identity"><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
+        <div className="admin-directory-identity"><span className="directory-avatar"><ProfileAvatar gender={student?student.gender:teacher.gender} size={48}/></span><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
          <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderLabel[student.gender??'unspecified']}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?'فعال':row.status==='suspended'?'تعلیق‌شده':'بدون حساب ورود'}</span></div>
         </div>
         {rate&&split?<dl className="admin-directory-money"><div><dt>نرخ جلسه{student?.duration?' · '+number.format(student.duration)+' دقیقه':''}</dt><dd>{formatMoney(rate.rate,rate.currency)}</dd></div><div><dt>سهم معلم · {percent(split.teacherPercent)}</dt><dd>{formatMoney(split.teacher,rate.currency)}</dd></div><div><dt>سهم مالک · {percent(split.percent)}</dt><dd>{formatMoney(split.admin,rate.currency)}</dd></div></dl>:

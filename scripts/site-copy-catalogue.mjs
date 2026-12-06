@@ -1,6 +1,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import ts from 'typescript';
 import {copyKey} from '../lib/site-copy.ts';
+import {confirmationCopyKey,confirmationMessages,validationCopyKey,validationMessages} from '../lib/form-validation.ts';
 const sources={
  'app/public-site.tsx':'سایت عمومی','app/workspace.tsx':'فضای معلم','app/studio.tsx':'پرتفولیو و بلاگ',
  'components/profile-media.tsx':'تصویر و ویدئو','lib/catalogue.ts':'برچسب‌ها و دسته‌بندی‌ها',
@@ -34,4 +35,4 @@ const defaults=[
  {key:'home.metaTitle',fa:'Classer — معلم زبان، همراه مسیر تو',en:'Classer — Find your language teacher',area:'هویت و صفحهٔ اصلی',label:'عنوان صفحه در مرورگر'},
  {key:'home.metaDescription',fa:'پرتفولیوی معلم‌های زبان را ببینید، هزینه کلاس آنلاین و حضوری را مقایسه کنید و نوشته‌های آموزشی معلم‌ها را بخوانید.',en:'Explore language teachers, compare class fees and read their articles.',area:'هویت و صفحهٔ اصلی',label:'توضیح صفحه برای موتور جست‌وجو'},
 ];
-await writeFile('lib/site-copy-catalogue.json',JSON.stringify([...defaults,...entries.values()],null,2)+'\n');
+await writeFile('lib/site-copy-catalogue.json',JSON.stringify([...defaults,...entries.values(),...Object.entries(validationMessages).map(([reason,[fa,en,label]])=>({key:validationCopyKey(reason),fa,en,label,area:"پیام‌های اعتبارسنجی"})),...Object.entries(confirmationMessages).map(([reason,[fa,en,label]])=>({key:confirmationCopyKey(reason),fa,en,label,area:"پیام‌های اعتبارسنجی"}))],null,2)+'\n');

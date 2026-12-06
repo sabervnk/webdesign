@@ -352,3 +352,19 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
  .list-sticky-tools{padding:6px 8px;gap:5px 8px}
  .account-list-filters{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
 }
+
+.classer-validation-error{
+ display:block;max-inline-size:100%;margin-block:5px 7px;padding:7px 10px;
+ border-radius:8px;border:1px solid #bf586555;
+ background:color-mix(in srgb,#b84354 9%,var(--card));
+ color:#9b283e;font-size:.81rem;font-weight:600;line-height:1.55;text-align:start;
+ overflow-wrap:anywhere;grid-column:1/-1;flex-basis:100%;
+}
+.classer-validation-error::before{content:"!";display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;inline-size:1.15em;block-size:1.15em;line-height:1;margin-inline-end:.55em}
+.dark .classer-validation-error{color:#ffc1cb}
+:where(input,select,textarea)[data-validation-error]{outline:1px solid #bf5865;outline-offset:-1px}
+.profile-avatar-image{display:block;inline-size:100%;block-size:100%;object-fit:cover;border-radius:inherit}
+.classer-confirmation.modal{padding:22px;max-inline-size:min(440px,calc(100vw - 28px));border-radius:18px}
+.classer-confirmation [data-slot=alert-dialog-header]{text-align:start}
+.classer-confirmation-icon{display:grid;place-items:center;inline-size:42px;block-size:42px;border-radius:11px;background:var(--accent);color:var(--accent-foreground)}
+.classer-confirmation [data-slot=alert-dialog-description]{white-space:pre-line;overflow-wrap:anywhere}

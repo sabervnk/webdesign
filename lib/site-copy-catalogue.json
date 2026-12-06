@@ -3318,5 +3318,201 @@
     "fa": "بدون مدرک",
     "en": "No qualification",
     "area": "برچسب‌ها و دسته‌بندی‌ها"
+  },
+  {
+    "key": "validation.required",
+    "fa": "این فیلد را تکمیل کنید.",
+    "en": "Complete this field.",
+    "label": "فیلد الزامی",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.email",
+    "fa": "یک نشانی ایمیل معتبر وارد کنید.",
+    "en": "Enter a valid email address.",
+    "label": "ایمیل نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.url",
+    "fa": "یک نشانی وب معتبر وارد کنید.",
+    "en": "Enter a valid web address.",
+    "label": "نشانی وب نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.format",
+    "fa": "مقدار را طبق قالب خواسته‌شده وارد کنید.",
+    "en": "Use the requested format.",
+    "label": "قالب نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.short",
+    "fa": "تعداد نویسه‌های واردشده کمتر از حداقل است.",
+    "en": "Enter at least the minimum number of characters.",
+    "label": "متن کوتاه",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.long",
+    "fa": "تعداد نویسه‌های واردشده بیشتر از حد مجاز است.",
+    "en": "Shorten this entry to the allowed length.",
+    "label": "متن بلند",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.minimum",
+    "fa": "مقدار از حداقل مجاز کمتر است.",
+    "en": "Enter a value at or above the minimum.",
+    "label": "کمتر از حداقل",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.maximum",
+    "fa": "مقدار از حداکثر مجاز بیشتر است.",
+    "en": "Enter a value at or below the maximum.",
+    "label": "بیشتر از حداکثر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.step",
+    "fa": "یک مقدار با فاصلهٔ مجاز وارد کنید.",
+    "en": "Enter a value using the allowed increments.",
+    "label": "گام نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.number",
+    "fa": "یک عدد معتبر وارد کنید.",
+    "en": "Enter a valid number.",
+    "label": "عدد نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "validation.invalid",
+    "fa": "مقدار این فیلد را بررسی کنید.",
+    "en": "Check the value in this field.",
+    "label": "مقدار نامعتبر",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.title",
+    "fa": "تأیید عملیات",
+    "en": "Confirm action",
+    "label": "عنوان پنجرهٔ تأیید",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.accept",
+    "fa": "تأیید",
+    "en": "Confirm",
+    "label": "دکمهٔ تأیید",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.cancel",
+    "fa": "انصراف",
+    "en": "Cancel",
+    "label": "دکمهٔ انصراف",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.demoReset",
+    "fa": "تغییرات همین نسخهٔ نمایشی بازنشانی شوند؟",
+    "en": "Reset changes in this demo?",
+    "label": "بازنشانی دمو",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.postDelete",
+    "fa": "این نوشته برای همیشه حذف شود؟",
+    "en": "Permanently delete this post?",
+    "label": "حذف نوشته",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.mediaDelete",
+    "fa": "این فایل از کتابخانه حذف شود؟",
+    "en": "Delete this file from the library?",
+    "label": "حذف رسانه",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.noteDelete",
+    "fa": "این یادداشت حذف شود؟",
+    "en": "Delete this note?",
+    "label": "حذف یادداشت",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.copyReset",
+    "fa": "متن این زبان به مقدار پیش‌فرض برگردد؟",
+    "en": "Restore the default text for this language?",
+    "label": "بازنشانی متن",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.teacherDelete",
+    "fa": "«{name}» و پرونده‌ها، کلاس‌ها و حساب‌های وابسته برای همیشه حذف شوند؟",
+    "en": "Permanently delete {name} and linked records, classes and accounts?",
+    "label": "حذف معلم",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.teacherSuspend",
+    "fa": "ورود «{name}» تعلیق شود؟",
+    "en": "Suspend sign-in for {name}?",
+    "label": "تعلیق معلم",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.teacherActivate",
+    "fa": "ورود «{name}» دوباره فعال شود؟",
+    "en": "Restore sign-in for {name}?",
+    "label": "فعال‌کردن معلم",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.accountDelete",
+    "fa": "«{name}» و تمام اطلاعات وابسته برای همیشه حذف شوند؟",
+    "en": "Permanently delete {name} and all linked information?",
+    "label": "حذف حساب",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.learnerActivate",
+    "fa": "زبان‌آموز فعال شود؟",
+    "en": "Reactivate this learner?",
+    "label": "فعال‌کردن زبان‌آموز",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.learnerSuspend",
+    "fa": "زبان‌آموز تعلیق شود؟",
+    "en": "Suspend this learner?",
+    "label": "تعلیق زبان‌آموز",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.sessionActivate",
+    "fa": "جلسه فعال شود؟",
+    "en": "Reactivate this class session?",
+    "label": "فعال‌کردن جلسه",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.sessionSuspend",
+    "fa": "جلسه تعلیق شود؟",
+    "en": "Suspend this class session?",
+    "label": "تعلیق جلسه",
+    "area": "پیام‌های اعتبارسنجی"
+  },
+  {
+    "key": "confirmation.learnerDelete",
+    "fa": "«{name}» و همهٔ کلاس‌ها و اطلاعاتش برای همیشه حذف شوند؟",
+    "en": "Permanently delete {name} and their classes and information?",
+    "label": "حذف زبان‌آموز",
+    "area": "پیام‌های اعتبارسنجی"
   }
 ]
