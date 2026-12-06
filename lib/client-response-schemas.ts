@@ -90,7 +90,7 @@ export const categoriesResponse = z.object({categories: z.array(categoryResponse
 export const referralsResponse = z.object({requests: z.array(person.extend({
   version: number, email: string, phone: string, message: string, offerTitle: string.default(''),
   schedule:bookingSlotSchema.optional(),proposal:bookingSlotSchema.optional(),proposalNote:string.optional(),proposalAccepted:boolean.optional(),
-  confirmedSlot:bookingSlotSchema.nullish(),status:string.optional(),conflicts:z.array(z.object({time:string,duration:number})).optional(),
+  confirmedSlot:bookingSlotSchema.nullish(),status:string.optional(),conflicts:z.array(z.object({date:string.optional(),time:string,duration:number})).optional(),
   rate: number, currency, duration: number, forwardedAt: string, convertedStudentId: string.optional(), commissionPercent: number,
 }))});
 export const referralError = z.object({error: string.optional(), existingStudent: person.optional()});

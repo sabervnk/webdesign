@@ -184,7 +184,9 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   const contact=await ok(await request('/api/student/booking-contact','GET',undefined,learnerCookie));
   assert.equal(contact.name,'Referred learner');
   assert.equal((await ok(await request('/api/admin/overview','GET',undefined,admin))).newLearners[0].name,'Referred learner');
-  const schedule={date:shiftDay(tehranDay(),3),time:'18:00',duration:60};
+  const start=shiftDay(tehranDay(),3);
+  const weekdays=[new Date(start+'T12:00:00Z').getUTCDay(),new Date(shiftDay(start,3)+'T12:00:00Z').getUTCDay()];
+  const schedule={date:start,time:'18:00',duration:60,weekdays};
   const inquiry={schedule,id:crypto.randomUUID(),kind:'class',teacherId:published.id,teacherVersion:published.version,name:'Referred learner',email:'forged@example.com',phone:'',language:'en',format:'online',message:'Please arrange a class with this teacher.'};
   assert.equal((await request('/api/requests','POST',inquiry)).status,403);
   await ok(await request('/api/requests','POST',inquiry,learnerCookie),201);
@@ -204,11 +206,12 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   await ok(await request('/api/student/booking-requests','PUT',{id:inquiry.id,version:4,accept:true},learnerCookie));
   const imported=await ok(await request('/api/referrals','POST',{id:inquiry.id,version:5},teacherCookie),201);
   const bookingDashboard=await ok(await request('/api/student','GET',undefined,learnerCookie));
-  assert(bookingDashboard.sessions.some(session=>session.time===slot.time));
+  assert(bookingDashboard.sessions.filter(session=>session.time===slot.time).length>2);
   assert.equal((await ok(await request('/api/referrals','POST',{id:inquiry.id,version:3},teacherCookie))).studentId,imported.studentId);
   let book=await ok(await request('/api/workspace','GET',undefined,teacherCookie));assert.equal(book.data.students.length,1);assert.equal(book.data.students[0].commissionPercent,25);
   const classId=crypto.randomUUID(),ninety={id:classId,studentId:imported.studentId,date:'2026-11-19',time:'18:00',duration:90,type:'online',status:'held',cancelReason:'student',charge:false,note:'',rate:publicData.rate,currency:publicData.currency,paid:false,paidAt:'',commissionPercent:0};
   const bookedSessions=book.data.sessions;
+  assert.deepEqual(book.data.openCourses[0].weekdays,weekdays);
   assert.equal(bookedSessions[0].commissionPercent,25);
   book=await ok(await request('/api/workspace','PUT',{data:{...book.data,sessions:[ninety,...bookedSessions]},version:book.version},teacherCookie));assert.equal(book.data.sessions[0].rate,publicData.rate*1.5);assert.equal(book.data.sessions[0].commissionPercent,25);
   assert.equal((await request('/api/admin/finance','PUT',{ownerId:teacherCreated.id,percent:0,version:0,students:{}},teacherCookie)).status,403);

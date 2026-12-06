@@ -1,5 +1,5 @@
-import {bookableSlot,bookingReviewSchema,bookingSlotSchema} from '@/lib/booking-request';
-import {classroomConflictLookup,classroomProposalDay} from '@/lib/classroom-conflicts';
+import {bookableSlot,bookingConflicts,bookingReviewSchema,bookingSlotSchema,scheduleBookedClass} from '@/lib/booking-request';
+import {classroomProposalDay} from '@/lib/classroom-conflicts';
 import {tehranDay} from '@/lib/session-policy';
 import {isTeachingLanguage} from '@/lib/teaching-languages';
 import {z} from 'zod';
@@ -16,7 +16,7 @@ export async function GET(r:Request){const u=await teacherIdentity(r);if(!u)retu
  if(date){const w=await financialWorkspace(u.id);if(!w||w.data.demo)return json({},404);const day=classroomProposalDay(w.data,tehranDay(),date);return day?json(day):json({},400);}
  const rows=await db.prepare("SELECT i.id,i.data,i.version,i.created_at,i.status FROM site_inquiries i JOIN teacher_public_profiles p ON p.id=json_extract(i.data,'$.teacherId') WHERE p.owner_id=? AND json_extract(i.data,'$.teacherOwnerId')=? AND json_extract(i.data,'$.forwardedAt') IS NOT NULL ORDER BY i.updated_at DESC LIMIT 500").bind(u.id,u.id).all<{id:string;data:string;version:number;created_at:string;status:string}>();
  const w=await financialWorkspace(u.id);
- return json({requests:rows.results.map(row=>{const x=JSON.parse(row.data);const slot=x.proposalAccepted?x.proposal:x.schedule;const conflicts=w&&slot?classroomConflictLookup(w.data,tehranDay(),slot.date)(slot):[];return {id:row.id,version:row.version,schedule:x.schedule,proposal:x.proposal,proposalNote:x.proposalNote,proposalAccepted:x.proposalAccepted,confirmedSlot:x.confirmedSlot,status:row.status,conflicts,name:x.name,email:x.email,phone:x.phone,message:x.message,language:x.language,format:x.format,offerTitle:x.offerTitle,rate:x.rate,currency:x.currency,duration:x.duration,forwardedAt:x.forwardedAt,commissionPercent:x.commissionPercent??0,convertedStudentId:w?.data.students.find(s=>s.sourceInquiryId===row.id)?.id??x.convertedStudentId}})});
+ return json({requests:rows.results.map(row=>{const x=JSON.parse(row.data);const slot=x.proposalAccepted?x.proposal:x.schedule;const conflicts=w&&slot&&!x.convertedStudentId?bookingConflicts(w.data,slot,tehranDay()).slice(0,30):[];return {id:row.id,version:row.version,schedule:x.schedule,proposal:x.proposal,proposalNote:x.proposalNote,proposalAccepted:x.proposalAccepted,confirmedSlot:x.confirmedSlot,status:row.status,conflicts,name:x.name,email:x.email,phone:x.phone,message:x.message,language:x.language,format:x.format,offerTitle:x.offerTitle,rate:x.rate,currency:x.currency,duration:x.duration,forwardedAt:x.forwardedAt,commissionPercent:x.commissionPercent??0,convertedStudentId:w?.data.students.find(s=>s.sourceInquiryId===row.id)?.id??x.convertedStudentId}})});
  }catch(e){if(e instanceof z.ZodError)e=new RequestError('Invalid form fields.',400);return requestFailure(e,'Could not load referred requests.')}}
 export async function PUT(r:Request){
  const u=await teacherIdentity(r);
@@ -28,10 +28,10 @@ export async function PUT(r:Request){
   const row=await db.prepare("SELECT data FROM site_inquiries WHERE id=? AND version=? AND status='reviewing' AND json_extract(data,'$.teacherOwnerId')=? AND json_extract(data,'$.forwardedAt') IS NOT NULL").bind(x.id,x.version,u.id).first<{data:string}>();
   if(!row)return json({error:'درخواست تغییر کرده است.'},409);
   const data=JSON.parse(row.data);
-  if(!data.learnerId||!data.schedule||data.convertedStudentId||slot.duration!==data.schedule.duration||!bookableSlot(slot,today))return json({error:'زمان پیشنهادی معتبر نیست.'},400);
+  if(!data.learnerId||!data.schedule||data.convertedStudentId||slot.duration!==data.schedule.duration||!!slot.weekdays!==!!data.schedule.weekdays||!bookableSlot(slot,today))return json({error:'زمان پیشنهادی معتبر نیست.'},400);
   const w=await financialWorkspace(u.id);
   if(!w||w.data.demo)return json({},404);
-  if(classroomConflictLookup(w.data,today,slot.date)(slot).length)return json({error:'زمان پیشنهادی با برنامهٔ کلاس‌ها تداخل دارد.'},409);
+  if(bookingConflicts(w.data,slot,today).length)return json({error:'زمان پیشنهادی با برنامهٔ کلاس‌ها تداخل دارد.'},409);
   const result=await db.prepare("UPDATE site_inquiries SET data=json_remove(json_set(data,'$.proposal',json(?),'$.proposalNote',?),'$.proposalAccepted'),version=version+1,updated_at=? WHERE id=? AND version=? AND EXISTS(SELECT 1 FROM teacher_workspaces WHERE owner_id=? AND version=?)")
    .bind(JSON.stringify(slot),x.note,new Date().toISOString(),x.id,x.version,u.id,w.version).run();
   return result.meta.changes?json({ok:true}):json({error:'درخواست یا برنامهٔ کلاس تغییر کرده است.'},409);
@@ -49,7 +49,7 @@ export async function POST(r:Request){const u=await teacherIdentity(r);if(!u||!v
  const booked=bookingSlotSchema.safeParse(inquiry.proposalAccepted?inquiry.proposal:inquiry.schedule);
  if(inquiry.learnerId){
   if(row.status!=='reviewing'||inquiry.proposal&&!inquiry.proposalAccepted||!booked.success||!bookableSlot(booked.data,tehranDay()))return json({error:'منتظر تأیید زمان بمانید یا زمان دیگری پیشنهاد کنید.'},409);
-  if(classroomConflictLookup(w.data,tehranDay(),booked.data.date)(booked.data).length)return json({error:'این زمان با یکی از کلاس‌ها تداخل دارد. زمان دیگری پیشنهاد کنید.'},409);
+  if(bookingConflicts(w.data,booked.data,tehranDay()).length)return json({error:'این زمان با یکی از کلاس‌ها تداخل دارد. زمان دیگری پیشنهاد کنید.'},409);
  }
  const learner=inquiry.learnerId?await db.prepare("SELECT teacher_id,student_id FROM classer_accounts WHERE id=? AND active=1 AND role='student'").bind(inquiry.learnerId).first<{teacher_id:string|null;student_id:string|null}>():null;
  if(inquiry.learnerId&&(!learner||learner.teacher_id&&learner.teacher_id!==u.id))return json({error:'این زبان‌آموز به کلاس معلم دیگری متصل است.'},409);
@@ -59,10 +59,10 @@ export async function POST(r:Request){const u=await teacherIdentity(r);if(!u||!v
  if(x.existingStudentId&&(!duplicate||duplicate.id!==x.existingStudentId||duplicate.sourceInquiryId&&!inquiry.learnerId))return json({error:'Invalid existing student selection.'},400);
  const now=new Date().toISOString(),student:Student=duplicate?(linked?duplicate:{...duplicate,sourceInquiryId:x.id}):studentSchema.parse({language:isTeachingLanguage(inquiry.language)?inquiry.language:undefined,id:crypto.randomUUID(),name:inquiry.name,email:inquiry.email,phone:inquiry.phone.replace(/[\s()-]/g,''),level:x.level,gender:'unspecified',rate:inquiry.rate??0,currency:inquiry.currency??'TOMAN',duration:inquiry.duration??60,since:now.slice(0,10),skills:{listening:0,speaking:0,reading:0,writing:0},tone:w.data.students.length%5,sourceInquiryId:x.id});
  const slot=inquiry.learnerId&&booked.success?booked.data:undefined;
- const session:Session|undefined=slot?{...slot,id:crypto.randomUUID(),studentId:student.id,sourceRequestId:x.id,type:inquiry.format,status:'scheduled',cancelReason:'student',charge:false,note:'',
+ const session:Session|undefined=slot?{date:slot.date,time:slot.time,duration:slot.duration,id:crypto.randomUUID(),studentId:student.id,sourceRequestId:x.id,type:inquiry.format,status:'scheduled',cancelReason:'student',charge:false,note:'',
   rate:inquiry.rate??0,currency:inquiry.currency??student.currency,pricing:{baseRate:inquiry.rate??0,baseDuration:slot.duration,currency:inquiry.currency??student.currency,version:2},paid:false,paidAt:'',commissionPercent:inquiry.commissionPercent??0}:undefined;
- const next=normalizeFinance({...w.data,sessions:session?[...w.data.sessions,session]:w.data.sessions,
-  students:duplicate?w.data.students.map(s=>s.id===student.id?student:s):[...w.data.students,student]},w.policy);workspaceSchema.parse(next);validateWorkspace(next,w.data);
+ const roster={...w.data,students:duplicate?w.data.students.map(s=>s.id===student.id?student:s):[...w.data.students,student]};
+ const next=normalizeFinance(session&&slot?scheduleBookedClass(roster,session,slot,tehranDay()):roster,w.policy);workspaceSchema.parse(next);validateWorkspace(next,w.data);
  // The roster write is authoritative and carries a unique source ID. Retrying
  // after a lost response cannot create a second student, even if the inbox update failed.
  const saveWorkspace=db.prepare(`UPDATE teacher_workspaces SET data=?,version=version+1,updated_at=? WHERE owner_id=? AND version=?

@@ -1,7 +1,7 @@
 'use client';
 import {AccountContactFields} from '@/components/account-contact-fields';
-import {bookingSlotSchema,bookableSlot} from '@/lib/booking-request';
-import {shiftDay} from '@/lib/class-form';
+import {bookingSlotSchema,bookableSlot,nextBookingDate} from '@/lib/booking-request';
+import {BookingWeekdays} from '@/components/booking-weekdays';
 import {tehranDay,proportionalFee} from '@/lib/session-policy';
 import {ProfileAvatar} from '@/components/profile-avatar';
 import {SearchInput} from '@/components/search-input';
@@ -134,7 +134,7 @@ function PortfolioBooking({teacher,offers,onRequest,demoRequests}:{teacher:Teach
 function Journal({articles,teachers}:{articles:Article[],teachers:Teacher[]}){const {t,n,lang}=useL();const [author,setAuthor]=useState('all');const [category,setCategory]=useState('all');const visible=articles.filter(a=>(author==='all'||a.teacherId===author)&&(category==='all'||a.category===category));return <><div className="journal-filters"><div className="journal-categories">{[['all',t('همه نوشته‌ها','All stories')],...[...new Set([...Object.keys(articleCategories),...articles.map(a=>a.category)])].map(k=>[k,categoryLabel(k,lang)])].map(([k,l])=><button className={category===k?'active':''} key={k} onClick={()=>setCategory(k)} aria-pressed={category===k}>{l}</button>)}</div><Pick value={author} onChange={setAuthor} label={t('نویسنده','Author')} options={[["all",t('همه معلم‌ها','All teachers')],...teachers.map(p=>[p.id,p.name] as const)]}/></div><div className="blog-tiles journal-grid">{visible.map(a=><BlogCard key={a.id} article={a} teacher={teachers.find(p=>p.id===a.teacherId)}/>)}</div>{!visible.length&&<PublicEmpty text={t('هنوز نوشته‌ای با این انتخاب منتشر نشده است.','No articles match your selection yet.')}/>}</>}
 function ArticlePage({article:a,teacher,sample}:{article:Article,teacher?:Teacher,sample:boolean}){const {t,n,lang}=useL();const date=formatSiteDate(a.createdAt,lang,{day:'numeric',month:'long',year:'numeric'});return <main className="pub-container article-page">{sample&&<SampleNotice/>}<Link className="pub-back" href="/blog"><ArrowRight/>{t('بازگشت به بلاگ','Back to the journal')}</Link><article><header className="article-heading"><span className="pub-kicker">{categoryLabel(a.category,lang)}</span><h1 translate={manualText(a,lang,'title')?'no':undefined}>{a.title}</h1>{a.excerpt&&<div className="excerpt" translate={manualText(a,lang,'excerpt')?'no':undefined}><BlogContent content={a.excerpt}/></div>}<div className="article-byline">{teacher&&<Link href={'/teachers/'+teacher.id}><Face teacher={teacher}/><span translate={manualText(teacher,lang,'name')?'no':undefined}>{teacher.name}</span></Link>}<span>{date}</span><span>{n(Math.max(1,Math.ceil(a.content.split(/\s+/).length/180)))} {t('دقیقه مطالعه','min read')}</span></div></header>{a.coverImage&&<img className="article-featured-image" src={a.coverImage} alt={a.coverAlt??''}/>}<div className="article-prose"><div translate={manualText(a,lang,'content')?'no':undefined}><BlogContent content={a.content}/></div>{!!a.tags?.length&&<div className="teacher-topics">{a.tags.filter(Boolean).map(tag=><span key={tag}>#{tag}</span>)}</div>}</div>{teacher&&<aside className="article-author-card"><Face teacher={teacher}/><div><span className="pub-kicker">{t('نویسنده این مقاله','ABOUT THE AUTHOR')}</span><h3>{teacher.name}</h3><p>{teacher.headline}</p></div><Link className="btn" href={'/teachers/'+teacher.id}>{t('پرتفولیو و کلاس‌ها','Portfolio & classes')}<ArrowUpLeft/></Link></aside>}</article></main>}
 function manualText(p:{contentLocale?:string;translations?:unknown},lang:string,key:string){const data=p.translations as Record<string,Record<string,unknown>>|undefined;const value=data?.[lang]?.[key];return (p.contentLocale??'fa')===lang||!!(typeof value==='string'?value.trim():Array.isArray(value)&&value.length)}
-type InquiryFields={date?:string;time?:string;classMinutes?:string;offerId:string,name:string,email:string,phone:string,language:string,format:string,message:string,website:string};
+type InquiryFields={frequency?:'weekly'|'single';weeklyDays?:number[];singleDay?:number;time?:string;classMinutes?:string;offerId:string,name:string,email:string,phone:string,language:string,format:string,message:string,website:string};
 type InquiryDraft={form:InquiryFields,id:string,reference:string};
 function InquiryForm({teacher,drafts,initialOffer,demoRequests=false}:{teacher?:Teacher;drafts?:Record<string,InquiryDraft>;initialOffer?:DisplayOffer;demoRequests?:boolean}){const {t,lang,n}=useL();
  const [draft]=useState<InquiryDraft>(()=>{
@@ -160,19 +160,22 @@ function InquiryForm({teacher,drafts,initialOffer,demoRequests=false}:{teacher?:
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[reference,setReference]=useState(draft.reference);
  const quote=teacher?offerFor(teacher,form.language,form.format,form.offerId):undefined;
  const id=draft.id;
- const set=(key:string,v:string)=>{
+ const set=<K extends keyof InquiryFields>(key:K,v:InquiryFields[K])=>{
   const next={...draft.form,[key]:v};
   if(teacher&&(key==='language'||key==='format')){const option=classOffers(teacher,{language:next.language,...(key==='format'?{format:next.format}:{})})[0];next.format=option?.format??'';next.offerId=option?.id??'';}
   draft.form=next;setForm(next);
  };
+ const frequency=form.frequency??'weekly';
+ const days=frequency==='weekly'?form.weeklyDays??[]:form.singleDay===undefined?[]:[form.singleDay];
+ const firstDate=nextBookingDate(today,days,form.time??'');
  async function submit(e:React.FormEvent<HTMLFormElement>){
   e.preventDefault();setSubmitted(true);setError('');
   const fields=new FormData(e.currentTarget);
   if(!teacher&&(!fields.get('contactEmailValid')||!fields.get('contactPhoneValid')))return;
-  const schedule=bookingSlotSchema.safeParse({date:form.date,time:form.time,duration:Number(form.classMinutes??quote?.duration)});
+  const schedule=bookingSlotSchema.safeParse({date:firstDate,time:form.time,duration:Number(form.classMinutes??quote?.duration),weekdays:frequency==='weekly'?days:undefined});
   const name=teacher?contact?.name:form.name;
   if(!name||name.trim().length<2||form.message.trim().length<5){setError(t('نام و متن پیام را کامل کنید.','Complete the name and message.'));return}
-  if(teacher&&(!quote||!schedule.success||!bookableSlot(schedule.data,today))){setError(t('روز، ساعت و مدت معتبر انتخاب کنید.','Choose a valid date, time and duration.'));return;}
+  if(teacher&&(!quote||!schedule.success||!bookableSlot(schedule.data,today))){setError(t('روز هفته، ساعت و مدت را مشخص کنید.','Choose a weekday, time and duration.'));return;}
   setBusy(true);
   try{
    const response=await fetch('/api/requests',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -196,9 +199,22 @@ function InquiryForm({teacher,drafts,initialOffer,demoRequests=false}:{teacher?:
  <label className="field"><span>{t('نام و نام خانوادگی *','Full name *')}</span><input value={form.name} onChange={e=>set('name',e.target.value)} minLength={2} maxLength={100} autoComplete="name" required/></label>
  <AccountContactFields email={form.email} phone={form.phone} lang={lang} submitted={submitted} markRequired phoneRequired={false}/>
  </>}
- {teacher&&<><div className="field"><label htmlFor="request-language">{t('زبان موردنظر *','Language *')}</label><Pick id="request-language" label={t('زبان','Language')} value={form.language} onChange={v=>set('language',v)} options={[...new Set(classOffers(teacher).map(offer=>offer.language))].map(k=>[k,t(languages[k][0],languages[k][1])])}/></div><div className="field"><label htmlFor="request-format">{t('نوع کلاس *','Class format *')}</label><Pick id="request-format" label={t('نوع کلاس','Class format')} value={form.format} onChange={v=>set('format',v)} options={[...new Set(classOffers(teacher,{language:form.language}).map(o=>o.format))].map(k=>[k,k==='online'?t('آنلاین','Online'):t('حضوری','In person')])}/></div><div className="field wide"><label htmlFor="request-offer">{t('مدل کلاس و واحد پول *','Class option & currency *')}</label><Pick id="request-offer" label={t('مدل کلاس','Class option')} value={form.offerId} onChange={v=>set('offerId',v)} options={classOffers(teacher,{language:form.language,format:form.format}).map(o=>[o.id!, (o.title||t('جلسه','Session'))+' · '+formatMoney(o.rate,o.currency,lang)+' · '+o.duration+' '+t('دقیقه','min')])}/></div><fieldset className="booking-contact wide"><legend>{t('زمان پیشنهادی کلاس','Preferred class time')}</legend>
- <div className="form-grid">
-  <label className="field">{t('روز *','Date *')}<input required type="date" min={today} max={shiftDay(today,90)} value={form.date??''} onChange={e=>set('date',e.target.value)}/></label>
+ {teacher&&<><div className="field"><label htmlFor="request-language">{t('زبان موردنظر *','Language *')}</label><Pick id="request-language" label={t('زبان','Language')} value={form.language} onChange={v=>set('language',v)} options={[...new Set(classOffers(teacher).map(offer=>offer.language))].map(k=>[k,t(languages[k][0],languages[k][1])])}/></div><div className="field"><label htmlFor="request-format">{t('نوع کلاس *','Class format *')}</label><Pick id="request-format" label={t('نوع کلاس','Class format')} value={form.format} onChange={v=>set('format',v)} options={[...new Set(classOffers(teacher,{language:form.language}).map(o=>o.format))].map(k=>[k,k==='online'?t('آنلاین','Online'):t('حضوری','In person')])}/></div><div className="field wide"><label htmlFor="request-offer">{t('مدل کلاس و واحد پول *','Class option & currency *')}</label><Pick id="request-offer" label={t('مدل کلاس','Class option')} value={form.offerId} onChange={v=>set('offerId',v)} options={classOffers(teacher,{language:form.language,format:form.format}).map(o=>[o.id!, (o.title||t('جلسه','Session'))+' · '+formatMoney(o.rate,o.currency,lang)+' · '+o.duration+' '+t('دقیقه','min')])}/></div><fieldset className="booking-schedule">
+ <legend>{t('برنامهٔ پیشنهادی','Preferred schedule')}</legend>
+ <div className="booking-frequency" role="group" aria-label={t('تعداد دفعات برگزاری','Class frequency')}>
+  <button type="button" aria-pressed={frequency==='weekly'} onClick={()=>set('frequency','weekly')}>
+   <CalendarDays size={19} aria-hidden="true"/><span><strong>{t('کلاس روتین','Weekly classes')}</strong><small>{t('تکرار در روزهای انتخابی','Repeats on selected weekdays')}</small></span>
+  </button>
+  <button type="button" aria-pressed={frequency==='single'} onClick={()=>set('frequency','single')}>
+   <Clock size={19} aria-hidden="true"/><span><strong>{t('تک‌جلسه','Single session')}</strong><small>{t('برای رفع اشکال یا تمرین','For focused help or practice')}</small></span>
+  </button>
+ </div>
+ <BookingWeekdays lang={lang} days={days} single={frequency==='single'} onChange={next=>frequency==='weekly'?set('weeklyDays',next):set('singleDay',next[0])}/>
+ <div className="booking-schedule-controls">
   <label className="field">{t('ساعت به وقت تهران *','Time in Tehran *')}<input required type="time" value={form.time??''} onChange={e=>set('time',e.target.value)}/></label>
-  <label className="field">{t('مدت به دقیقه *','Duration in minutes *')}<input required type="number" inputMode="numeric" min={15} max={300} value={form.classMinutes??quote?.duration??''} onChange={e=>set('classMinutes',e.target.value)}/></label>
- </div></fieldset></>}<label className="field wide"><span>{teacher?t('هدف یادگیری و توضیحات *','Learning goals & details *'):t('پیام شما *','Your message *')}</span><RichTextEditor value={form.message} onChange={v=>set('message',v)} lang={lang} maxLength={4000} required compact label={t('متن پیام','Message')}/></label></div><label className="request-honeypot" aria-hidden="true">Website<input value={form.website} onChange={e=>set('website',e.target.value)} tabIndex={-1} autoComplete="off"/></label>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary pub-full-btn" disabled={busy||teacher?.sample&&!demoRequests} data-action="save">{busy?<LoaderCircle className="animate-spin"/>:<Send/>}{busy?t('در حال ارسال…','Sending…'):t('ارسال به مدیریت','Send to administrator')}</button><p className="inquiry-privacy">{t('با ارسال فرم، اطلاعات تماس و متن پیام شما برای پیگیری این درخواست در اختیار مدیریت قرار می‌گیرد.','By submitting, you share your message and contact details with the administrator to follow up on this request.')}</p></form>}
+  <label className="field">{t('مدت هر جلسه، دقیقه *','Minutes per session *')}<input required type="number" inputMode="numeric" min={15} max={300} value={form.classMinutes??quote?.duration??''} onChange={e=>set('classMinutes',e.target.value)}/></label>
+ </div>
+ {firstDate&&<p className="booking-first-date" aria-live="polite"><CalendarDays size={16} aria-hidden="true"/>
+  {frequency==='weekly'?t('اولین جلسهٔ پیشنهادی','Suggested first session'):t('تاریخ پیشنهادی جلسه','Suggested session date')} · {formatSiteDate(firstDate,lang,{weekday:'long',day:'numeric',month:'long'})}
+ </p>}
+ </fieldset></>}<label className="field wide"><span>{teacher?t('هدف یادگیری و توضیحات *','Learning goals & details *'):t('پیام شما *','Your message *')}</span><RichTextEditor value={form.message} onChange={v=>set('message',v)} lang={lang} maxLength={4000} required compact label={t('متن پیام','Message')}/></label></div><label className="request-honeypot" aria-hidden="true">Website<input value={form.website} onChange={e=>set('website',e.target.value)} tabIndex={-1} autoComplete="off"/></label>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary pub-full-btn" disabled={busy||teacher?.sample&&!demoRequests} data-action="save">{busy?<LoaderCircle className="animate-spin"/>:<Send/>}{busy?t('در حال ارسال…','Sending…'):t('ارسال به مدیریت','Send to administrator')}</button><p className="inquiry-privacy">{t('با ارسال فرم، اطلاعات تماس و متن پیام شما برای پیگیری این درخواست در اختیار مدیریت قرار می‌گیرد.','By submitting, you share your message and contact details with the administrator to follow up on this request.')}</p></form>}

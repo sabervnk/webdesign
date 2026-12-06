@@ -137,3 +137,8 @@ html{font-size:14px}body{font-size:14px}.btn{min-height:36px;padding:8px 13px;ga
   border-radius: 11px 11px 0 0;
 }
 .admin-account-avatar{float:inline-start;inline-size:36px;block-size:36px;border-radius:9px;margin-inline-end:9px}
+
+.account-phone-line>button.account-phone-country{display:inline-flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:7px;min-inline-size:88px;min-block-size:42px;padding:0 9px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);cursor:pointer;white-space:nowrap}
+.account-phone-country .phone-country-summary{flex-wrap:nowrap;white-space:nowrap}
+.account-phone-country svg{flex:none;color:var(--muted-foreground)}
+.account-phone-line>button.account-phone-country:is(:focus-visible,[aria-expanded=true]){outline:2px solid var(--ring);outline-offset:1px}

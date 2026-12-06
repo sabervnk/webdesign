@@ -3,13 +3,12 @@ import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {DashboardNotice} from './dashboard-notice';
 import {CalendarPlus} from 'lucide-react';
-import {displayDate} from '@/lib/date-display';
+import {describeBooking} from './booking-slot-description';
 import {formatMoney,type Currency} from '@/lib/model';
 import type {BookingSlot} from '@/lib/booking-request';
 
 type Request={id:string;version:number;status:string;teacherName:string;offerTitle?:string;forwardedAt?:string;
  schedule?:BookingSlot;proposal?:BookingSlot;proposalNote?:string;proposalAccepted?:boolean;confirmedSlot?:BookingSlot|null;rate?:number;currency?:Currency};
-const describe=(slot:BookingSlot)=>displayDate(slot.date,'fa',{dateStyle:'medium'})+' · '+slot.time+' · '+new Intl.NumberFormat('fa').format(slot.duration)+' دقیقه';
 export function LearnerBookingRequests({summary=false}:{summary?:boolean}){
  const [requests,setRequests]=useState<Request[]>(),[error,setError]=useState(''),[busy,setBusy]=useState('');
  async function load(){
@@ -40,9 +39,9 @@ export function LearnerBookingRequests({summary=false}:{summary?:boolean}){
  {!requests?.length?<p className="muted">{requests?'هنوز درخواست کلاسی ثبت نکرده‌اید.':'در حال دریافت درخواست‌ها…'}</p>:<div className="booking-list">
   {requests.map(row=><article className="booking-card" key={row.id}><strong>{row.teacherName}</strong> · {row.offerTitle}
    <p>{row.confirmedSlot?'کلاس ثبت شد':row.status==='closed'?'بسته‌شده':row.proposalAccepted?'منتظر ثبت نهایی معلم':row.forwardedAt?'ارجاع‌شده به معلم':'در انتظار بررسی مدیر'}</p>
-   {row.schedule&&<p className="small">زمان درخواستی: {describe(row.schedule)}</p>}
+   {row.schedule&&<p className="small">زمان درخواستی: {describeBooking(row.schedule,'fa')}</p>}
    {row.rate!=null&&row.currency&&<p className="small">شهریهٔ پیشنهادی: {formatMoney(row.rate,row.currency)}</p>}
-   {row.confirmedSlot?<p className="booking-timing">زمان ثبت‌شدهٔ کلاس: {describe(row.confirmedSlot)}</p>:row.proposal&&<div className="booking-timing"><strong>پیشنهاد معلم</strong><p>{describe(row.proposal)}</p>{row.proposalNote&&<p className="booking-proposal-note" dir="auto">{row.proposalNote}</p>}
+   {row.confirmedSlot?<p className="booking-timing">زمان ثبت‌شدهٔ کلاس: {describeBooking(row.confirmedSlot,'fa')}</p>:row.proposal&&<div className="booking-timing"><strong>پیشنهاد معلم</strong><p>{describeBooking(row.proposal,'fa')}</p>{row.proposalNote&&<p className="booking-proposal-note" dir="auto">{row.proposalNote}</p>}
     {row.proposalAccepted===undefined&&row.status!=='closed'?<div className="actions">
      <button className="btn primary compact" disabled={!!busy} onClick={()=>void respond(row,true)}>پذیرش زمان</button>
      <button className="btn compact" disabled={!!busy} onClick={()=>void respond(row,false)}>رد زمان</button>
