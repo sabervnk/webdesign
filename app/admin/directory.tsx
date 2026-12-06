@@ -23,32 +23,42 @@ export type DirectoryTeacher={
 
 type DirectoryRow={key:string;teacher:DirectoryTeacher;ledger?:FinanceTeacher;student?:FinanceTeacher['students'][number];sessions:FinanceSession[];status:string};
 
-const number=new Intl.NumberFormat('fa-IR',{maximumFractionDigits:2});
-const genderLabel:Record<string,string>={female:'زن',woman:'زن',male:'مرد',man:'مرد',other:'سایر',unspecified:'ثبت نشده'};
+type Locale='fa'|'en';
+const genderLabel:Record<string,[string,string]>={female:['زن','Female'],male:['مرد','Male'],other:['سایر','Other'],unspecified:['ثبت نشده','Unspecified']};
 const genderGroup=(value?:string)=>value==='woman'?'female':value==='man'?'male':value??'unspecified';
 const searchKey=(value:string)=>value.toLowerCase().trim().replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c]+/g,' ');
-const percent=(part:number)=>number.format(part)+'٪';
+function directoryLabels(lang:Locale){
+ const t=(fa:string,en:string)=>lang==='fa'?fa:en;
+ const locale=lang==='fa'?'fa-IR':'en-GB';
+ const number=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
+ const percentage=new Intl.NumberFormat(locale,{style:'percent',maximumFractionDigits:2});
+ return {t,number,percent:(part:number)=>percentage.format(part/100),genderName:(value?:string)=>
+  (genderLabel[genderGroup(value)]??genderLabel.unspecified)[lang==='fa'?0:1]};
+}
 
-function Totals({sessions}:{sessions:FinanceSession[]}){
- if(!sessions.length)return <span className="admin-directory-muted">شهریه‌ای ثبت نشده است</span>;
+function Totals({sessions,lang}:{sessions:FinanceSession[];lang:Locale}){
+ const {t}=directoryLabels(lang);
+ if(!sessions.length)return <span className="admin-directory-muted">{t("شهریه‌ای ثبت نشده است","No tuition recorded")}</span>;
  const totals=splitTotals(sessions);
  return currencies.filter(currency=>sessions.some(session=>session.currency===currency)).map(currency=>
   <dl className="admin-directory-money" key={currency}>
-   <div><dt>کل شهریه</dt><dd>{formatMoney(totals[currency].total,currency)}</dd></div>
-   <div><dt>سهم معلم</dt><dd>{formatMoney(totals[currency].teacher,currency)}</dd></div>
-   <div><dt>سهم مالک</dt><dd>{formatMoney(totals[currency].admin,currency)}</dd></div>
+   <div><dt>{t("کل شهریه","Total tuition")}</dt><dd>{formatMoney(totals[currency].total,currency,lang)}</dd></div>
+   <div><dt>{t("سهم معلم","Teacher share")}</dt><dd>{formatMoney(totals[currency].teacher,currency,lang)}</dd></div>
+   <div><dt>{t("سهم مالک","Owner share")}</dt><dd>{formatMoney(totals[currency].admin,currency,lang)}</dd></div>
   </dl>
  );
 }
 
-function Breakdown({sessions}:{sessions:FinanceSession[]}){
+function Breakdown({sessions,lang}:{sessions:FinanceSession[];lang:Locale}){
+ const {t}=directoryLabels(lang);
  return <div className="admin-directory-breakdown">
-  <section><h4><span className="admin-directory-status due">در انتظار تسویه</span></h4><Totals sessions={sessions.filter(session=>!session.paid)}/></section>
-  <section><h4><span className="admin-directory-status active">تسویه‌شده</span></h4><Totals sessions={sessions.filter(session=>session.paid)}/></section>
+  <section><h4><span className="admin-directory-status due">{t("در انتظار تسویه","Outstanding")}</span></h4><Totals lang={lang} sessions={sessions.filter(session=>!session.paid)}/></section>
+  <section><h4><span className="admin-directory-status active">{t("تسویه‌شده","Paid")}</span></h4><Totals lang={lang} sessions={sessions.filter(session=>session.paid)}/></section>
  </div>;
 }
 
-function TeacherRecord({teacher,finance,superAdmin,reload}:{teacher:DirectoryTeacher;finance?:FinanceTeacher;superAdmin:boolean;reload:()=>Promise<void>}){
+function TeacherRecord({teacher,finance,superAdmin,reload,lang}:{teacher:DirectoryTeacher;finance?:FinanceTeacher;superAdmin:boolean;reload:()=>Promise<void>;lang:Locale}){
+ const {t,number,genderName}=directoryLabels(lang);
  const confirmAction=useSiteConfirmation();
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[feedback,setFeedback]=useState('');
  async function change(action:'activate'|'deactivate'|'delete'){
@@ -58,66 +68,68 @@ function TeacherRecord({teacher,finance,superAdmin,reload}:{teacher:DirectoryTea
   setBusy(true);setError('');setFeedback('');
   try{
    const response=await fetch('/api/admin/accounts',{method:deletion?'DELETE':'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:teacher.id,action})});
-   if(!response.ok)throw await responseError(response,'تغییر وضعیت معلم انجام نشد.');
+   if(!response.ok)throw await responseError(response,t("تغییر وضعیت معلم انجام نشد.","Could not update teacher status."));
    window.dispatchEvent(new Event('classer-accounts-updated'));
    if(deletion)await reload();
-   else setFeedback(action==='activate'?'ورود معلم فعال شد.':'ورود معلم تعلیق شد.');
+   else setFeedback(action==='activate'?t("ورود معلم فعال شد.","Teacher sign-in enabled."):t("ورود معلم تعلیق شد.","Teacher sign-in suspended."));
   }catch(error){setError((error as Error).message)}finally{setBusy(false)}
  }
  return <div className="admin-directory-detail">
   <dl className="admin-directory-facts">
-   <div><dt>جنسیت</dt><dd>{genderLabel[teacher.gender??'unspecified']??'ثبت نشده'}</dd></div>
-   <div><dt>شهر</dt><dd>{teacher.city||'ثبت نشده'}</dd></div>
-   <div><dt>سابقه</dt><dd>{teacher.experience?number.format(teacher.experience)+' سال':'ثبت نشده'}</dd></div>
-   <div><dt>ایمیل حساب</dt><dd><bdi>{teacher.email||'ثبت نشده'}</bdi></dd></div>
-   <div><dt>تلفن حساب</dt><dd><bdi>{teacher.phone||'ثبت نشده'}</bdi></dd></div>
+   <div><dt>{t("جنسیت","Gender")}</dt><dd>{genderName(teacher.gender)}</dd></div>
+   <div><dt>{t("شهر","City")}</dt><dd>{teacher.city||t("ثبت نشده","Not provided")}</dd></div>
+   <div><dt>{t("سابقه","Experience")}</dt><dd>{teacher.experience?number.format(teacher.experience)+t(" سال"," years"):t("ثبت نشده","Not provided")}</dd></div>
+   <div><dt>{t("ایمیل حساب","Account email")}</dt><dd><bdi>{teacher.email||t("ثبت نشده","Not provided")}</bdi></dd></div>
+   <div><dt>{t("تلفن حساب","Account phone")}</dt><dd><bdi>{teacher.phone||t("ثبت نشده","Not provided")}</bdi></dd></div>
   </dl>
-  <Breakdown sessions={finance?.sessions.filter(billable)??[]}/>
-  {finance&&<CommissionSettings ownerId={teacher.id} onSaved={reload}/>}
+  <Breakdown lang={lang} sessions={finance?.sessions.filter(billable)??[]}/>
+  {finance&&<CommissionSettings lang={lang} ownerId={teacher.id} onSaved={reload}/>}
   <div className="actions">
-   {teacher.publicId&&!!teacher.published&&<a className="btn" href={'/teachers/'+encodeURIComponent(teacher.publicId)} target="_blank" rel="noopener noreferrer">پروفایل عمومی <ArrowUpRight size={15}/></a>}
-   <a className="btn" href={'/admin?section=learners&teacher='+encodeURIComponent(teacher.id)}>زبان‌آموزان این معلم</a>
-   <button type="button" className="btn" disabled={busy} data-action={teacher.active===0?'save':'warning'} onClick={()=>void change(teacher.active===0?'activate':'deactivate')}>{teacher.active===0?'فعال‌سازی معلم':'تعلیق معلم'}</button>
-   {superAdmin&&<button type="button" className="btn danger" disabled={busy} data-action="danger" onClick={()=>void change('delete')}>حذف معلم</button>}
+   {teacher.publicId&&!!teacher.published&&<a className="btn" href={'/teachers/'+encodeURIComponent(teacher.publicId)} target="_blank" rel="noopener noreferrer">{t("پروفایل عمومی","Public profile")} <ArrowUpRight size={15}/></a>}
+   <a className="btn" href={'/admin?section=learners&teacher='+encodeURIComponent(teacher.id)}>{t("زبان‌آموزان این معلم","This teacher’s learners")}</a>
+   <button type="button" className="btn" disabled={busy} data-action={teacher.active===0?'save':'warning'} onClick={()=>void change(teacher.active===0?'activate':'deactivate')}>{teacher.active===0?t("فعال‌سازی معلم","Activate teacher"):t("تعلیق معلم","Suspend teacher")}</button>
+   {superAdmin&&<button type="button" className="btn danger" disabled={busy} data-action="danger" onClick={()=>void change('delete')}>{t("حذف معلم","Delete teacher")}</button>}
   </div>
   {error&&<p className="form-error" role="alert">{error}</p>}
   {feedback&&<p role="status">{feedback}</p>}
  </div>;
 }
 
-const learnerSkills={listening:'شنیداری',speaking:'گفتاری',reading:'خواندن',writing:'نوشتن'};
+const learnerSkills={listening:['شنیداری','Listening'],speaking:['گفتاری','Speaking'],reading:['خواندن','Reading'],writing:['نوشتن','Writing']} as const;
 
-function LearnerRecord({student,teacher,sessions}:{student:NonNullable<DirectoryRow['student']>;teacher:DirectoryTeacher;sessions:FinanceSession[]}){
+function LearnerRecord({student,teacher,sessions,lang}:{student:NonNullable<DirectoryRow['student']>;teacher:DirectoryTeacher;sessions:FinanceSession[];lang:Locale}){
+ const {t,number}=directoryLabels(lang);
  const facts=[
-  ['معلم',teacher.name],['عنوان معلم',teacher.headline||'ثبت نشده'],['سطح',student.level],
-  ['ایمیل',student.email],['شمارهٔ همراه',student.phone],['آغاز همکاری',student.since?displayDate(student.since,'fa',{day:'numeric',month:'long',year:'numeric'}):undefined],
-  ['وضعیت حساب ورود',student.accountId?(student.accountActive?'فعال':'غیرفعال'):'حساب ساخته نشده'],
+  [t("معلم","Teacher"),teacher.name],[t("عنوان معلم","Teacher headline"),teacher.headline||t("ثبت نشده","Not provided")],[t("سطح","Level"),student.level],
+  [t("ایمیل","Email"),student.email],[t("شمارهٔ همراه","Mobile phone"),student.phone],[t("آغاز همکاری","Started on"),student.since?displayDate(student.since,lang,{day:'numeric',month:'long',year:'numeric'}):undefined],
+  [t("وضعیت حساب ورود","Login account status"),student.accountId?(student.accountActive?t("فعال","Active"):t("غیرفعال","Inactive")):t("حساب ساخته نشده","No account")],
  ];
  return <div className="admin-directory-detail learner-record">
-  <h3>پروندهٔ {student.name}</h3>
-  <dl className="admin-directory-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd><bdi>{value||'ثبت نشده'}</bdi></dd></div>)}</dl>
+  <h3>{t('پروندهٔ '+student.name,'Record for '+student.name)}</h3>
+  <dl className="admin-directory-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd><bdi>{value||t("ثبت نشده","Not provided")}</bdi></dd></div>)}</dl>
   {student.skills&&<dl className="admin-directory-facts learner-record-skills">{skillKeys.map(key=><div key={key}>
-   <dt>{learnerSkills[key]}</dt><dd>{number.format(student.skills![key])} / ۹</dd>
+   <dt>{learnerSkills[key][lang==='fa'?0:1]}</dt><dd>{number.format(student.skills![key])} / {number.format(9)}</dd>
   </div>)}</dl>}
-  <Breakdown sessions={sessions}/>
+  <Breakdown lang={lang} sessions={sessions}/>
   <div className="actions">
-   <a className="btn" href={'/admin?section=teachers&teacher='+encodeURIComponent(teacher.id)}>پروندهٔ معلم <ArrowUpRight size={15}/></a>
+   <a className="btn" href={'/admin?section=teachers&teacher='+encodeURIComponent(teacher.id)}>{t("پروندهٔ معلم","Teacher record")} <ArrowUpRight size={15}/></a>
    <a className="btn" href={student.accountId?'/admin?section=users&account='+encodeURIComponent(student.accountId):
     '/admin?'+new URLSearchParams({section:'users',teacher:teacher.id,student:student.id})}>
-    {student.accountId?'حساب کاربری':'ایجاد حساب ورود'}
+    {student.accountId?t("حساب کاربری","User account"):t("ایجاد حساب ورود","Create login account")}
    </a>
   </div>
  </div>;
 }
 
-export function AdminDirectory({view,teachers,teacherError,initialTeacher,initialLearner,superAdmin}:{view:'learners'|'teachers';teachers:DirectoryTeacher[];teacherError:string;initialTeacher:string;initialLearner:string;superAdmin:boolean}){
+export function AdminDirectory({view,teachers,teacherError,initialTeacher,initialLearner,superAdmin,lang}:{view:'learners'|'teachers';teachers:DirectoryTeacher[];teacherError:string;initialTeacher:string;initialLearner:string;superAdmin:boolean;lang:Locale}){
+ const {t,number,genderName,percent}=directoryLabels(lang);
  const [finance,setFinance]=useState<FinanceTeacher[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const [search,setSearch]=useState(''),[owner,setOwner]=useState(view==='learners'?initialTeacher:''),[level,setLevel]=useState(''),[gender,setGender]=useState(''),[language,setLanguage]=useState(''),[status,setStatus]=useState('');
  const [open,setOpen]=useState(view==='teachers'?initialTeacher:initialLearner?initialTeacher+':'+initialLearner:'');
  const reload=useCallback(async(signal?:AbortSignal)=>{
   try{
    const response=await fetch('/api/admin/finance',{cache:'no-store',signal});
-   setFinance((await readJson(response,financeResponse,'گزارش شهریه در دسترس نیست.')).teachers);
+   setFinance((await readJson(response,financeResponse,'گزارش شهریه در دسترس نیست. / Tuition report unavailable.')).teachers);
    setError('');
   }catch(error){if(!signal?.aborted)setError((error as Error).message)}
   finally{if(!signal?.aborted)setLoading(false)}
@@ -156,19 +168,19 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
  const learners=view==='learners',failure=teacherError||error;
  return <section className="panel admin-directory list-sticky-panel">
   <div className="panel-head"><div>
-   <h2>{learners?'فهرست زبان‌آموزان':'فهرست معلم‌ها'}</h2>
-   <p>{learners?'سطح، معلم، نرخ هر جلسه و جزئیات تسویهٔ هر زبان‌آموز.':'پروندهٔ حرفه‌ای، وضعیت حساب و سهم مالک از تدریس هر معلم.'}</p>
-  </div>{!loading&&!failure&&<span className="admin-directory-count"><Users size={16}/>{number.format(rows.length)} {learners?'زبان‌آموز':'معلم'}</span>}</div>
+   <h2>{learners?t("فهرست زبان‌آموزان","Learner directory"):t("فهرست معلم‌ها","Teacher directory")}</h2>
+   <p>{learners?t("سطح، معلم، نرخ هر جلسه و جزئیات تسویهٔ هر زبان‌آموز.","The learner’s level, teacher, session rates, and payment history."):t("پروندهٔ حرفه‌ای، وضعیت حساب و سهم مالک از تدریس هر معلم.","Teaching profiles, account status, and the owner’s commission.")}</p>
+  </div>{!loading&&!failure&&<span className="admin-directory-count"><Users size={16}/>{number.format(rows.length)} {learners?t("زبان‌آموز","learner"):t("معلم","Teacher")}</span>}</div>
   <div className="panel-body">
    <div className="admin-directory-filters list-sticky-tools">
-    <label className="field admin-directory-search">جست‌وجو<SearchInput value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?'نام زبان‌آموز یا معلم':'نام، تخصص یا اطلاعات تماس'}/></label>
-    {learners&&<label className="field">معلم<select value={owner} onChange={event=>setOwner(event.target.value)}><option value="">همهٔ معلم‌ها</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
-    <label className="field">{learners?'سطح':'سطح زبان‌آموزان'}<select value={level} onChange={event=>setLevel(event.target.value)}><option value="">همهٔ سطوح</option>{levels.map(value=><option key={value}>{value}</option>)}</select></label>
-    <label className="field">جنسیت<select value={gender} onChange={event=>setGender(event.target.value)}><option value="">همه</option>{(learners?['female','male','unspecified']:['female','male','other','unspecified']).map(value=><option key={value} value={value}>{genderLabel[value]}</option>)}</select></label>
-    <label className="field">{learners?'زبان کلاس':'زبان تدریس'}<select value={language} onChange={event=>setLanguage(event.target.value)}><option value="">همهٔ زبان‌ها</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][0]}</option>)}</select></label>
-    <label className="field">وضعیت<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">همه</option><option value="active">فعال</option><option value="suspended">تعلیق‌شده</option>{!learners&&<option value="unlinked">بدون حساب ورود</option>}</select></label>
+    <label className="field admin-directory-search">{t("جست‌وجو","Search")}<SearchInput value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?t("نام زبان‌آموز یا معلم","Learner or teacher name"):t("نام، تخصص یا اطلاعات تماس","Name, specialty, or contact details")}/></label>
+    {learners&&<label className="field">{t("معلم","Teacher")}<select value={owner} onChange={event=>setOwner(event.target.value)}><option value="">{t("همهٔ معلم‌ها","All teachers")}</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
+    <label className="field">{learners?t("سطح","Level"):t("سطح زبان‌آموزان","Learner level")}<select value={level} onChange={event=>setLevel(event.target.value)}><option value="">{t("همهٔ سطوح","All levels")}</option>{levels.map(value=><option key={value}>{value}</option>)}</select></label>
+    <label className="field">{t("جنسیت","Gender")}<select value={gender} onChange={event=>setGender(event.target.value)}><option value="">{t("همه","All")}</option>{(learners?['female','male','unspecified']:['female','male','other','unspecified']).map(value=><option key={value} value={value}>{genderName(value)}</option>)}</select></label>
+    <label className="field">{learners?t("زبان کلاس","Class language"):t("زبان تدریس","Teaching language")}<select value={language} onChange={event=>setLanguage(event.target.value)}><option value="">{t("همهٔ زبان‌ها","All languages")}</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][lang==='fa'?0:1]}</option>)}</select></label>
+    <label className="field">{t("وضعیت","Status")}<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">{t("همه","All")}</option><option value="active">{t("فعال","Active")}</option><option value="suspended">{t("تعلیق‌شده","Suspended")}</option>{!learners&&<option value="unlinked">{t("بدون حساب ورود","No login account")}</option>}</select></label>
    </div>
-   {failure?<p role="alert" className="form-error">{failure}</p>:loading?<p role="status">در حال دریافت پرونده‌ها…</p>:!rows.length?<p className="admin-directory-empty">پرونده‌ای با این فیلترها پیدا نشد.</p>:<>
+   {failure?<p role="alert" className="form-error">{failure}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<p className="admin-directory-empty">{t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters.")}</p>:<>
     <ul className="admin-directory-list">
      {rows.slice(page.start,page.end).map(row=>{
       const {teacher,student,ledger,sessions}=row,expanded=row.key===open;
@@ -177,18 +189,18 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
       const tags=student?(student.language?[student.language]:[]):teacher.languages??[];
       return <li key={row.key} className="admin-directory-row" data-expanded={expanded}>
        <div className="admin-directory-row-main">
-        <div className="admin-directory-identity"><span className="directory-avatar"><ProfileAvatar gender={student?student.gender:teacher.gender} size={48}/></span><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+' زبان‌آموز'}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
-         <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderLabel[student.gender??'unspecified']}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?'فعال':row.status==='suspended'?'تعلیق‌شده':'بدون حساب ورود'}</span></div>
+        <div className="admin-directory-identity"><span className="directory-avatar"><ProfileAvatar gender={student?student.gender:teacher.gender} size={48}/></span><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+t(" زبان‌آموز"," learners")}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
+         <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge lang={lang} key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderName(student.gender)}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?t("فعال","Active"):row.status==='suspended'?t("تعلیق‌شده","Suspended"):t("بدون حساب ورود","No login account")}</span></div>
         </div>
-        {rate&&split?<dl className="admin-directory-money"><div><dt>نرخ جلسه{student?.duration?' · '+number.format(student.duration)+' دقیقه':''}</dt><dd>{formatMoney(rate.rate,rate.currency)}</dd></div><div><dt>سهم معلم · {percent(split.teacherPercent)}</dt><dd>{formatMoney(split.teacher,rate.currency)}</dd></div><div><dt>سهم مالک · {percent(split.percent)}</dt><dd>{formatMoney(split.admin,rate.currency)}</dd></div></dl>:
-         !student&&ledger?<div className="admin-directory-ratio"><Wallet size={17}/><span>مالک <b>{percent(ledger.policy.percent)}</b></span><span>معلم <b>{percent(100-ledger.policy.percent)}</b></span></div>:null}
-        <button className="btn compact" type="button" aria-expanded={expanded} onClick={()=>setOpen(expanded?'':row.key)}>{expanded?'بستن پرونده':'مشاهده پرونده'}</button>
+        {rate&&split?<dl className="admin-directory-money"><div><dt>{t("نرخ جلسه","Session rate")}{student?.duration?' · '+number.format(student.duration)+t(" دقیقه"," min"):''}</dt><dd>{formatMoney(rate.rate,rate.currency,lang)}</dd></div><div><dt>{t("سهم معلم","Teacher share")} · {percent(split.teacherPercent)}</dt><dd>{formatMoney(split.teacher,rate.currency,lang)}</dd></div><div><dt>{t("سهم مالک","Owner share")} · {percent(split.percent)}</dt><dd>{formatMoney(split.admin,rate.currency,lang)}</dd></div></dl>:
+         !student&&ledger?<div className="admin-directory-ratio"><Wallet size={17}/><span>{t("مالک","Owner")} <b>{percent(ledger.policy.percent)}</b></span><span>{t("معلم","Teacher")} <b>{percent(100-ledger.policy.percent)}</b></span></div>:null}
+        <button className="btn compact" type="button" aria-expanded={expanded} onClick={()=>setOpen(expanded?'':row.key)}>{expanded?t("بستن پرونده","Close record"):t("مشاهده پرونده","View record")}</button>
        </div>
-       {expanded&&(student?<LearnerRecord student={student} teacher={teacher} sessions={sessions}/>:<TeacherRecord teacher={teacher} finance={ledger} superAdmin={superAdmin} reload={reload}/>)}
+       {expanded&&(student?<LearnerRecord lang={lang} student={student} teacher={teacher} sessions={sessions}/>:<TeacherRecord lang={lang} teacher={teacher} finance={ledger} superAdmin={superAdmin} reload={reload}/>)}
       </li>;
      })}
     </ul>
-    <Pagination value={page}/>
+    <Pagination lang={lang} value={page}/>
    </>}
   </div>
  </section>;

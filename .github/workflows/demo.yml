@@ -25,6 +25,12 @@ jobs:
       - run: npm ci --prefix demo
       - run: node demo/build.mjs --test
       - run: node --test demo/exact-demo.test.mjs
+      - name: Verify the demo in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/classer-browser" --no-save playwright-core@1.55.0
+          cp demo/smoke.mjs "$RUNNER_TEMP/classer-browser/smoke.mjs"
+          node "$RUNNER_TEMP/classer-browser/smoke.mjs" "$PWD/demo/dist"
       - uses: actions/upload-artifact@v4
         with:
           name: classer-original-ui-demo

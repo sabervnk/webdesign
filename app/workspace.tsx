@@ -237,7 +237,9 @@ export default function TeacherWorkspace(){
  const activity=useTeacherClassroomActivity(loaded);
  const {updates:requestUpdates,referrals:pendingReferrals=0}=activity;
  useEffect(()=>{
-  if(route==='class-requests'&&!busy&&activity.version!==undefined&&activity.version>version)void load();
+  if(route!=='class-requests'||busy||activity.version===undefined||activity.version<=version)return;
+  const timer=window.setTimeout(()=>void load(),0);
+  return ()=>window.clearTimeout(timer);
  },[route,busy,activity,version]);
  const highlightedRequest=useSearchParams().get('request')??undefined;
  const [rosterDensity,setRosterDensity]=useViewDensity('roster');
