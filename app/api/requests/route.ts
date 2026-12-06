@@ -47,7 +47,7 @@ export async function POST(r:Request){
   const now=new Date().toISOString();
   const stored={...data,teacherName:teacher?.name||'',offerTitle:offer?.title||'',rate:offer&&data.schedule?proportionalFee(offer.rate,offer.duration,data.schedule.duration,offer.currency):offer?.rate??null,currency:offer?.currency??null,duration:data.schedule?.duration??offer?.duration??null,adminNote:''};
   // One conditional write makes both duplicate handling and the hourly limit
-  // atomic on D1 and across Netlify snapshot compare-and-swap retries.
+  // atomic on D1.
   const result=await db.prepare(`INSERT OR IGNORE INTO site_inquiries (id,email,data,status,version,created_at,updated_at)
    SELECT ?,?,?,'new',1,?,?
    WHERE (SELECT COUNT(*) FROM site_inquiries WHERE email=? AND created_at>?)<5

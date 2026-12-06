@@ -49,6 +49,12 @@ try{
    assert.ok(Array.isArray((await activity.json()).updates));
    const panelCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    assert.ok(panelCss.some(url=>!homeCss.includes(url)),'Teacher panel did not load a separate stylesheet');
+   const conversationResponse=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/messages'&&!new URL(response.url()).search);
+   await page.goto(origin+'/messages');
+   const conversations=await conversationResponse;
+   assert.equal(conversations.status(),200);
+   assert.ok((await conversations.json()).conversations.length>0);
+   await page.locator('.chat-student-list button').first().waitFor();
    await panel('پنل شاگرد','.learner-dashboard');
    await panel('پنل مدیر','.admin-shell');
    await page.getByRole('button',{name:'EN',exact:true}).click();

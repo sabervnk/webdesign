@@ -29,11 +29,12 @@ export async function GET(r:Request){
   return json({teachers:rows.results.map(({languages,...row})=>({...row,languages:JSON.parse(String(languages))}))});
  }
  if(id.length>160)return json({},400);
- let [w,p,a]=await Promise.all([
+ const [storedWorkspace,p,a]=await Promise.all([
   db.prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id=?').bind(id).first<RecordRow>(),
   db.prepare('SELECT id,data,version FROM teacher_public_profiles WHERE owner_id=?').bind(id).first<RecordRow&{id:string}>(),
   db.prepare("SELECT id,version,status,json_extract(data,'$.title') AS title FROM teacher_articles WHERE owner_id=? ORDER BY updated_at DESC LIMIT 500").bind(id).all(),
  ]);
+ let w=storedWorkspace;
  if(!w){const account=await db.prepare("SELECT name,email,phone FROM classer_accounts WHERE id=? AND role='teacher'").bind(id).first<{name:string;email:string;phone:string}>();if(account){const state=emptyWorkspace(account.email);state.profile.name=account.name;state.profile.phone=account.phone;await db.prepare('INSERT OR IGNORE INTO teacher_workspaces (owner_id,data,version,updated_at) VALUES (?,?,1,?)').bind(id,JSON.stringify(state),new Date().toISOString()).run();w=await db.prepare('SELECT data,version FROM teacher_workspaces WHERE owner_id=?').bind(id).first<RecordRow>()}}
  const articleId=new URL(r.url).searchParams.get('article');
  if(articleId){
@@ -42,7 +43,7 @@ export async function GET(r:Request){
  }
  const workspace=w?await financialWorkspace(id):null;
  const visible=workspace?{...workspace,data:visibleWorkspace(workspace.data)}:null;
- let profile=decode(p);
+ const profile=decode(p);
  if(!profile){
   const account=await db.prepare("SELECT name FROM classer_accounts WHERE id=? AND role='teacher'").bind(id).first<{name:string}>();
   if(account||w){

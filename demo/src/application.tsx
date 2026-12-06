@@ -8,6 +8,10 @@ import {AutomaticTranslation} from '../../components/automatic-translation';
 import {useLocation,navigate} from './navigation';
 import {classerProductionUrl,classerSitesUrl} from '../../lib/classer-origins';
 import type {Catalogue} from '../../lib/catalogue';
+import type {DemoState} from './runtime';
+import Link from './next-link';
+
+type DemoBootstrap=Pick<DemoState,'values'|'videos'> & {account:DemoState['accounts'][number] | null;catalogue:Catalogue};
 const TeacherWorkspace = lazy(() => import('../../app/workspace'));
 const AdminPanel = lazy(() => import('../../app/admin/panel'));
 const StudentPanel = lazy(() => import('../../app/student/student-panel'));
@@ -36,7 +40,7 @@ function DemoNavigation(){
  return <DemoNotice>
   <span>نسخهٔ نمایشی · تغییرات فقط در این مرورگر ذخیره می‌شوند.</span>
   <nav className="classer-demo-actions" aria-label="بخش‌های نسخهٔ نمایشی">
-   <a href="/">خانهٔ دمو</a>
+   <Link href="/">خانهٔ دمو</Link>
    {demoRoles.map(([role,label])=><button key={role} type="button" disabled={busy} onClick={()=>void open('/__classer_demo__/role',role)}>{label}</button>)}
    <button type="button" disabled={busy} onClick={async()=>{if(await confirmAction('demoReset',{danger:true}))void open('/__classer_demo__/reset')}}>بازنشانی دمو</button>
    <a href={location.origin===classerProductionUrl?classerSitesUrl:classerProductionUrl}>سایت اصلی</a>
@@ -45,8 +49,8 @@ function DemoNavigation(){
  </DemoNotice>;
 }
 function Application(){
- const url=useLocation(),[data,setData]=useState<any>(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;fetch('/__classer_demo__/state').then(r=>r.json()).then(j=>{if(active){setData(j);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[url]);
+ const url=useLocation(),[data,setData]=useState<DemoBootstrap|null>(null),[error,setError]=useState('');
+ useEffect(()=>{let active=true;fetch('/__classer_demo__/state').then(async r=>await r.json() as DemoBootstrap).then(j=>{if(active){setData(j);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[url]);
  const path=url.split('?')[0],params=new URLSearchParams(url.split('?')[1]||'');
  useEffect(()=>{if(!data)return;if(['/dashboard','/students','/schedule','/class-requests','/class-materials','/finance','/messages','/studio','/journal','/admin','/student'].some(p=>path===p||path.startsWith(p+'/'))&&!data.account)navigate('/signin',true);if(path==='/signout'){fetch('/api/auth/logout',{method:'POST'}).then(()=>navigate('/signin',true))}},[data,path]);
  if(error)return <p className="save-error" role="alert">{error}</p>;if(!data)return null;
@@ -60,7 +64,7 @@ function Application(){
  else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} demoRequests videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;
  else if(section==='blog')page=<PublicSite view={id?'article':'blog'} initialCatalogue={catalogue} recordId={id}/>;
  else if(section==='contact')page=<PublicSite view="contact" initialCatalogue={catalogue}/>;
- else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><a href="/">صفحهٔ اصلی</a></main>;
+ else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><Link href="/">صفحهٔ اصلی</Link></main>;
  return <SiteCopyProvider values={data.values}><DemoNavigation/><Suspense fallback={<main className="classer-console" role="status">در حال بارگذاری…</main>}>{page}</Suspense><AutomaticTranslation/><BackToTop/></SiteCopyProvider>;
 }
 createRoot(document.getElementById('app')!).render(<Application/>);

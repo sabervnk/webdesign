@@ -22,7 +22,7 @@ export function AutomaticTranslation(){
    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),pending:{node:Text;original:string;chunks:string[]}[]=[];
    while(walker.nextNode()){
     const node=walker.currentNode as Text;if(node.parentElement?.closest(ignored))continue;
-    let value=node.nodeValue??'',old=sourceNodes.get(node);if(old&&value!==old.rendered)old=undefined;
+    const value=node.nodeValue??'';let old=sourceNodes.get(node);if(old&&value!==old.rendered)old=undefined;
     if(lang==='fa'){if(old){node.nodeValue=old.original;sourceNodes.delete(node)}continue}
     const original=old?.original??value;
     if(!hasPersianText(original)){if(lang==='en')renderText(node,original,englishDigits(original));continue}
