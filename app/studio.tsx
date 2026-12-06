@@ -3,6 +3,7 @@ import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {isTeachingLanguage,englishVarieties,selectableTeachingLanguages,type TeachingLanguage} from '@/lib/teaching-languages';
 import {readJson} from '@/lib/client-json';
 import {z} from 'zod';
+import {englishDigits,persianDigits} from '@/lib/translation';
 import {NumberInput} from '@/components/number-input';
 import {InquiryDetail} from '@/components/inquiry-detail';
 import {proportionalFee} from '@/lib/session-policy';
@@ -48,9 +49,10 @@ function completeOffer(offer:DisplayOffer|undefined){
 function defaultOffer(p:PublicProfileInput,language:TeachingLanguage,format:ClassOffer['format']):DisplayOffer{
  return {id:crypto.randomUUID(),language,format,rate:NaN,currency:p.currency,duration:p.duration};
 }
-function ClassOfferFields({offer,fallbackDuration,t,onChange,newOffer=false}:{
- offer:DisplayOffer;fallbackDuration:number;t:T;onChange:(offer:DisplayOffer)=>void;newOffer?:boolean;
+function ClassOfferFields({offer,fallbackDuration,t,lang,onChange,newOffer=false}:{
+ offer:DisplayOffer;fallbackDuration:number;t:T;lang:Lang;onChange:(offer:DisplayOffer)=>void;newOffer?:boolean;
 }){
+ const formatId=React.useId(),currencyId=React.useId();
  const base=useRef({rate:offer.rate,duration:offer.duration,currency:offer.currency});
  const currentBase=()=>{
   if(base.current.currency!==offer.currency)base.current={rate:offer.rate,duration:offer.duration,currency:offer.currency};
@@ -62,13 +64,13 @@ function ClassOfferFields({offer,fallbackDuration,t,onChange,newOffer=false}:{
    <input autoFocus={newOffer} required maxLength={100} value={offer.title??''}
     placeholder={t('مثلاً مکالمهٔ خصوصی','e.g. Private conversation')} onChange={event=>onChange({...offer,title:event.target.value})}/>
   </label>
-  <label className="field"><span>{t('نوع کلاس','Class format')}</span>
-   <select required value={offer.format} onChange={event=>onChange({...offer,format:event.target.value as ClassOffer['format']})}>
-    {availableFormats.map(format=><option key={format} value={format}>{formatLabel(format,t)}</option>)}
-   </select>
-  </label>
+  <div className="field"><label htmlFor={formatId}>{t('نوع کلاس','Class format')}</label>
+   <SelectField id={formatId} lang={lang} label={t('نوع کلاس','Class format')} value={offer.format}
+    options={availableFormats.map(format=>[format,formatLabel(format,t)] as const)}
+    onChange={format=>onChange({...offer,format:format as ClassOffer['format']})}/>
+  </div>
   <label className="field"><span>{t('مبلغ هر جلسه','Session fee')}</span>
-   <AmountInput key={offer.currency} className="class-fee-input" showValue value={Number.isFinite(offer.rate)?offer.rate:''} currency={offer.currency} required
+   <AmountInput key={offer.currency} className="class-fee-input" lang={lang} showValue value={Number.isFinite(offer.rate)?offer.rate:''} currency={offer.currency} required
     onAmountChange={value=>{
      const rate=value===''?NaN:Number(value);
      base.current={rate,duration:baseDuration(),currency:offer.currency};
@@ -76,20 +78,23 @@ function ClassOfferFields({offer,fallbackDuration,t,onChange,newOffer=false}:{
     }} placeholder=""/>
   </label>
   <label className="field"><span>{t('مدت (دقیقه)','Duration (minutes)')}</span>
-   <input type="number" dir="ltr"
-    required min={15} max={300} step={1} value={offer.duration||''} onChange={event=>{
-     const duration=Number(event.target.value),baseline=currentBase();
+   <input type="text" inputMode="numeric" dir="ltr" required maxLength={3}
+    value={lang==='fa'?persianDigits(String(offer.duration||'')):offer.duration||''} onChange={event=>{
+     const entered=englishDigits(event.target.value);
+     if(!/^\d{0,3}$/.test(entered))return;
+     const duration=Number(entered),baseline=currentBase();
      const rate=duration>=15&&duration<=300&&Number.isFinite(baseline.rate)?proportionalFee(baseline.rate,baseline.duration,duration,offer.currency):offer.rate;
      onChange({...offer,duration,rate});
     }}/>
   </label>
-  <label className="field"><span>{t('واحد پول','Currency')}</span>
-   <select className="class-currency-select" required value={offer.currency} onChange={event=>{
-    const currency=event.target.value as ClassOffer['currency'];
-    base.current={rate:NaN,duration:baseDuration(),currency};
-    onChange({...offer,currency,rate:NaN});
-   }}><option value="TOMAN">{t('تومان','Toman')}</option><option value="USD">{t('دلار آمریکا','US dollar')}</option></select>
-  </label>
+  <div className="field"><label htmlFor={currencyId}>{t('واحد پول','Currency')}</label>
+   <SelectField id={currencyId} lang={lang} label={t('واحد پول','Currency')} value={offer.currency}
+    options={[[ 'TOMAN',t('تومان','Toman')],['USD',t('دلار آمریکا','US dollar')]]} onChange={value=>{
+     const currency=value as ClassOffer['currency'];
+     base.current={rate:NaN,duration:baseDuration(),currency};
+     onChange({...offer,currency,rate:NaN});
+    }}/>
+  </div>
  </>;
 }
 
@@ -172,7 +177,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
         {available.map(code=><option key={code} value={code}>{label(code)}</option>)}
        </select>
       </label>:draft&&<div className="class-offer-fields">
-       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
+       <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} lang={lang} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
       </div>}
       <div className="actions">
        <button className="btn" type="button" onClick={()=>step==='language'?openEditor(false):updateDraft({language,draft,step:'language'})}>
@@ -206,7 +211,7 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
       {variants.map(code=><option key={code} value={code}>{label(code)}</option>)}
      </select>
     </label>}
-    <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t}
+    <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t} lang={lang}
      onChange={next=>onChange(rows.map(row=>row.id===next.id?next:row))}/>
     <button className="btn danger" type="button" onClick={()=>onChange(rows.filter(row=>row.id!==offer.id))} data-action="danger">
      {t('حذف مدل کلاس','Remove option')}

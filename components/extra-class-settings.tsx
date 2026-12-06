@@ -1,7 +1,7 @@
 'use client';
 
 import {useState} from 'react';
-import {CalendarPlus, Pencil, Trash2} from 'lucide-react';
+import {CalendarDays, CalendarPlus, Check, MapPin, Pencil, Trash2, Video, Wallet} from 'lucide-react';
 import {AmountInput} from './amount-input';
 import {extraClassDays,extraClassFeeSchema,type ExtraClassDay,type ExtraClassFee,type ExtraClassPricing} from '@/lib/classroom-schemas';
 import {formatMoney,type Currency} from '@/lib/model';
@@ -12,7 +12,7 @@ const weekdays=[
  ['پنجشنبه','Thursday'],['جمعه','Friday'],['شنبه','Saturday'],
 ] as const;
 const dayOrder=[6,0,1,2,3,4,5];
-const formats=[['online','آنلاین','Online'],['in-person','حضوری','In person']] as const;
+const formats=[['online','آنلاین','Online',Video],['in-person','حضوری','In person',MapPin]] as const;
 type Format=keyof ExtraClassDay;
 type Draft={step:1|2|3;format:Format|'';days:number[];currency:Currency|'';rate:string};
 const newDraft:Draft={step:1,format:'',days:[],currency:'',rate:''};
@@ -50,16 +50,20 @@ export function ExtraClassSettings({pricing,lang,busy,onSave}:{
   }}>
    <fieldset disabled={busy}>
     <ol className="extra-rate-steps" aria-label={t('مراحل تنظیم تعرفه','Rate setup steps')}>
-     {[t('نوع کلاس','Format'),t('روزها','Days'),t('واحد پول و مبلغ','Currency and fee')].map((label,i)=>
-      <li key={label} aria-current={draft.step===i+1?'step':undefined}>{label}</li>)}
+     {([[Video,t('نوع کلاس','Format')],[CalendarDays,t('روزها','Days')],[Wallet,t('واحد پول و مبلغ','Currency and fee')]] as const).map(([StepIcon,label],i)=><li key={i} aria-current={draft.step===i+1?'step':undefined} data-completed={draft.step>i+1}>
+       <span className="extra-step-icon">{draft.step>i+1?<Check size={17}/>:<StepIcon size={17}/>}</span><span>{label}</span>
+      </li>)}
     </ol>
-    {draft.step===1&&<label className="field">
-     <span>{t('نوع کلاس','Class format')}</span>
-     <select required value={draft.format} onChange={event=>setDraft({...newDraft,format:event.target.value as Draft['format']})}>
-      <option value="">{t('نوع کلاس را انتخاب کنید','Choose a class format')}</option>
-      {formats.map(([format,fa,en])=><option key={format} value={format}>{t(fa,en)}</option>)}
-     </select>
-    </label>}
+    {draft.step===1&&<fieldset className="extra-rate-options">
+     <legend>{t('نوع کلاس را انتخاب کنید','Choose a class format')}</legend>
+     {formats.map(([format,fa,en,Icon])=><label className="extra-rate-choice" key={format}>
+      <input type="radio" name="extra-class-format" value={format} checked={draft.format===format}
+       onChange={()=>setDraft({...newDraft,format})}/>
+      <span className="extra-choice-icon"><Icon size={19} aria-hidden="true"/></span>
+      <strong>{t(fa,en)}</strong>
+      <Check className="extra-choice-check" size={17} aria-hidden="true"/>
+     </label>)}
+    </fieldset>}
     {draft.step===2&&<fieldset className="extra-rate-weekdays">
      <legend>{t('یک یا چند روز را انتخاب کنید','Choose one or more days')}</legend>
      {dayOrder.map(day=><label key={day}>
@@ -70,15 +74,17 @@ export function ExtraClassSettings({pricing,lang,busy,onSave}:{
     {draft.step===3&&<>
      <p className="extra-rate-selection">{selectedFormat&&<strong>{t(selectedFormat[1],selectedFormat[2])} · </strong>}{dayOrder.filter(day=>draft.days.includes(day)).map(dayName).join(t('، ', ', '))}</p>
      <div className="extra-rate-fields">
-      <label className="field"><span>{t('واحد پول تک‌جلسه','Extra class currency')}</span>
-       <select className="class-currency-select" required value={draft.currency} onChange={event=>setDraft({...draft,currency:event.target.value as Draft['currency'],rate:''})}>
-        <option value="">{t('واحد پول را انتخاب کنید','Choose a currency')}</option>
-        <option value="TOMAN">{t('تومان','Toman')}</option>
-        <option value="USD">{t('دلار آمریکا (USD)','US dollar (USD)')}</option>
-       </select>
-      </label>
+      <fieldset className="extra-rate-options">
+       <legend>{t('واحد پول تک‌جلسه','Extra class currency')}</legend>
+       {([['TOMAN',t('تومان','Toman')],['USD',t('دلار آمریکا','US dollar')]] as const).map(([currency,name])=>
+        <label className="extra-rate-choice" key={currency}>
+         <input type="radio" name="extra-class-currency" value={currency} checked={draft.currency===currency}
+          onChange={()=>setDraft({...draft,currency,rate:''})}/>
+         <strong>{name}</strong><Check className="extra-choice-check" size={17} aria-hidden="true"/>
+        </label>)}
+      </fieldset>
       {draft.currency&&<label className="field"><span>{t('مبلغ هر جلسه','Session fee')}</span>
-       <AmountInput key={draft.currency} className="class-fee-input" required showValue currency={draft.currency} value={draft.rate}
+       <AmountInput key={draft.currency} className="class-fee-input" lang={lang} required showValue currency={draft.currency} value={draft.rate}
         placeholder="" onAmountChange={rate=>setDraft({...draft,rate})}/>
       </label>}
      </div>

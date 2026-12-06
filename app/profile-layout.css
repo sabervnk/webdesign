@@ -106,3 +106,25 @@
 .extra-rate-list li span{color:var(--muted-foreground)}
 .extra-rate-list .icon-button{padding:5px;inline-size:34px;block-size:34px;min-height:0}
 @media(max-width:390px){.extra-rate-fields{grid-template-columns:minmax(0,1fr)}}
+
+.extra-rate-wizard{padding:clamp(14px,2.3vw,23px);box-shadow:0 4px 14px #183c3410}
+.extra-rate-steps{gap:8px;margin-block-end:20px}
+.extra-rate-steps li{display:flex;align-items:center;justify-content:center;gap:8px;padding:7px;min-block-size:44px;font-size:.84rem;border-radius:10px}
+.extra-step-icon,.extra-choice-icon{display:grid;place-items:center;flex:none;inline-size:29px;block-size:29px;border-radius:8px;background:var(--card);color:var(--muted-foreground)}
+.extra-rate-steps :is([aria-current=step],[data-completed=true]) .extra-step-icon{color:var(--primary)}
+.extra-rate-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.extra-rate-options legend{padding:0;margin-block-end:8px;font-size:.87rem;font-weight:650}
+.extra-rate-choice{position:relative;display:flex;align-items:center;gap:9px;min-inline-size:0;min-block-size:51px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--background);cursor:pointer}
+.extra-rate-choice input{position:absolute;inline-size:1px;block-size:1px;opacity:0}
+.extra-rate-choice:hover{border-color:var(--primary)}
+.extra-rate-choice:has(:checked){border-color:var(--primary);background:var(--accent);color:var(--primary)}
+.extra-rate-choice:has(:focus-visible){outline:2px solid var(--ring);outline-offset:2px}
+.extra-choice-check{margin-inline-start:auto;flex:none;visibility:hidden}
+.extra-rate-choice:has(:checked) .extra-choice-check{visibility:visible}
+.extra-rate-fields{align-items:end}
+.extra-rate-fields .class-fee-input{min-block-size:51px}
+.studio-fee-row .select-input,.class-offer-dialog .select-input{inline-size:100%;min-inline-size:0;min-block-size:38px}
+@media(max-width:500px){
+ .extra-rate-steps li{flex-direction:column;line-height:1.3;text-align:center;font-size:.74rem;gap:4px;padding:5px}
+ .extra-rate-fields{grid-template-columns:minmax(0,1fr)}
+}
