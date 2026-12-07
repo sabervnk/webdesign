@@ -11,7 +11,7 @@ import {learnerKey} from '@/lib/admin-learner';
 import {Pagination,usePagination} from '@/components/pagination';
 import {SearchInput} from '@/components/search-input';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {LayoutDashboard,Users,GraduationCap,Inbox,Wallet,ShieldCheck,Globe,Menu,X,ArrowUpRight,Palette,BookOpen} from 'lucide-react';
+import {LayoutDashboard,Users,GraduationCap,Inbox,Wallet,ShieldCheck,Globe,Menu,X,ArrowUpRight,Palette,BookOpen,Plus} from 'lucide-react';
 import React,{useEffectEvent,useEffect,useState,useRef} from 'react';
 import {useCopyValue} from '@/components/site-copy-provider';
 import {PasswordField} from '@/components/password-field';
@@ -38,13 +38,15 @@ function useTeachers(){
  return {items,error};
 }
 
-function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeacher,initialStudent,profileOnly}:{me:string;superAdmin:boolean;teachers:DirectoryTeacher[];error:string;lang:'fa'|'en';initialAccount:string;initialTeacher:string;initialStudent:string;profileOnly:boolean}){
+function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeacher,initialStudent,initialRole,profileOnly}:{me:string;superAdmin:boolean;teachers:DirectoryTeacher[];error:string;lang:'fa'|'en';initialAccount:string;initialTeacher:string;initialStudent:string;initialRole:string;profileOnly:boolean}){
  const confirmAction=useSiteConfirmation();
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const [profiles,setProfiles]=useState<FinanceTeacher[]>([]);
  const [contactSubmitted,setContactSubmitted]=useState(false);
+ const [editorOpen,setEditorOpen]=useState(false);
+ const editorTitle=useRef<HTMLHeadingElement>(null);
  const [rows,setRows]=useState<Account[]>([]),[editing,setEditing]=useState<Account|null>(null),[role,setRole]=useState<Account['role']>('teacher'),[teacher,setTeacher]=useState(''),[selectedStudent,setSelectedStudent]=useState(''),[note,setNote]=useState(''),[code,setCode]=useState(''),[busy,setBusy]=useState(false),[search,setSearch]=useState('');
- const url='/api/admin/accounts';const [accountRole,setAccountRole]=useState('');
+ const url='/api/admin/accounts';const [accountRole,setAccountRole]=useState(initialRole);
  async function reload(){
   const [accounts,finance]=await Promise.allSettled([
    api<{accounts:Account[]}>(url),
@@ -57,9 +59,13 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
   if(finance.status==='rejected')setNote(t('پرونده‌های زبان‌آموزان بارگیری نشدند.','Learner records could not be loaded.'));
   return {accounts:accounts.status==='fulfilled'?accounts.value.accounts:[],directory};
  }
- function select(a:Account|null){
-  setEditing(a);setRole(a?.role??'teacher');setTeacher(a?.teacher_id??'');setSelectedStudent(a?.student_id??'');
+ function select(a:Account|null,showEditor=true){
+  setEditorOpen(showEditor);setEditing(a);setRole(a?.role??'teacher');setTeacher(a?.teacher_id??'');setSelectedStudent(a?.student_id??'');
   setCode('');setNote('');setContactSubmitted(false);
+ }
+ function openEditor(account:Account|null){
+  select(account);
+  requestAnimationFrame(()=>editorTitle.current?.focus());
  }
  function learnerRow(profile:FinanceTeacher,student:FinanceTeacher['students'][number]):Account{
   return {id:'learner:'+learnerKey(profile.id,student.id),name:student.name,email:student.email??'',phone:student.phone??'',
@@ -100,12 +106,12 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
  };
  async function mutate(method:string,b:unknown){
   setBusy(true);setNote('');setCode('');
-  try{const saved=await api<{code?:string}>(url,method,b);if(saved.code){setCode(saved.code);setNote(t("کد بازیابی فقط یک بار و تا ۳۰ دقیقه معتبر است. آن را از مسیر امن به کاربر بدهید.","The recovery code is valid once and expires in 30 minutes. Share it securely with the user."))}else{select(null);setNote(t("تغییر ذخیره شد.","Changes saved."));await reload();window.dispatchEvent(new Event('classer-accounts-updated'))}}
+  try{const saved=await api<{code?:string}>(url,method,b);if(saved.code){setCode(saved.code);setNote(t("کد بازیابی فقط یک بار و تا ۳۰ دقیقه معتبر است. آن را از مسیر امن به کاربر بدهید.","The recovery code is valid once and expires in 30 minutes. Share it securely with the user."))}else{select(null,false);setNote(t("تغییر ذخیره شد.","Changes saved."));await reload();window.dispatchEvent(new Event('classer-accounts-updated'))}}
   catch(e){setNote((e as Error).message)}finally{setBusy(false)}
  }
- return <section className="panel list-sticky-panel"><div className="panel-head"><div><h2>{t("کاربران و دسترسی‌ها","Users & access")}</h2><p>{t('حساب‌ها و پرونده‌های متصل','Accounts and linked profiles')}</p><p role="status">{learners.toLocaleString(lang==='fa'?'fa-IR':'en-GB')} {t('حساب زبان‌آموز','learner accounts')} · {unlinked.length.toLocaleString(lang==='fa'?'fa-IR':'en-GB')} {t('پرونده بدون حساب ورود','learner records without login')}</p></div><button className="btn" type="button" onClick={()=>select(null)}>{t("کاربر جدید","New user")}</button></div><div className="panel-body admin-split">
-  <div className="account-fields"><div className="list-sticky-tools account-list-filters"><label className="field">{t("جست‌وجوی کاربر","Search users")}<SearchInput value={search} onChange={e=>setSearch(e.target.value)}/></label><label className="field">{t("نقش حساب","Account role")}<select value={accountRole} onChange={e=>setAccountRole(e.target.value)}><option value="">{t("همه نقش‌ها","All roles")}</option>{roles.map(id=><option key={id} value={id}>{roleName(id)}</option>)}</select></label></div><ul className="admin-list">{visible.slice(page.start,page.end).map(a=><li key={a.id}><button type="button" aria-pressed={editing?.id===a.id} onClick={()=>select(a)}><span className="admin-account-avatar"><ProfileAvatar gender={accountGender(a)} size={36}/></span><strong>{a.name}</strong>{a.username&&<> · <bdi>{a.username}</bdi></>}<small>{roleName(a.role)}{teacherName(a.teacher_id)&&' · '+teacherName(a.teacher_id)} · {a.recordOnly||a.legacy?t('بدون حساب ورود','No login account'):a.active?t('فعال','Active'):t('غیرفعال','Inactive')}</small></button></li>)}</ul><Pagination value={page} lang={lang}/></div>
-  <div className="account-fields"><h3>{editing?(profileOnly?t('پروندهٔ ','Profile for '):creating?t('ایجاد حساب برای ','Create account for '):t('ویرایش ','Edit '))+editing.name:t('ایجاد کاربر','Create account')}</h3>
+ return <section className="panel list-sticky-panel"><div className="panel-head"><div><h2>{t("کاربران و دسترسی‌ها","Users & access")}</h2><p>{t('حساب‌ها و پرونده‌های متصل','Accounts and linked profiles')}</p><p role="status">{learners.toLocaleString(lang==='fa'?'fa-IR':'en-GB')} {t('حساب زبان‌آموز','learner accounts')} · {unlinked.length.toLocaleString(lang==='fa'?'fa-IR':'en-GB')} {t('پرونده بدون حساب ورود','learner records without login')}</p></div><button className="btn primary" type="button" onClick={()=>openEditor(null)}><Plus size={17} aria-hidden="true"/>{t("کاربر جدید","New user")}</button></div><div className="panel-body admin-split">
+  <div className="account-fields"><div className="list-sticky-tools account-list-filters"><label className="field">{t("جست‌وجوی کاربر","Search users")}<SearchInput value={search} onChange={e=>setSearch(e.target.value)}/></label><label className="field">{t("نقش حساب","Account role")}<select value={accountRole} onChange={e=>setAccountRole(e.target.value)}><option value="">{t("همه نقش‌ها","All roles")}</option>{roles.map(id=><option key={id} value={id}>{roleName(id)}</option>)}</select></label></div><ul className="admin-list">{visible.slice(page.start,page.end).map(a=><li key={a.id}><button type="button" aria-pressed={editing?.id===a.id} onClick={()=>openEditor(a)}><span className="admin-account-avatar"><ProfileAvatar gender={accountGender(a)} size={36}/></span><strong>{a.name}</strong>{a.username&&<> · <bdi>{a.username}</bdi></>}<small>{roleName(a.role)}{teacherName(a.teacher_id)&&' · '+teacherName(a.teacher_id)} · {a.recordOnly||a.legacy?t('بدون حساب ورود','No login account'):a.active?t('فعال','Active'):t('غیرفعال','Inactive')}</small></button></li>)}</ul>{!visible.length&&<p className="admin-directory-empty">{t("کاربری با این فیلترها پیدا نشد.","No users match these filters.")}</p>}<Pagination value={page} lang={lang}/></div>
+  <div className="account-fields admin-account-editor">{editorOpen?<><h3 ref={editorTitle} tabIndex={-1}>{editing?(profileOnly?t('پروندهٔ ','Profile for '):creating?t('ایجاد حساب برای ','Create account for '):t('ویرایش ','Edit '))+editing.name:t('ایجاد کاربر','Create account')}</h3>
   {editing&&!profileOnly&&<Link className="btn account-profile-link" href={profileHref(editing)}>{t('مشاهدهٔ پرونده','View profile')}<ArrowUpRight size={15} aria-hidden="true"/></Link>}
   {profileOnly&&editing&&<Link className="btn" href={'/admin?section=users&account='+encodeURIComponent(editing.id)}>{t('بازگشت به حساب','Back to account')}</Link>}
   {profileOnly&&!!editing||editing?.id===me||editing?.role==='admin'&&!superAdmin?<div className="account-fields"><p>{profileOnly?roleName(editing!.role):editing?.id===me?t("برای تغییر رمز حساب خود، از دکمهٔ تغییر رمز بالای پنل استفاده کنید.","Use Change password at the top of this panel to update your password."):t("اطلاعات این حساب قابل مشاهده است؛ تغییر دسترسی و رمز مدیران با سوپرادمین است.","You can view this account. Only the owner can change administrator access or passwords.")}</p><dl className="admin-account-facts"><div><dt>{t("نام نمایشی","Display name")}</dt><dd>{editing?.name}</dd></div><div><dt>{t("نام کاربری","Username")}</dt><dd><bdi>{editing?.username}</bdi></dd></div><div><dt>{t("ایمیل","Email")}</dt><dd><bdi>{editing?.email}</bdi></dd></div><div><dt>{t("شماره تماس","Phone")}</dt><dd><bdi>{editing?.phone}</bdi></dd></div></dl></div>:<form className="account-fields" key={editing?.id??'new'} noValidate onSubmit={event=>{
@@ -124,6 +130,7 @@ function Accounts({me,superAdmin,teachers,error,lang,initialAccount,initialTeach
   </form>}
   {!profileOnly&&editExisting&&editing&&editing.id!==me&&(superAdmin||editing.role!=='admin')&&<div className="account-fields"><div className="actions"><button className="btn" type="button" disabled={busy||!editing.active} onClick={()=>void mutate('PATCH',{id:editing.id,action:'recovery'})}>{t("ساخت کد بازیابی","Generate recovery code")}</button><button className="btn danger" type="button" disabled={busy||!editing.active} onClick={()=>void mutate('PATCH',{id:editing.id,action:'deactivate'})} data-action="warning">{t("غیرفعال‌کردن حساب","Deactivate account")}</button>{superAdmin&&editing.role!=='teacher'&&<button className="btn danger" type="button" disabled={busy} onClick={async()=>{if(await confirmAction('accountDelete',{name:editing.name,danger:true}))void mutate('DELETE',{id:editing.id})}} data-action="danger">{t("حذف دائمی کاربر","Permanently delete user")}</button>}</div><form className="account-fields" onSubmit={e=>{e.preventDefault();void mutate('PATCH',{id:editing.id,action:'password',password:new FormData(e.currentTarget).get('password')})}}><PasswordField key={editing.id} label={t("تنظیم رمز موقت جدید","Set a new temporary password")}/><button className="btn" disabled={busy} data-action="save">{t("ثبت رمز موقت","Save temporary password")}</button></form></div>}
   {code&&<label className="field">{t("کد بازیابی یک‌بارمصرف","One-time recovery code")}<input dir="ltr" readOnly value={code}/></label>}
+  </>:<div className="admin-empty admin-account-prompt"><Users size={26} aria-hidden="true"/><strong>{t("کاربری را انتخاب کنید","Select a user")}</strong><span>{t("برای ساخت حساب از «کاربر جدید» استفاده کنید.","Use New user to create an account.")}</span></div>}
   <Feedback value={localizedApiMessage(note||error,lang)}/></div>
  </div></section>;
 }
@@ -141,9 +148,82 @@ export default function AdminPanel({local,me,superAdmin,displayName}:{local:bool
   observer.observe(header);
   return()=>observer.disconnect();
  },[]);
- const sections=[['overview',LayoutDashboard,t('پیشخوان مدیریت','Overview')],['users',Users,t('کاربران و دسترسی‌ها','Users & access')],['learners',BookOpen,t('پروندهٔ زبان‌آموزان','Learner records')],['teachers',GraduationCap,t('معلم‌ها','Teachers')],['requests',Inbox,t('صندوق درخواست‌ها','Request inbox')],['finance',Wallet,t('شهریه و سهم‌ها','Fees & commissions')]] as const;
- const tab=sections.some(([key])=>key===requested)?requested!:'overview';const navigate=(key:string)=>{setMobile(false);router.replace('/admin?section='+key,{scroll:false})};
+
+ const sections=[
+  {key:'overview',Icon:LayoutDashboard,label:t('پیشخوان مدیریت','Overview'),description:t('درخواست‌های تازه، وضعیت حساب‌ها و خلاصهٔ مالی را ببینید.','See new requests, account status and the finance summary.')},
+  {key:'requests',Icon:Inbox,label:t('صندوق درخواست‌ها','Request inbox'),description:t('درخواست کلاس و پیام‌های تماس را بررسی و پیگیری کنید.','Review and follow up on class requests and contact messages.')},
+  {key:'teachers',Icon:GraduationCap,label:t('معلم‌ها','Teachers'),description:t('پرونده و وضعیت حساب هر معلم را بررسی کنید.','Review teaching records and account status.')},
+  {key:'learners',Icon:BookOpen,label:t('پروندهٔ زبان‌آموزان','Learner records'),description:t('پرونده، معلم و سابقهٔ تسویهٔ زبان‌آموزان را ببینید.','Find learner records, teachers and payment history.')},
+  {key:'users',Icon:Users,label:t('کاربران و دسترسی‌ها','Users & access'),description:t('حساب‌های ورود و دسترسی کاربران را مدیریت کنید.','Manage sign-in accounts and user access.')},
+  {key:'finance',Icon:Wallet,label:t('شهریه و سهم‌ها','Fees & commissions'),description:t('شهریه و سهم‌ها را بر اساس معلم، ارز و وضعیت تسویه بررسی کنید.','Review fees and shares by teacher, currency and payment status.')},
+ ] as const;
+ const current=sections.find(section=>section.key===requested)??sections[0],tab=current.key;
+ const groups=[
+  {label:t('پیگیری','Operations'),sections:sections.slice(0,2)},
+  {label:t('آموزش و دسترسی','Teaching & access'),sections:sections.slice(2,5)},
+  {label:t('مالی و سایت','Finance & site'),sections:sections.slice(5)},
+ ];
+ const menuButton=useRef<HTMLButtonElement>(null),navigation=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
+ const navigateFocus=useRef(false);
+ function closeMenu(){setMobile(false);requestAnimationFrame(()=>menuButton.current?.focus())}
+ function navigate(key:string,filters?:Record<string,string>){
+  if(mobile)setMobile(false);
+  if(tab===key){
+   if(mobile)requestAnimationFrame(()=>heading.current?.focus());
+  }else navigateFocus.current=true;
+  router.replace('/admin?'+new URLSearchParams({section:key,...filters}),{scroll:false});
+ }
+ useEffect(()=>{
+  if(mobile)navigation.current?.querySelector<HTMLButtonElement>('[aria-current=page]')?.focus();
+ },[mobile]);
+ useEffect(()=>{
+  if(navigateFocus.current){heading.current?.focus();navigateFocus.current=false}
+ },[tab]);
+ useEffect(()=>{
+  const desktop=window.matchMedia('(min-width:901px)');
+  const sync=()=>{if(desktop.matches)setMobile(false)};
+  desktop.addEventListener('change',sync);
+  return()=>desktop.removeEventListener('change',sync);
+ },[]);
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr'},[lang]);
  const brand=useCopyValue('site.brand',lang,'Classer');
- return <main dir={lang==='fa'?'rtl':'ltr'} className={'admin-shell'+(mobile?' admin-menu-open':'')}><button className="admin-menu-backdrop" aria-label={t('بستن فهرست','Close menu')} onClick={()=>setMobile(false)}/><aside className="admin-navigation"><Link target="_blank" rel="noopener noreferrer" className="admin-brand" href="/admin"><span><ShieldCheck size={24}/></span><div><strong>{brand}</strong><small>{t('مرکز مدیریت','ADMINISTRATION')}</small></div></Link><span className="admin-navigation-label">{t('مدیریت مجموعه','WORKSPACE')}</span><nav aria-label={t('بخش‌های مدیریت','Administration sections')}>{sections.map(([key,Icon,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={18}/><span>{label}</span></button>)}</nav><div className="admin-navigation-content"><Palette size={20}/><strong>{t('استودیوی محتوای سایت','Site content studio')}</strong><p>{t('صفحهٔ اصلی، متن‌ها و هویت سایت','Homepage, copy and site identity')}</p><Link href="/admin/content">{t('ورود به استودیو','Open studio')}<ArrowUpRight size={15}/></Link></div><footer><span className="admin-avatar"><ProfileAvatar size={44}/></span><div><strong>{displayName}</strong><small>{superAdmin?t('مالک و سوپرادمین','Owner & super admin'):t('مدیر سایت','Site administrator')}</small></div></footer></aside><div className="admin-main"><header className="admin-topbar" ref={topbar}><div className="admin-breadcrumb"><button className="icon-button admin-menu-trigger" onClick={()=>setMobile(!mobile)} aria-label={t('فهرست مدیریت','Admin menu')}>{mobile?<X/>:<Menu/>}</button><Link href="/admin">{t('مدیریت سایت','Administration')}</Link><b>/</b><strong>{sections.find(([key])=>key===tab)?.[2]}</strong></div><div className="admin-topbar-actions"><button type="button" className="btn compact" onClick={()=>setLang(lang==='fa'?'en':'fa')}><Globe size={14}/>{lang==='fa'?'EN':'فارسی'}</button><Link className="btn compact" href="/" target="_blank" rel="noopener noreferrer">{t('دیدن سایت','View site')}<ArrowUpRight size={14}/></Link><AccountLinks local={local} lang={lang}/></div></header><div className="admin-page-content"><div className="admin-page-title"><div><span className="admin-eyebrow">{t('کنترل، هماهنگی و رشد','ORGANIZE · CONNECT · GROW')}</span><h1>{sections.find(([key])=>key===tab)?.[2]}</h1><p>{t('مدیریت یکپارچهٔ کاربران، کلاس‌ها، درخواست‌ها و امور مالی مجموعه.','Manage your users, teaching records, incoming requests and finances.')}</p></div><DashboardClock lang={lang}/></div>{tab==='overview'?<><AdminOverview lang={lang} superAdmin={superAdmin} onNavigate={navigate}/><ClassroomSettings/></>:tab==='users'?<Accounts me={me} superAdmin={superAdmin} teachers={directory.items} error={directory.error} lang={lang} initialAccount={params.get('account')??''} initialTeacher={params.get('teacher')??''} initialStudent={params.get('student')??''} profileOnly={params.get('profile')==='1'}/>:tab==='teachers'||tab==='learners'?<AdminDirectory lang={lang} key={tab} view={tab} teachers={directory.items} teacherError={directory.error} initialTeacher={params.get('teacher')??''} initialLearner={params.get('student')??''} superAdmin={superAdmin}/>:tab==='finance'?<AdminFinance lang={lang}/>:<AdminInbox lang={lang}/>}</div></div></main>;
+ const requestStatus=params.get('status')==='new'?'new':'all',requestSearch=params.get('q')??'';
+ return <main dir={lang==='fa'?'rtl':'ltr'} className={'admin-shell'+(mobile?' admin-menu-open':'')}>
+  <button type="button" className="admin-menu-backdrop" tabIndex={-1} aria-label={t('بستن فهرست','Close menu')} onClick={closeMenu}/>
+  <aside id="admin-navigation" className="admin-navigation" ref={navigation} onKeyDown={event=>{if(mobile&&event.key==='Escape'){event.preventDefault();closeMenu()}}}>
+   <Link className="admin-brand" href="/admin" onClick={()=>setMobile(false)}>
+    <span><ShieldCheck size={24} aria-hidden="true"/></span><div><strong>{brand}</strong><small>{t('مرکز مدیریت','Administration')}</small></div>
+   </Link>
+   <button type="button" className="admin-nav-close" onClick={closeMenu} aria-label={t("بستن فهرست","Close menu")}><X size={20} aria-hidden="true"/></button>
+   <nav aria-label={t('بخش‌های مدیریت','Administration sections')}>
+    {groups.map(({label,sections:items},index)=><div key={label} className="admin-nav-group">
+     <p className="admin-navigation-label">{label}</p>
+     {items.map(({key,Icon,label})=><button type="button" key={key} aria-current={tab===key?'page':undefined} onClick={()=>navigate(key)}><Icon size={19} aria-hidden="true"/><span>{label}</span></button>)}
+     {index===groups.length-1&&<Link href="/admin/content"><Palette size={19} aria-hidden="true"/><span>{t('استودیوی محتوا','Content studio')}</span><ArrowUpRight size={14} aria-hidden="true"/></Link>}
+    </div>)}
+   </nav>
+   <footer><span className="admin-avatar"><ProfileAvatar size={44}/></span><div><strong dir="auto">{displayName}</strong><small>{superAdmin?t('مالک و سوپرادمین','Owner & super admin'):t('مدیر سایت','Site administrator')}</small></div></footer>
+  </aside>
+  <div className="admin-main" inert={mobile}>
+   <header className="admin-topbar" ref={topbar}>
+    <div className="admin-breadcrumb">
+     <button type="button" className="icon-button admin-menu-trigger" ref={menuButton} onClick={()=>mobile?closeMenu():setMobile(true)}
+      aria-label={t('منوی مدیریت','Admin menu')} aria-expanded={mobile} aria-controls="admin-navigation">{mobile?<X aria-hidden="true"/>:<Menu aria-hidden="true"/>}</button>
+     <Link href="/admin">{t('مدیریت سایت','Administration')}</Link><b aria-hidden="true">/</b><strong aria-current="page">{current.label}</strong>
+    </div>
+    <div className="admin-topbar-actions">
+     <button type="button" className="btn compact" onClick={()=>setLang(lang==='fa'?'en':'fa')}><Globe size={14} aria-hidden="true"/>{lang==='fa'?'EN':'فارسی'}</button>
+     <Link className="btn compact" href="/" target="_blank" rel="noopener noreferrer">{t('دیدن سایت','View site')}<ArrowUpRight size={14} aria-hidden="true"/></Link>
+     <AccountLinks local={local} lang={lang}/>
+    </div>
+   </header>
+   <div className="admin-page-content">
+    <div className="admin-page-title"><div><h1 ref={heading} tabIndex={-1}>{current.label}</h1><p>{current.description}</p></div>{tab==='overview'&&<DashboardClock lang={lang}/>}</div>
+    {tab==='overview'?<><AdminOverview lang={lang} onNavigate={navigate}/><ClassroomSettings/></>:
+     tab==='users'?<Accounts key={params.get('role')??''} initialRole={params.get('role')==='student'?'student':''} me={me} superAdmin={superAdmin} teachers={directory.items} error={directory.error} lang={lang} initialAccount={params.get('account')??''} initialTeacher={params.get('teacher')??''} initialStudent={params.get('student')??''} profileOnly={params.get('profile')==='1'}/>:
+     tab==='teachers'||tab==='learners'?<AdminDirectory lang={lang} key={tab} view={tab} teachers={directory.items} teacherError={directory.error} initialTeacher={params.get('teacher')??''} initialLearner={params.get('student')??''} superAdmin={superAdmin}/>:
+     tab==='finance'?<AdminFinance lang={lang}/>:<AdminInbox key={requestStatus+'|'+requestSearch} lang={lang} initialStatus={requestStatus} initialSearch={requestSearch}/>}
+   </div>
+  </div>
+ </main>;
 }

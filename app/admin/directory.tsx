@@ -167,6 +167,8 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
 
  const page=usePagination(rows.length,[search,owner,level,gender,language,status].join('|'),rows.findIndex(row=>row.key===(view==='teachers'?initialTeacher:initialTeacher+':'+initialLearner)));
  const learners=view==='learners',failure=teacherError||error;
+ const filtered=Boolean(search.trim()||owner||level||gender||language||status);
+ function clearFilters(){setSearch('');setOwner('');setLevel('');setGender('');setLanguage('');setStatus('')}
  return <section className="panel admin-directory list-sticky-panel">
   <div className="panel-head"><div>
    <h2>{learners?t("فهرست زبان‌آموزان","Learner directory"):t("فهرست معلم‌ها","Teacher directory")}</h2>
@@ -181,7 +183,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
     <label className="field">{learners?t("زبان کلاس","Class language"):t("زبان تدریس","Teaching language")}<select value={language} onChange={event=>setLanguage(event.target.value)}><option value="">{t("همهٔ زبان‌ها","All languages")}</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][lang==='fa'?0:1]}</option>)}</select></label>
     <label className="field">{t("وضعیت","Status")}<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">{t("همه","All")}</option><option value="active">{t("فعال","Active")}</option><option value="suspended">{t("تعلیق‌شده","Suspended")}</option>{!learners&&<option value="unlinked">{t("بدون حساب ورود","No login account")}</option>}</select></label>
    </div>
-   {failure?<p role="alert" className="form-error">{localizedApiMessage(failure,lang)}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<p className="admin-directory-empty">{t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters.")}</p>:<>
+   {failure?<p role="alert" className="form-error">{localizedApiMessage(failure,lang)}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<div className="admin-directory-empty">{filtered?t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters."):t("هنوز پرونده‌ای ثبت نشده است.","No records yet.")}{filtered&&<button type="button" className="btn" onClick={clearFilters}>{t("پاک‌کردن فیلترها","Clear filters")}</button>}</div>:<>
     <ul className="admin-directory-list">
      {rows.slice(page.start,page.end).map(row=>{
       const {teacher,student,ledger,sessions}=row,expanded=row.key===open;
@@ -190,7 +192,7 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
       const tags=student?(student.language?[student.language]:[]):teacher.languages??[];
       return <li key={row.key} className="admin-directory-row" data-expanded={expanded}>
        <div className="admin-directory-row-main">
-        <div className="admin-directory-identity"><span className="directory-avatar"><ProfileAvatar gender={student?student.gender:teacher.gender} size={48}/></span><strong>{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+t(" زبان‌آموز"," learners")}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
+        <div className="admin-directory-identity"><span className="directory-avatar"><ProfileAvatar gender={student?student.gender:teacher.gender} size={48}/></span><strong dir="auto">{student?.name??teacher.name}</strong><small>{student?teacher.name:teacher.headline||number.format(ledger?.students.length??0)+t(" زبان‌آموز"," learners")}</small>{student&&teacher.headline&&<small>{teacher.headline}</small>}
          <div className="admin-directory-tags">{tags.map(code=><TeachingLanguageBadge lang={lang} key={code} code={code}/>)}{student?.level&&<bdi>{student.level}</bdi>}{student&&<span>{genderName(student.gender)}</span>}<span className={'admin-directory-status '+row.status}>{row.status==='active'?t("فعال","Active"):row.status==='suspended'?t("تعلیق‌شده","Suspended"):t("بدون حساب ورود","No login account")}</span></div>
         </div>
         {rate&&split?<dl className="admin-directory-money"><div><dt>{t("نرخ جلسه","Session rate")}{student?.duration?' · '+number.format(student.duration)+t(" دقیقه"," min"):''}</dt><dd>{formatMoney(rate.rate,rate.currency,lang)}</dd></div><div><dt>{t("سهم معلم","Teacher share")} · {percent(split.teacherPercent)}</dt><dd>{formatMoney(split.teacher,rate.currency,lang)}</dd></div><div><dt>{t("سهم مالک","Owner share")} · {percent(split.percent)}</dt><dd>{formatMoney(split.admin,rate.currency,lang)}</dd></div></dl>:

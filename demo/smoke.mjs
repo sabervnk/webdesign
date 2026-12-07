@@ -114,11 +114,44 @@ try{
    await panel('پنل مدیر','.admin-shell');
    await page.getByRole('button',{name:'EN',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='ltr');
-   if(width<500)await page.getByRole('button',{name:'Admin menu',exact:true}).click();
-   await page.getByRole('button',{name:'Teachers',exact:true}).click();
+   const adminNav=page.getByRole('navigation',{name:'Administration sections'});
+   const adminMenu=page.getByRole('button',{name:'Admin menu',exact:true});
+   async function adminView(label){
+    if(width<900){
+     assert.equal(await adminNav.isVisible(),false);
+     await adminMenu.click();
+    }
+    await adminNav.getByRole('button',{name:label,exact:true}).click();
+    await page.getByRole('heading',{name:label,exact:true,level:1}).waitFor();
+    if(width<900)assert.equal(await adminMenu.getAttribute('aria-expanded'),'false');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+' overflowed');
+   }
+   await page.getByRole('heading',{name:'Request follow-up',exact:true}).waitFor();
+   if(width<900){
+    await adminMenu.click();
+    assert.equal(await adminNav.isVisible(),true);
+    await page.keyboard.press('Escape');
+    assert.equal(await adminMenu.getAttribute('aria-expanded'),'false');
+   }
+   await page.getByRole('button',{name:'Open request inbox',exact:true}).click();
+   await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
+   assert.equal(await page.getByRole('region',{name:'Request details'}).count(),0);
+   await page.getByRole('button',{name:/Awaiting review/}).click();
+   await page.getByRole('button',{name:'Clear filters',exact:true}).click();
+   await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
+   await adminView('Users & access');
+   await page.getByText('Select a user',{exact:true}).waitFor();
+   await page.getByRole('button',{name:'New user',exact:true}).click();
+   await page.getByRole('heading',{name:'Create account',exact:true}).waitFor();
+   await adminView('Teachers');
    await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
+   await page.getByRole('searchbox',{name:'Search',exact:true}).fill('no-matching-teacher');
+   await page.getByRole('button',{name:'Clear filters',exact:true}).click();
+   await page.getByRole('button',{name:'View record',exact:true}).first().waitFor();
    await page.reload();
    await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
+   await adminView('Fees & commissions');
+   await page.locator('.admin-finance .settlement-badge').first().waitFor();
    await page.goto(origin+'/admin/content');
    await page.locator('.cw').waitFor();
    assert.deepEqual(errors,[]);
