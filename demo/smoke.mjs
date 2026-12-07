@@ -143,6 +143,45 @@ try{
    await page.getByText('Select a user',{exact:true}).waitFor();
    await page.getByRole('button',{name:'New user',exact:true}).click();
    await page.getByRole('heading',{name:'Create account',exact:true}).waitFor();
+   await page.locator('.admin-list').getByRole('button',{name:/· teacher /}).click();
+   const passwordSave=page.locator('.admin-password-action').getByRole('button',{name:'Save temporary password',exact:true});
+   await passwordSave.waitFor();
+   const actionStyle=button=>{
+    const css=getComputedStyle(button);
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=1;
+    const ctx=canvas.getContext('2d');
+    function color(value){
+     ctx.clearRect(0,0,1,1);
+     ctx.fillStyle=value;
+     ctx.fillRect(0,0,1,1);
+     return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);
+    }
+    const luminance=value=>color(value).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+     .reduce((sum,x,i)=>sum+[.2126,.7152,.0722][i]*x,0);
+    const a=luminance(css.backgroundColor),b=luminance(css.color);
+    const bounds=button.getBoundingClientRect(),parent=button.form.getBoundingClientRect();
+    return {background:css.backgroundColor,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),
+     height:bounds.height, inset:Math.min(bounds.left-parent.left,parent.right-bounds.right,parent.bottom-bounds.bottom),
+     translate:css.translate,scale:css.scale,outline:css.outlineStyle};
+   };
+   const idle=await passwordSave.evaluate(actionStyle);
+   assert.ok(idle.contrast>=4.5 && idle.height>=44 && idle.inset>=10,JSON.stringify(idle));
+   await passwordSave.focus();
+   await page.keyboard.press('Shift+Tab');
+   await page.keyboard.press('Tab');
+   assert.notEqual((await passwordSave.evaluate(actionStyle)).outline,'none');
+   if(width>=900){
+    await passwordSave.hover();
+    await page.waitForFunction(previous=>getComputedStyle(document.querySelector('.admin-password-action [type="submit"]')).backgroundColor!==previous,idle.background);
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.admin-password-action [type="submit"]')).translate==='0px -1px');
+    const hovered=await passwordSave.evaluate(actionStyle);
+    assert.ok(hovered.contrast>=4.5,JSON.stringify(hovered));
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.waitForFunction(()=>getComputedStyle(document.querySelector('.admin-password-action [type="submit"]')).translate==='none');
+    assert.equal((await passwordSave.evaluate(actionStyle)).scale,'none');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+   }
    await adminView('Teachers');
    await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
    await page.getByRole('searchbox',{name:'Search',exact:true}).fill('no-matching-teacher');
