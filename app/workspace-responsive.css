@@ -417,7 +417,6 @@
 .payment-compose-icon{display:grid;place-items:center;inline-size:36px;block-size:36px;border-radius:11px;color:var(--primary);background:var(--accent)}
 .payment-compose-heading .badge{margin-inline-start:auto;gap:4px}
 .payment-compose-meta{color:var(--muted-foreground);font-size:.88rem}
-.payment-compose-card textarea{min-block-size:145px;resize:vertical}
 .payment-compose-empty{display:flex;align-items:center;gap:10px;color:var(--muted-foreground)}
 .payment-compose-actions{margin-block-start:14px}
 .finance-history{margin-block-start:22px}
@@ -518,7 +517,6 @@
 .teacher-activity .dashboard-notice:last-child{margin-block-end:0}
 .teacher-workspace[data-page=dashboard] .overview-grid{margin-block-end:18px}
 .teacher-request-sections{display:grid;gap:20px}
-.teacher-request-sections .teacher-class-requests{max-inline-size:none;inline-size:100%}
 .teacher-request-sections #class-referrals{scroll-margin-block-start:calc(var(--classer-demo-notice-height,0px) + 12px)}
 .teacher-week-total{
  display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--muted-foreground);
@@ -551,3 +549,23 @@
  .teacher-overview-metrics .metric-icon{inline-size:28px;block-size:28px}
  .teacher-week-total{gap:5px}
 }
+
+.teacher-request-sections{max-inline-size:none;gap:14px}
+.teacher-request-sections .page-heading,.teacher-request-sections .class-request-filters,.teacher-request-sections .referral-board{margin-block:0}
+.teacher-extra-class-list > h2{font-size:1.04rem;margin:0 0 9px}
+.teacher-extra-class-list .class-request-list[data-density="regular"]{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));
+}
+.teacher-extra-class-list .class-request-list[data-density="list"]{
+ grid-template-columns:minmax(0,1fr);margin-block:0;gap:7px;
+}
+.teacher-extra-class-list .class-request-card:has(.class-request-card-head>[aria-expanded="true"]){grid-column:1/-1}
+.teacher-extra-class-list .class-request-card-head>[aria-expanded="true"] svg{rotate:180deg}
+.teacher-request-sections .referral-cards[data-density="list"]{grid-template-columns:minmax(0,1fr);gap:7px}
+.teacher-request-sections .referral-cards[data-density="list"]>article{padding:10px 12px;border-radius:9px}
+.teacher-request-sections .referral-cards article>header{align-items:center;flex-wrap:wrap}
+.teacher-request-sections .referral-cards article>header>strong{margin-inline-end:auto}
+.teacher-request-sections .referral-error{margin:10px 20px 0}
+.payment-compose-card{min-inline-size:0}
+.payment-compose-card .standard-rich-editor{min-inline-size:0;background:var(--card);border-radius:10px}
+.payment-compose-card .ql-editor{min-block-size:145px}

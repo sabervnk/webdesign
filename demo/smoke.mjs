@@ -219,6 +219,14 @@ try{
     return {status:response.status,body:await response.text()};
    });
    assert.equal(booking.status,200,booking.body);
+   const extra=await page.evaluate(async()=>{
+    const id=crypto.randomUUID(),date=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+    const response=await fetch('/api/classroom',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+     action:'request',id,schedule:{date,time:'21:00',duration:60,type:'online',note:'Sample extra class.'},
+    })});
+    return {id,status:response.status,body:await response.text()};
+   });
+   assert.equal(extra.status,200,extra.body);
    await panel('پنل مدیر','.admin-shell');
    await adminView('Request inbox');
    const languageBadge=page.locator('.inbox-request-meta .teaching-language');
@@ -238,6 +246,62 @@ try{
    await page.getByRole('button',{name:/^(Persian|فارسی)$/}).click();
    await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='rtl');
    await checkLanguageBadge('rtl');
+   const forward=await page.evaluate(async()=>{
+    const {requests:[item]}=await (await fetch('/api/admin/requests')).json();
+    const response=await fetch('/api/admin/requests',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+     id:item.id,version:item.version,action:'forward',commissionPercent:20,
+    })});
+    return {status:response.status,body:await response.text()};
+   });
+   assert.equal(forward.status,200,forward.body);
+   await panel('پنل معلم','.teacher-workspace .page-heading h1');
+   await page.goto(origin+'/class-requests?request='+extra.id);
+   const requestPage=page.locator('.teacher-request-sections');
+   await requestPage.locator('.referral-cards article').waitFor();
+   await requestPage.locator('.classroom-review-inline .classroom-item').waitFor();
+   const refresh=requestPage.getByRole('button',{name:'تازه‌سازی',exact:true});
+   assert.equal(await refresh.count(),1);
+   const awaits=[page.waitForResponse(response=>new URL(response.url()).pathname==='/api/workspace'),
+    page.waitForResponse(response=>new URL(response.url()).pathname==='/api/referrals')];
+   await refresh.click();
+   assert.ok((await Promise.all(awaits)).every(response=>response.ok()));
+   const density=requestPage.locator('.view-density');
+   await density.getByRole('button',{name:'فهرستی',exact:true}).click();
+   const referral=requestPage.locator('.referral-cards[data-density="list"] article');
+   await referral.waitFor();
+   assert.equal(await referral.getByRole('button',{name:'ثبت کلاس و اتصال شاگرد',exact:true}).isVisible(),false);
+   await referral.getByRole('button',{name:'جزئیات',exact:true}).click();
+   await referral.getByRole('button',{name:'ثبت کلاس و اتصال شاگرد',exact:true}).waitFor();
+   await density.getByRole('button',{name:'عادی',exact:true}).click();
+   await requestPage.locator('.referral-cards[data-density="regular"]').waitFor();
+   const review=requestPage.locator('.classroom-review-inline');
+   await review.getByRole('button',{name:/^(تعیین هزینه و تأیید|تأیید نهایی)$/}).click();
+   const fee=review.locator('.classroom-request-form input');
+   if(await fee.count())await fee.fill('200000');
+   await review.getByRole('button',{name:'ثبت پاسخ',exact:true}).click();
+   await requestPage.locator('.class-request-card').waitFor({state:'detached'});
+   assert.equal(await requestPage.getByRole('button',{name:/در انتظار بررسی/}).getAttribute('aria-pressed'),'true');
+   await requestPage.getByRole('button',{name:'ثبت کلاس و اتصال شاگرد',exact:true}).click();
+   await requestPage.getByText('درخواستی در انتظار بررسی نیست.',{exact:true}).waitFor();
+   await requestPage.getByRole('button',{name:/بایگانی/}).click();
+   await requestPage.locator('.class-request-card').waitFor();
+   await requestPage.getByRole('heading',{name:'بایگانی ارجاع‌های مدیریت',exact:true}).waitFor();
+   assert.equal(await requestPage.getByRole('button',{name:'ثبت کلاس و اتصال شاگرد',exact:true}).count(),0);
+   await page.goto(origin+'/finance');
+   await page.locator('.finance-student-options label').filter({hasText:'النا کیم'}).locator('input').check();
+   const payment=page.locator('.payment-compose-card');
+   const editor=payment.locator('.ql-editor');
+   await editor.waitFor();
+   await editor.fill('Sample balanced payment.');
+   await editor.press('Control+a');
+   await payment.getByRole('button',{name:'پررنگ',exact:true}).click();
+   await editor.locator('strong').waitFor();
+   await page.getByRole('button',{name:'ارسال درخواست تسویه',exact:true}).click();
+   const sent=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/messages'&&request.method()==='POST');
+   await page.getByRole('button',{name:'تأیید و ارسال',exact:true}).click();
+   assert.equal((await sent).postDataJSON().text,'**Sample balanced payment.**');
+   await payment.getByText('ارسال شد',{exact:true}).waitFor();
+   await panel('پنل مدیر','.admin-shell');
    await page.goto(origin+'/admin/content');
    await page.locator('.cw').waitFor();
    assert.deepEqual(errors,[]);

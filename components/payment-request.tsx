@@ -4,6 +4,8 @@ import {useRef,useState} from 'react';
 import {Check,MessageSquare,Send} from 'lucide-react';
 import {responseError} from '@/lib/client-json';
 import {paymentMessageLimit} from '@/lib/payment-request';
+import {richPlain} from '@/lib/rich-text';
+import {RichTextEditor} from './rich-text-editor';
 import {useSiteText} from './site-copy-provider';
 import {Pagination,usePagination} from './pagination';
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from './ui/alert-dialog';
@@ -22,7 +24,7 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
  const page=usePagination(drafts.length,drafts.map(draft=>draft.key).join('|'));
  const unsent=drafts.filter(draft=>!edits[draft.key]?.sent);
  const text=(draft:PaymentDraft)=>edits[draft.key]?.text??draft.text;
- const invalid=unsent.some(draft=>!text(draft).trim()||text(draft).trim().length>paymentMessageLimit);
+ const invalid=unsent.some(draft=>!richPlain(text(draft))||text(draft).trim().length>paymentMessageLimit);
  async function send(){
   if(lock.current||!unsent.length||invalid)return;
   lock.current=true;setSending(true);setError('');
@@ -48,17 +50,16 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
   <div className="panel-body">
    {!drafts.length&&<p className="payment-compose-empty"><MessageSquare size={20} aria-hidden="true"/>{t('برای آماده‌شدن متن، شاگرد و جلسه‌های در انتظار تسویه را انتخاب کنید.','Select students and outstanding classes to prepare a message.')}</p>}
    <div className="payment-compose-grid">
-    {drafts.slice(page.start,page.end).map(draft=><label className="field payment-compose-card" key={draft.key}>
+    {drafts.slice(page.start,page.end).map(draft=><article className="payment-compose-card" key={draft.key}>
      <span className="payment-compose-heading"><span className="payment-compose-icon"><MessageSquare size={18} aria-hidden="true"/></span>
       <strong dir="auto">{draft.studentName}</strong>{edits[draft.key]?.sent&&<span className="badge"><Check size={14}/>{t('ارسال شد','Sent')}</span>}</span>
      <span className="payment-compose-meta">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US').format(draft.count)} {t('جلسه','classes')} · {draft.total}</span>
-     <textarea aria-label={t('متن تسویه برای ','Payment request for ')+draft.studentName} dir="auto" rows={6}
-      readOnly={sending||edits[draft.key]?.sent} maxLength={paymentMessageLimit} value={text(draft)}
-      onChange={event=>{
-       const value=event.target.value;
+     <RichTextEditor label={t('متن تسویه برای ','Payment request for ')+draft.studentName} lang={lang} compact
+      disabled={busy||sending||edits[draft.key]?.sent} maxLength={paymentMessageLimit} value={text(draft)}
+      onChange={value=>{
        setEdits(previous=>({...previous,[draft.key]:{id:previous[draft.key]?.id??crypto.randomUUID(),text:value}}));
       }}/>
-    </label>)}
+    </article>)}
    </div>
    <Pagination value={page} lang={lang}/>
    {error&&<p className="form-error" role="alert">{error}</p>}
