@@ -34,7 +34,7 @@ export function StudentCancelClass({session,id,request=false,onComplete,lang='fa
   finally{setBusy(false)}
  }
  return <>
-  {canCancel?<button type="button" className="btn compact student-cancel-session" onClick={()=>{setError('');setOpen(true)}}>{t('لغو کلاس','Cancel class')}</button>:
+  {canCancel?<button type="button" className="btn compact student-cancel-session" data-action="warning" onClick={()=>{setError('');setOpen(true)}}>{t('لغو کلاس','Cancel class')}</button>:
    <p className="small muted student-cancel-deadline">{deadline}</p>}
   <Dialog open={open} onOpenChange={value=>{if(!busy)setOpen(value)}}>
    <DialogContent className="modal student-cancel-dialog" dir={lang==='fa'?'rtl':'ltr'}>
@@ -45,7 +45,7 @@ export function StudentCancelClass({session,id,request=false,onComplete,lang='fa
       disabled={busy} onChange={event=>setReason(event.target.value)}/></label>
      {(error||!canCancel)&&<p className="form-error" role="alert">{error||deadline}</p>}
      <div className="actions"><button type="button" className="btn" disabled={busy} onClick={()=>setOpen(false)}>{t('بازگشت','Go back')}</button>
-      <button type="submit" className="btn student-cancel-session" disabled={busy||!canCancel||!reason.trim()}>{t('تأیید لغو کلاس','Confirm class cancellation')}</button></div>
+      <button type="submit" className="btn student-cancel-session" data-action="danger" disabled={busy||!canCancel||!reason.trim()}>{t('تأیید لغو کلاس','Confirm class cancellation')}</button></div>
     </form>
    </DialogContent>
   </Dialog>

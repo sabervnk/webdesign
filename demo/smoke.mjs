@@ -93,6 +93,20 @@ try{
    }
    await learnerView('برنامهٔ کلاس‌ها');
    await page.locator('.learner-week-summary bdi').waitFor();
+   await page.getByRole('button',{name:'فهرست',exact:true}).click();
+   const cancelClass=page.locator('.learner-lesson .student-cancel-session[data-action="warning"]').first();
+   await cancelClass.waitFor();
+   assert.ok(await cancelClass.evaluate(button=>{
+    const css=getComputedStyle(button),rect=button.getBoundingClientRect(),card=button.closest('.learner-lesson').getBoundingClientRect();
+    return css.color!=='rgb(255, 255, 255)' && css.color!==css.backgroundColor &&
+     rect.width<card.width-18 && rect.height>=40;
+   }));
+   await cancelClass.click();
+   const cancelDialog=page.getByRole('dialog');
+   await cancelDialog.waitFor();
+   assert.equal(await cancelDialog.locator('button[data-action="danger"]').isDisabled(),true);
+   await page.keyboard.press('Escape');
+   await cancelDialog.waitFor({state:'hidden'});
    await page.getByRole('button',{name:'ماه',exact:true}).click();
    await page.locator('.learner-calendar[data-mode="month"]').waitFor();
    await learnerView('درخواست تک‌جلسه');

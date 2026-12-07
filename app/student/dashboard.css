@@ -159,6 +159,10 @@
 .learner-lesson-time,.learner-lesson footer>span{font-size:.8rem;color:var(--muted-foreground)}
 .learner-lesson footer{justify-content:space-between;padding-block-start:7px;border-block-start:1px solid var(--border)}
 .learner-lesson footer .btn{min-block-size:39px}
+.learner-lesson>.student-cancel-session{justify-self:start;min-block-size:40px}
+@media(max-width:680px){
+ .learner-lesson>.student-cancel-session{min-block-size:44px}
+}
 .learner-dashboard :is(button,a,select):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .learner-calendar-grid button:focus-visible{outline-offset:-3px}
 .learner-files .classroom-file{margin-block:0}
