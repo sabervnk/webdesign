@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
-import {resolve,extname} from 'node:path';
+import {resolve,extname,sep} from 'node:path';
 import {chromium} from 'playwright-core';
 
 const root=resolve(process.argv[2]??'demo/dist');
@@ -11,7 +11,7 @@ const server=createServer(async(req,res)=>{
  const pathname=new URL(req.url,'http://localhost').pathname;
  const extension=extname(pathname)||'.html';
  const file=resolve(root,extension==='.html'?'index.html':'.'+pathname);
- if(!file.startsWith(root+'/'))return res.writeHead(404).end();
+ if(!file.startsWith(root+sep))return res.writeHead(404).end();
  try{
   const content=await readFile(file);
   res.writeHead(200,{'Content-Type':mime[extension]??'application/octet-stream'}).end(content);
@@ -152,6 +152,39 @@ try{
    await page.getByRole('heading',{name:'Teacher directory',exact:true}).waitFor();
    await adminView('Fees & commissions');
    await page.locator('.admin-finance .settlement-badge').first().waitFor();
+   await panel('پنل شاگرد','.learner-dashboard');
+   const booking=await page.evaluate(async()=>{
+    const {teachers}=await (await fetch('/api/catalogue')).json();
+    const teacher=teachers.find(item=>item.id==='sample-sara');
+    const offer=teacher.offers.find(item=>item.language==='en-GB');
+    const date=new Date(Date.now()+3*86400000).toISOString().slice(0,10);
+    const response=await fetch('/api/requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+     id:crypto.randomUUID(),kind:'class',teacherId:teacher.id,teacherVersion:teacher.version,offerId:offer.id,
+     language:offer.language,format:offer.format,schedule:{date,time:'18:00',duration:offer.duration},
+     message:'Sample booking for language badge layout.',
+    })});
+    return {status:response.status,body:await response.text()};
+   });
+   assert.equal(booking.status,200,booking.body);
+   await panel('پنل مدیر','.admin-shell');
+   await adminView('Request inbox');
+   const languageBadge=page.locator('.inbox-request-meta .teaching-language');
+   await languageBadge.waitFor();
+   const checkLanguageBadge=async(dir)=>{
+    const layout=await languageBadge.evaluate(badge=>({
+     display:getComputedStyle(badge).display,dir:getComputedStyle(badge).direction,
+     flag:!!badge.querySelector('img'),width:badge.getBoundingClientRect().width,
+     cellWidth:badge.parentElement.getBoundingClientRect().width,
+    }));
+    assert.equal(layout.display,'inline-flex');
+    assert.equal(layout.dir,dir);
+    assert.equal(layout.flag,true);
+    assert.ok(layout.width<layout.cellWidth,JSON.stringify(layout));
+   };
+   await checkLanguageBadge('ltr');
+   await page.getByRole('button',{name:/^(Persian|فارسی)$/}).click();
+   await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='rtl');
+   await checkLanguageBadge('rtl');
    await page.goto(origin+'/admin/content');
    await page.locator('.cw').waitFor();
    assert.deepEqual(errors,[]);
