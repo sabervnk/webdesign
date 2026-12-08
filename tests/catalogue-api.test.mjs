@@ -47,6 +47,7 @@ test('portfolios, articles, enquiries and admin access preserve ownership and qu
   await bucket.put('profiles/teacher-a','legacy original');
   assert.equal((await req(ownPhoto,'teacher-a')).status,404);
   assert.equal((await req(publicPhoto)).status,404);
+  assert.equal(listing.teachers.find(teacher=>teacher.id===profile.id).photo,'');
   assert.equal((await binary(ownPhoto,'teacher-a',Buffer.from('original'),'image/jpeg')).status,400);
   const uploaded=await ok(await binary(ownPhoto,'teacher-a',avatar,'image/webp'));
   assert.match(uploaded.url,/^\/api\/photo\?v=\d+$/);
@@ -61,6 +62,8 @@ test('portfolios, articles, enquiries and admin access preserve ownership and qu
   withPhoto.data.profile.photo=uploaded.url;
   await ok(await req('/api/workspace','teacher-a','PUT',withPhoto));
   assert.deepEqual(Buffer.from(await (await req(publicPhoto)).arrayBuffer()),avatar);
+  const listedPhoto=(await ok(await req('/api/catalogue'))).teachers.find(teacher=>teacher.id===profile.id).photo;
+  assert.equal(listedPhoto,publicPhoto+'?'+uploaded.url.split('?')[1]);
   assert.deepEqual(Buffer.from(await (await req('/api/admin/media?owner=teacher-a&kind=photo','admin')).arrayBuffer()),avatar);
 
   const studioVideo='/api/studio/video', publicVideo='/api/public-video/'+profile.id;

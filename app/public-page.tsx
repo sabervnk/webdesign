@@ -6,7 +6,7 @@ import {loadSiteCopy} from '@/lib/server/site-copy';
 import {headers} from 'next/headers';
 import {notFound} from 'next/navigation';
 import PublicSite from './public-site';
-import {publicCatalogue,articleSummary,articleView,profileView,type ArticleRow,type ProfileRow} from '@/lib/server/catalogue';
+import {publicCatalogue,articleSummary,articleView,profileSelect,profileView,type ArticleRow,type ProfileRow} from '@/lib/server/catalogue';
 import {identity,siteOrigin} from '@/lib/server/access';
 import {database} from '@/db/storage';
 import {type Catalogue} from '@/lib/catalogue';
@@ -27,8 +27,8 @@ export async function PublicPage({view,id}:{view:'home'|'teachers'|'teacher'|'bl
    const known=new Set(data.teachers.map(teacher=>teacher.id));
    const authors=[...new Set(data.articles.map(article=>article.teacherId))].filter(id=>!known.has(id));
    if(authors.length){
-    const rows=await db.prepare(`SELECT * FROM teacher_public_profiles WHERE id IN (${authors.map(()=>'?').join(',')})
-     AND published=1 AND ${teachingOwner('teacher_public_profiles.owner_id')}`).bind(...authors).all<ProfileRow>();
+    const rows=await db.prepare(`${profileSelect} WHERE p.id IN (${authors.map(()=>'?').join(',')})
+     AND p.published=1 AND ${teachingOwner('p.owner_id')}`).bind(...authors).all<ProfileRow>();
     data.teachers.push(...rows.results.map(row=>publicTeachingProfile(profileView(row))));
    }
   }
@@ -38,7 +38,7 @@ export async function PublicPage({view,id}:{view:'home'|'teachers'|'teacher'|'bl
   }
   // Detail URLs must resolve independently of the 500-item discovery listing.
   if(teacherId&&!data.teachers.some(t=>t.id===teacherId)){
-   const row=await db.prepare(`SELECT * FROM teacher_public_profiles WHERE id=? AND published=1 AND ${teachingOwner('teacher_public_profiles.owner_id')}`).bind(teacherId).first<ProfileRow>();
+   const row=await db.prepare(`${profileSelect} WHERE p.id=? AND p.published=1 AND ${teachingOwner('p.owner_id')}`).bind(teacherId).first<ProfileRow>();
    if(row)data.teachers=[publicTeachingProfile(profileView(row)),...data.teachers];
   }
   if(view==='teacher'&&id&&data.teachers.some(t=>t.id===id)){
