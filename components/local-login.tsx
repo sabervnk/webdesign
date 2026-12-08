@@ -143,7 +143,8 @@ export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'ch
  }
  return <main className="classer-login local-account-login"><header className="local-login-brand"><DocumentLink href="/">Class<span>er</span>.</DocumentLink><p>ورود امن به حساب شما</p></header><section className="panel"><div className="panel-head"><div><h1>{titles[step]}</h1><p>{help}</p></div></div>
  <form className="panel-body account-fields auth-fields" key={step} noValidate onSubmit={submit} onChange={e=>{
-  const name=(e.target as HTMLInputElement).name;
+  if(!(e.target instanceof HTMLInputElement))return;
+  const {name}=e.target;
   if(errors[name])setErrors(previous=>({...previous,[name]:undefined}));
  }}>
  {notice&&NoticeIcon&&<div className="auth-notice" data-tone={notice.tone} role={notice.tone==='error'||notice.tone==='warning'?'alert':'status'}>
