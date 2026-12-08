@@ -59,7 +59,7 @@ function ChartContainer({
   }
 }) {
   const uniqueId = React.useId()
-  const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`
+  const chartId = `chart-${id && /^[a-z0-9_-]+$/i.test(id) ? id : uniqueId.replace(/[^a-z0-9_-]/gi, "")}`
 
   return (
     <ChartContext.Provider value={{ config }}>
@@ -84,37 +84,18 @@ function ChartContainer({
 }
 
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
-  const colorConfig = Object.entries(config).filter(
-    ([, config]) => config.theme ?? config.color
-  )
-
-  if (!colorConfig.length) {
-    return null
-  }
-
-  return (
-    <style
-      dangerouslySetInnerHTML={{
-        __html: Object.entries(THEMES)
-          .map(([theme, media]) => {
-            const rule = `
-[data-chart=${id}] {
-${colorConfig
-  .map(([key, itemConfig]) => {
-    const color =
-      itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ??
-      itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+  const rules = Object.entries(THEMES).flatMap(([theme, media]) => {
+    const declarations = Object.entries(config).flatMap(([key, item]) => {
+      const color = item.theme?.[theme as keyof typeof THEMES] ?? item.color
+      if (!/^[a-z0-9_-]+$/i.test(key) || !color || !/^[a-z0-9#%(),.\/ +_-]+$/i.test(color)) return []
+      return [`  --color-${key}: ${color};`]
+    })
+    if (!declarations.length) return []
+    const rule = `[data-chart="${id}"] {\n${declarations.join("\n")}\n}`
+    return [media ? `@media ${media} {\n${rule}\n}` : rule]
   })
-  .join("\n")}
-}
-`
-            return media ? `@media ${media} {\n${rule}}\n` : rule
-          })
-          .join("\n"),
-      }}
-    />
-  )
+
+  return rules.length ? <style>{rules.join("\n")}</style> : null
 }
 
 const ChartTooltip = RechartsPrimitive.Tooltip

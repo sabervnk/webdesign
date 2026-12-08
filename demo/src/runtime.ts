@@ -19,7 +19,7 @@ import {classroomProposalDay} from '../../lib/classroom-conflicts';
 import {classroomActionSchema,classroomData,classroomFiles,classroomFileSessions,classroomUpdates,updateClassroom} from '../../lib/classroom';
 import {classFileFormat,classFileHeaders,maxClassFileBytes} from '../../lib/classroom-file';
 import {changesAvailability,defaultClassroomSettings} from '../../lib/classroom-settings';
-import {feeSplit,normalizeFinance,splitTotals,type CommissionPolicy} from '../../lib/finance';
+import {feeSplit,normalizeFinance,normalizeWorkspaceSubmission,splitTotals,type CommissionPolicy} from '../../lib/finance';
 import {extendCourses} from '../../lib/open-courses';
 import {shiftDay} from '../../lib/class-form';
 import {billable,sampleWorkspace,validateWorkspace,workspaceSchema,type Workspace} from '../../lib/model';
@@ -330,7 +330,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/workspace'){
   if(a?.role!=='teacher')throw new DemoError('دسترسی ندارید.',403);
   const doc=requireValue(s.workspaces[a.id]);
-  if(method==='PUT'){versionCheck(b.version,doc.version);let candidate=b.data;try{if(b.patch!==undefined)candidate=applyWorkspacePatch(doc.data,b.patch)}catch{throw new DemoError('تغییرات پرونده معتبر نیست.')}const next=workspaceSchema.parse(candidate);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;next.classFolders=doc.data.classFolders;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);doc.data=next;doc.version++}
+  if(method==='PUT'){versionCheck(b.version,doc.version);let candidate=b.data;try{if(b.patch!==undefined)candidate=applyWorkspacePatch(doc.data,b.patch)}catch{throw new DemoError('تغییرات پرونده معتبر نیست.')}const next=workspaceSchema.parse(candidate);next.classRequests=doc.data.classRequests;next.classFiles=doc.data.classFiles;next.classLibrary=doc.data.classLibrary;next.classFolders=doc.data.classFolders;if(!settings.availability&&changesAvailability(next,doc.data))throw new DemoError('تغییر وضعیت کلاس فعلاً غیرفعال است.',403);validateWorkspace(next,doc.data);const canonical=normalizeWorkspaceSubmission(next,doc.data);validateWorkspace(canonical,doc.data);doc.data=canonical;doc.version++}
   if(method==='GET'){const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}}
   return json({ownerId:a.id,data:doc.data,version:doc.version,isAdmin:false,localAccount:true,classroomSettings:settings,portfolioIdentity:portfolioIdentity(requireValue(s.teachers.find(t=>t.id===a.id)))});
  }

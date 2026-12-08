@@ -23,4 +23,26 @@ export function normalizeFinance(w:Workspace,policy?:CommissionPolicy):Workspace
   return {...s,pricing,rate:proportionalFee(pricing.baseRate,pricing.baseDuration,s.duration,pricing.currency),currency:pricing.currency,...(policy?{commissionPercent:policy.sessions?.[s.id]??(s.sourceRequestId?policy.bookingSessions?.[s.sourceRequestId]:undefined)??commissionFor(student,policy)}:{})};
  })};
 }
+// Generic workspace saves take amounts from trusted pricing records, not calculated browser fields.
+export function normalizeWorkspaceSubmission(next:Workspace,previous:Workspace,policy?:CommissionPolicy):Workspace{
+ const stored=normalizeFinance(previous);
+ const sessions=new Map(stored.sessions.map(session=>[session.id,session]));
+ const courses=new Map(stored.openCourses?.map(course=>[course.id,course.template]));
+ const students=new Map(next.students.map(student=>[student.id,student]));
+
+ function canonicalPrice(session:Session,prior?:Session):Session{
+  if(prior?.paid&&prior.id===session.id)return session; // validateWorkspace enforces receipt immutability.
+  const student=students.get(session.studentId);
+  if(!student)return session; // validateWorkspace reports the missing student.
+  const pricing=pricingFor(prior?.studentId===student.id?prior:undefined,student);
+  return {...session,pricing:{...pricing,version:2},currency:pricing.currency,
+   rate:proportionalFee(pricing.baseRate,pricing.baseDuration,session.duration,pricing.currency)};
+ }
+
+ const priced=next.sessions.map(session=>canonicalPrice(session,sessions.get(session.id)??(session.seriesId?courses.get(session.seriesId):undefined)));
+ const openCourses=next.openCourses?.map(course=>({...course,template:canonicalPrice(course.template,courses.get(course.id))}));
+ const normalized=normalizeFinance({...next,openCourses,sessions:priced.map(session=>sessions.get(session.id)?.paid?session:{...session,paid:false,paidAt:''})},policy);
+ return {...normalized,sessions:normalized.sessions.map((session,index)=>({...session,paid:priced[index].paid,paidAt:priced[index].paidAt}))};
+}
+
 export function splitTotals(rows:Pick<Session,'rate'|'currency'|'commissionPercent'>[]){const result={TOMAN:{total:0,teacher:0,admin:0},USD:{total:0,teacher:0,admin:0}};for(const s of rows){const f=feeSplit(s);for(const k of ['total','teacher','admin'] as const)result[s.currency][k]+=Math.round(f[k]*(s.currency==='USD'?100:1))}for(const k of ['total','teacher','admin'] as const)result.USD[k]/=100;return result}
