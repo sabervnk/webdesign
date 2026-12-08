@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {normalizeFinance,feeSplit,splitTotals} from '../lib/finance.ts';
+import {normalizeFinance,normalizeWorkspaceSubmission,feeSplit,splitTotals} from '../lib/finance.ts';
 import {sessionNotes,withSessionNotes} from '../lib/session-notes.ts';
 import {translationChunks,translateSegment,preferredTranslation} from '../lib/translation.ts';
 const student={id:'one',rate:1000000,duration:60,currency:'TOMAN'};
@@ -36,4 +36,16 @@ test('teacher policy and per-class override preserve settled money and support e
  assert.equal(normalizeFinance(workspace,{...policy,sessions:{class:0}}).sessions[0].commissionPercent,0);
  assert.equal(normalizeFinance(workspace,{...policy,sessions:{}}).sessions[0].commissionPercent,15);
  const settled={...data.sessions[0],paid:true};assert.deepEqual(normalizeFinance({...workspace,sessions:[settled]},{...policy,percent:99,sessions:{class:1}}).sessions[0],settled);
+});
+
+test('workspace saves use roster rates and preserve existing pricing snapshots',()=>{
+ const negotiated={...session,rate:800000,pricing:{baseRate:800000,baseDuration:90,currency:'TOMAN',version:2},sourceRequestId:'booking'};
+ const previous={...workspace,sessions:[negotiated]};
+ const submitted={...negotiated,rate:1,pricing:{baseRate:1,baseDuration:90,currency:'TOMAN',version:2},paid:true,paidAt:'2026-11-11T08:00:00Z'};
+ const result=normalizeWorkspaceSubmission({...previous,sessions:[submitted,{...submitted,id:'new',sourceRequestId:undefined,paid:false,paidAt:''}]},previous);
+ assert.equal(result.sessions[0].rate,800000);
+ assert.equal(result.sessions[0].paid,true);
+ assert.equal(result.sessions[1].rate,1500000);
+ const updatedRoster={...previous,students:[{...student,rate:2000000}],sessions:[{...submitted,duration:120,paid:false,paidAt:''}]};
+ assert.equal(normalizeWorkspaceSubmission(updatedRoster,previous).sessions[0].rate,1066667);
 });

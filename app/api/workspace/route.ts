@@ -3,7 +3,7 @@ import {changesAvailability} from '@/lib/classroom-settings';
 import {classroomFeatureEnabled,getClassroomSettings} from '@/lib/server/classroom-settings';
 import {profileContact} from '@/lib/profile-contact';
 import {financialWorkspace,commissionPolicy} from '@/lib/server/finance';
-import {normalizeFinance} from '@/lib/finance';
+import {normalizeWorkspaceSubmission} from '@/lib/finance';
 import {portfolioIdentity} from '@/lib/catalogue';
 import {requestFailure} from '@/lib/server/http';
 import {teacherIdentity,validOrigin,payload} from '@/lib/server/access';
@@ -37,9 +37,9 @@ export async function PUT(r:Request){
  const contactChanged=parsed.data.profile.email!==previous.profile.email||parsed.data.profile.phone!==previous.profile.phone;if(body.requireContact===true||contactChanged){const contact=profileContact(parsed.data.profile.email,parsed.data.profile.phone);if(!contact.valid)return json({error:'ایمیل و شماره موبایل معتبر الزامی است. / A valid email and mobile number are required.'},400);Object.assign(parsed.data.profile,contact.value);}
  const oldSessions=new Map(previous.sessions.map(s=>[s.id,s]));
  if(parsed.data.sessions.some(s=>s.sourceRequestId!==oldSessions.get(s.id)?.sourceRequestId))return json({error:'Request origin is server managed.'},400);
+ 
  try{validateWorkspace(parsed.data,previous)}catch(e){return json({error:(e as Error).message},400)}
- const canonical=normalizeFinance({...parsed.data,sessions:parsed.data.sessions.map(s=>oldSessions.get(s.id)?.paid?s:{...s,paid:false,paidAt:''})},policy);
- canonical.sessions=canonical.sessions.map((s,index)=>({...s,paid:parsed.data.sessions[index].paid,paidAt:parsed.data.sessions[index].paidAt}));
+ const canonical=normalizeWorkspaceSubmission(parsed.data,previous,policy);
  const studentOrigins=new Map(previous.students.map(s=>[s.id,s.sourceInquiryId]));
  if(canonical.students.some(s=>s.sourceInquiryId!==studentOrigins.get(s.id)))return json({error:'Referral links are server managed.'},400);
  try{validateWorkspace(canonical,previous);}catch(e){return json({error:(e as Error).message},400)}
