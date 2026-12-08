@@ -38,6 +38,7 @@ export async function PUT(r:Request){
  const oldSessions=new Map(previous.sessions.map(s=>[s.id,s]));
  if(parsed.data.sessions.some(s=>s.sourceRequestId!==oldSessions.get(s.id)?.sourceRequestId))return json({error:'Request origin is server managed.'},400);
  
+ try{validateWorkspace(parsed.data,previous)}catch(e){return json({error:(e as Error).message},400)}
  const canonical=normalizeWorkspaceSubmission(parsed.data,previous,policy);
  const studentOrigins=new Map(previous.students.map(s=>[s.id,s.sourceInquiryId]));
  if(canonical.students.some(s=>s.sourceInquiryId!==studentOrigins.get(s.id)))return json({error:'Referral links are server managed.'},400);

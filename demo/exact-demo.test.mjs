@@ -38,6 +38,7 @@ test('weekly classes persist as individual editable records in the demo workspac
     studentId: student.id, time: '17:00', duration: student.duration, type: 'online',
     status: 'scheduled', cancelReason: 'student', charge: false, note: '',
     rate: student.rate, currency: student.currency, paid: false, paidAt: '', seriesId: 'test-course',
+    pricing: {baseRate: student.rate, baseDuration: student.duration, currency: student.currency, version: 2},
   };
   const course = ['2030-01-07', '2030-01-09'].map(date => ({...template, date, id: 'test-course:' + date}));
   const save = (sessions, version) => call(state, '/api/workspace', 'PUT', {
