@@ -23,7 +23,7 @@ export async function POST(r:Request,{params}:{params:Promise<{action:string}>})
    return withCookie({next:'/signin'},expiredCookie());
   }
   const b=await payload(r,2500);
-  if(['login','reset','recovery-request','signup'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
+  if(['login','reset','recovery-request','signup'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({code:'invalid_captcha',error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
   const password=typeof b.password==='string'?b.password:'';
   if(action==='signup'){
    const input=studentSignupSchema.safeParse(b);

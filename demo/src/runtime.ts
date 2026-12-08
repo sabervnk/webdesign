@@ -120,8 +120,9 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/auth/captcha')return json({id:crypto.randomUUID(),image:'data:image/png;base64,'+bytesBase64(await captchaImage('123456'))});
  if(p.startsWith('/api/auth/')){
   const action=p.split('/').at(-1);
+  if(method==='POST'&&['signup','login','reset','recovery-request'].includes(action??'')&&(b.captchaCode!=='123456'||b.website))
+   return json({code:'invalid_captcha',error:'کد تصویر معتبر نیست.'},403);
   if(action==='signup'&&method==='POST'){
-   if(b.captchaCode!=='123456'||b.website)throw new DemoError('کد تصویر معتبر نیست.');
    const form=studentSignupSchema.safeParse(b);
    if(!form.success)throw new DemoError('اطلاعات حساب را بررسی کنید.');
    const {name,email,phone,username,password}=form.data;
@@ -136,7 +137,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    const found=s.accounts.find(x=>x.username===String(b.username).trim()&&x.active);
    const valid=found&&typeof b.password==='string'&&(s.studentPasswords?.[found.id]?
     await demoPassword(found.id,b.password)===s.studentPasswords[found.id]:b.password==='demo1234');
-   if(!found||!valid||b.captchaCode!=='123456')throw new DemoError('برای دمو از نام کاربری teacher، admin یا student، رمز demo1234 و کد تصویر 123456 استفاده کنید.');
+   if(!found||!valid)throw new DemoError('نام کاربری یا رمز عبور معتبر نیست. برای ورود به دمو از حساب نمونه استفاده کنید.',401);
    s.currentAccount=found.id;return json({next:found.role==='admin'?'/admin':found.role==='student'?'/student':'/dashboard'});
   }
   if(action==='logout'){s.currentAccount=null;return json({ok:true})}
