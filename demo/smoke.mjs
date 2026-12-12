@@ -368,6 +368,38 @@ try{
    await payment.getByText('ارسال شد',{exact:true}).waitFor();
    await panel('پنل مدیر','.admin-shell');
    await page.goto(origin+'/admin/content');
+   const branding=page.locator('.cw-branding');
+   const presets=branding.locator('.cw-branding-presets button');
+   await presets.first().waitFor();
+   assert.deepEqual((await presets.allTextContents()).map(text=>text.trim()),[
+    'لاجوردی و هلویی','نیلی و یاسی','زرشکی و کرم عسلی','سبز کلاسیک','آبی معاصر','بنفش خلاق','آجری گرم',
+   ]);
+   const palette=branding.getByRole('button',{name:'زرشکی و کرم عسلی',exact:true});
+   await palette.click();
+   assert.equal(await palette.getAttribute('aria-pressed'),'true');
+   const preview=branding.locator('.cw-branding-preview');
+   assert.equal(await preview.getAttribute('data-preview-theme'),'light');
+   await preview.getByRole('button',{name:'تیره',exact:true}).click();
+   assert.equal(await preview.getAttribute('data-preview-theme'),'dark');
+   const paletteColor=async key=>(await page.locator('html').evaluate((html,key)=>getComputedStyle(html).getPropertyValue(key),key)).trim().toLowerCase();
+   assert.notEqual(await paletteColor('--primary'),'#87364c','Preview changed the global palette before saving');
+   await branding.getByRole('button',{name:'ذخیرهٔ هویت بصری',exact:true}).click();
+   await branding.getByRole('status').getByText('هویت بصری ذخیره شد.').waitFor();
+   assert.equal(await paletteColor('--primary'),'#87364c');
+   await page.goto(origin);
+   await page.locator('.home-stage').waitFor();
+   assert.equal(await paletteColor('--home-base'),'#421f35');
+   assert.equal(await paletteColor('--home-highlight'),'#f2c98c');
+   await page.getByRole('button',{name:'تغییر حالت روشن و تیره',exact:true}).click();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&!document.documentElement.hasAttribute('data-theme-transition'));
+   assert.equal(await paletteColor('--primary'),'#f1a9bb');
+   await page.goto(origin+'/admin');
+   await page.locator('.admin-shell').waitFor();
+   assert.equal(await paletteColor('--background'),'#221922');
+   assert.equal(await paletteColor('--primary'),'#f1a9bb');
+   await page.getByRole('button',{name:/^(حالت روشن|Light mode)$/}).click();
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+   assert.equal(await paletteColor('--primary'),'#87364c');
    await page.locator('.cw').waitFor();
    assert.deepEqual(errors,[]);
    console.log(`Passed public, teacher, learner, admin and content studio at ${width}px. Initial CSS: ${homeBytes} bytes.`);

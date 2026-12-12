@@ -1,7 +1,7 @@
 :root{
- --action-save:#08795f;
- --action-save-text:#fff;
- --action-save-hover:#066650;
+ --action-save:var(--primary);
+ --action-save-text:var(--primary-foreground);
+ --action-save-hover:color-mix(in srgb,var(--primary) 86%,var(--foreground));
  --action-info:#1d4ed8;
  --action-warning:#92400e;
  --action-danger:#b42318;
@@ -13,9 +13,9 @@
  --action-danger-line:#f5b6ad;
 }
 .dark{
- --action-save:#5dc9a8;
- --action-save-text:#10261f;
- --action-save-hover:#7ddabd;
+ --action-save:var(--primary);
+ --action-save-text:var(--primary-foreground);
+ --action-save-hover:color-mix(in srgb,var(--primary) 84%,white);
  --action-info:#aacbff;
  --action-warning:#fbd08c;
  --action-danger:#ffaea5;
@@ -25,21 +25,6 @@
  --action-warning-line:#71552a;
  --action-danger-bg:#382225;
  --action-danger-line:#864249;
-}
-:is(.admin-shell,.cw){
- color-scheme:light;
- --action-save:#206e64;
- --action-save-text:#fff;
- --action-save-hover:#185d54;
- --action-info:#1d4ed8;
- --action-warning:#92400e;
- --action-danger:#b42318;
- --action-info-bg:#eaf2ff;
- --action-info-line:#c5d7fb;
- --action-warning-bg:#fff7e6;
- --action-warning-line:#f4d68f;
- --action-danger-bg:#fff0ee;
- --action-danger-line:#f5b6ad;
 }
 .btn,.icon-button{border-radius:9px}
 .btn.primary,[data-action="save"]{

@@ -1,3 +1,4 @@
+import {brandingError,brandingKeys,brandPalette,validColor,type BrandColorKey} from '../../lib/site-branding';
 import {z} from 'zod';
 import type {CopyValues} from '../../lib/site-copy';
 import {inboxFilters,inquiryPage,inquiryPageSize} from '../../lib/inquiry-list';
@@ -408,7 +409,23 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  }
  if(p.startsWith('/api/admin/')&&a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
  if(p==='/api/admin/content'){
-  if(method==='PATCH'){versionCheck(b.version,s.copyVersion);for(const change of b.changes??[copyChange.parse(b)]){const old=s.values[change.key]||{};if(change.value===null||change.value==='')delete old[change.locale];else old[change.locale]=change.value;s.values[change.key]=old}s.copyVersion++}
+  if(method==='PATCH'){
+   versionCheck(b.version,s.copyVersion);
+   const edits=b.changes??[copyChange.parse(b)],values={...s.values};
+   for(const {key,locale,value} of edits){
+    const next={...values[key]};
+    if(value===null||value==='')delete next[locale];else next[locale]=value;
+    values[key]=next;
+   }
+   if(edits.some(edit=>brandingKeys.includes(edit.key as BrandColorKey))){
+    const error=brandingError(brandPalette(values));
+    for(const edit of edits){
+     if(edit.locale==='fa'&&brandingKeys.includes(edit.key as BrandColorKey)&&edit.value&&!validColor(edit.value))throw new DemoError('رنگ‌ها باید با قالب شش‌رقمی وارد شوند.',400);
+    }
+    if(error)throw new DemoError(error,400);
+   }
+   s.values=values;s.copyVersion++;
+  }
   return json({catalogue,values:s.values,version:s.copyVersion});
  }
  if(p==='/api/admin/overview')return json({newLearners:s.accounts.filter(user=>user.role==='student'&&user.registeredAt).slice(0,10).map(({id,name,registeredAt})=>({id,name,at:registeredAt})),contactChanges:a?.role==='admin'?s.contactChanges?.slice(0,20)??[]:[],counts:{users:s.accounts.length,teachers:s.teachers.length,students:s.accounts.filter(x=>x.role==='student').length,pending:s.requests.filter(x=>x.status==='new').length,temporary:0},recent:s.requests.slice(0,8).map(x=>({...x,created_at:x.createdAt}))});

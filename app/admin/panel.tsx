@@ -1,4 +1,5 @@
 'use client';
+import {ThemeToggle} from '@/components/theme-toggle';
 import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import {localizedApiMessage} from '@/lib/client-json';
@@ -215,6 +216,7 @@ export default function AdminPanel({local,me,superAdmin,displayName}:{local:bool
      <Link href="/admin">{t('مدیریت سایت','Administration')}</Link><b aria-hidden="true">/</b><strong aria-current="page">{current.label}</strong>
     </div>
     <div className="admin-topbar-actions">
+     <ThemeToggle lang={lang} className="btn compact"/>
      <button type="button" className="btn compact" onClick={()=>setLang(lang==='fa'?'en':'fa')}><Globe size={14} aria-hidden="true"/>{lang==='fa'?'EN':'فارسی'}</button>
      <Link className="btn compact" href="/" target="_blank" rel="noopener noreferrer">{t('دیدن سایت','View site')}<ArrowUpRight size={14} aria-hidden="true"/></Link>
      <AccountLinks local={local} lang={lang}/>

@@ -216,7 +216,6 @@ export default function TeacherWorkspace(){
  async function load(){try{const r=await fetch('/api/workspace',{cache:'no-store'}),j=await r.json() as {ownerId:string;data:Workspace;version:number;isAdmin:boolean;portfolioIdentity?:PortfolioIdentity|null;localAccount?:boolean;classroomSettings?:ClassroomSettings;error?:string};if(!r.ok)throw Error(j.error);setLoadError('');setClassroomSettings(j.classroomSettings??defaultClassroomSettings);setOwnerId(j.ownerId);setIdentity(j.portfolioIdentity??null);setW(j.data);setIsAdmin(j.isAdmin);setLocalAccount(!!j.localAccount);setVersion(j.version);setLoaded(true)}catch(e){setLoadError((e as Error).message)}}
  useEffect(()=>{const timer=setTimeout(load,0);return()=>clearTimeout(timer)},[]);
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr'},[lang]);
- useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark]);
  const [filterPath,setFilterPath]=useState(path);
  if(filterPath!==path){setFilterPath(path);setSearch('');setLevel('all')}
  const pageTitle=(studentId?w.students.find(s=>s.id===studentId)?.name||t('پرونده','Profile'):labels[route]?t(labels[route][0],labels[route][1]):brand)+' | '+brand;
