@@ -1,7 +1,7 @@
 'use client';
 import {useLayoutEffect,useEffectEvent,useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Smile} from 'lucide-react';
+import {Bold,Italic,Link2,Smile} from 'lucide-react';
 import type QuillType from 'quill';
 import type {Delta} from 'quill';
 import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
@@ -12,6 +12,9 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const delta=useRef<typeof Delta|null>(null);
  const [emojiHost,setEmojiHost]=useState<HTMLElement|null>(null);
  const emojiButton=useRef<HTMLButtonElement>(null),emojiOptions=useRef<HTMLDivElement>(null),emojiRange=useRef<{index:number;length:number}|null>(null);
+ const floatingToolbar=useRef<HTMLDivElement>(null);
+ const textRange=useRef<{index:number;length:number}|null>(null);
+ const [toolbarPosition,setToolbarPosition]=useState<{left:number;top:number}|null>(null);
  const emojiId=useId();
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
@@ -42,7 +45,20 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
   heading.dataset.headingLabel=t('عنوان','Heading');
  }
  setEmojiHost(slot);
- q.on('selection-change',range=>{if(range)emojiRange.current=range});
+ q.on('selection-change',range=>{
+  if(range)emojiRange.current=range;
+  if(!range?.length){
+   if(!floatingToolbar.current?.contains(document.activeElement))setToolbarPosition(null);
+   return;
+  }
+  textRange.current=range;
+  const selection=q.getBounds(range.index,range.length);
+  if(!selection)return;
+  const box=q.container.getBoundingClientRect(),frame=wrapper.getBoundingClientRect();
+  const center=box.left-frame.left+selection.left+selection.width/2;
+  setToolbarPosition({left:Math.min(Math.max(66,center),Math.max(66,frame.width-66)),
+   top:Math.max(0,box.top-frame.top+selection.top-39)});
+ });
  setReady(true);
  }).catch(()=>{if(alive)setError(t('ویرایشگر بارگیری نشد؛ صفحه را تازه کنید.','Editor could not load. Refresh the page.'))});
  return()=>{alive=false;quill.current?.disable();quill.current=null;wrapper.replaceChildren()};
@@ -73,9 +89,28 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
   q.setSelection(Math.min(index+value.length,Math.max(0,q.getLength()-1)),0,'user');
   setEmojiOpen(false);
  }
+ function formatSelection(format:'bold'|'italic'|'link'){
+  const q=quill.current,range=textRange.current;
+  if(!q||!range||disabled)return;
+  q.setSelection(range.index,range.length,'silent');
+  if(format==='link'){
+   host.current?.querySelector<HTMLButtonElement>('button.ql-link')?.click();
+   setToolbarPosition(null);
+  }else q.formatText(range.index,range.length,format,!q.getFormat(range.index,range.length)[format],'user');
+ }
  return <div className={'standard-rich-editor'+(compact?' compact':'')} aria-busy={!ready}>
   {!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}
-  <div ref={host}/>
+  <div className="motion-editor" data-editor-ready={ready||undefined}><div ref={host}/>
+  {ready&&!disabled&&toolbarPosition&&<div ref={floatingToolbar} className="motion-selection-toolbar"
+   style={toolbarPosition} role="group" aria-label={t('قالب‌بندی انتخاب','Format selected text')}
+   onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget)&&!quill.current?.hasFocus())setToolbarPosition(null)}}
+   onKeyDown={event=>{if(event.key==='Escape'){event.stopPropagation();setToolbarPosition(null);quill.current?.focus()}}}>
+   {([[Bold,'bold',t('پررنگ‌کردن متن انتخاب‌شده','Bold selected text')],
+    [Italic,'italic',t('مورب‌کردن متن انتخاب‌شده','Italicize selected text')],
+    [Link2,'link',t('افزودن پیوند به متن انتخاب‌شده','Link selected text')]] as const).map(([Icon,format,name])=>
+    <button key={format} type="button" aria-label={name} title={name} onPointerDown={event=>event.preventDefault()}
+     onClick={()=>formatSelection(format)}><Icon size={16} aria-hidden="true"/></button>)}
+  </div>}</div>
   {ready&&emojiHost&&createPortal(<>
    <button type="button" className="editor-emoji-toggle" ref={emojiButton} disabled={disabled}
     aria-label={t('ایموجی','Emoji')} title={t('ایموجی','Emoji')} aria-controls={emojiId} aria-expanded={emojiOpen}
