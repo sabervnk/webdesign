@@ -1,9 +1,24 @@
 'use client';
 
-import {useRef,useState,type PointerEvent,type ReactNode} from 'react';
+import {useLayoutEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react';
 
-export function ElasticList({children,className}:{children:ReactNode;className:string}){
+export function ElasticList({children,className,empty=false}:{children:ReactNode;className:string;empty?:boolean}){
  const body=useRef<HTMLDivElement>(null);
+ const content=useRef({height:0,empty});
+ useLayoutEffect(()=>{
+  const element=body.current;
+  if(!element)return;
+  const before=content.current;
+  const height=element.getBoundingClientRect().height;
+  content.current={height,empty};
+  if(empty&&!before.empty&&before.height>height&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   element.dataset.collapsing='';
+   const transition=element.animate([{height:before.height+'px'},{height:height+'px'}],
+    {duration:200,easing:'ease-out'});
+   void transition.finished.finally(()=>{delete element.dataset.collapsing}).catch(()=>{});
+
+  }
+ },[empty,children]);
  const edge=useRef<{y:number;side:number}|null>(null);
  function settle(){
   edge.current=null;

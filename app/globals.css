@@ -454,3 +454,6 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
  :where(.motion-stepper::after,.motion-stepper li span,.motion-swipe-card,.motion-elastic-body,.password-meter span,.password-criteria li){transition:none!important}
  .motion-hold[data-holding]::before{transition:none}
 }
+
+.motion-elastic-body[data-collapsing]{overflow:clip}
+.motion-elastic-body[data-collapsing] [data-motion-empty]{animation-delay:200ms;animation-fill-mode:both}
