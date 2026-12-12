@@ -21,6 +21,7 @@ test('presets preserve readable controls in both themes and hero colours over th
    assert(contrast(token['--primary'],token['--card'])>=4.5,name);
    assert(contrast(token['--foreground'],token['--background'])>=4.5,name);
    assert(contrast(token['--muted-foreground'],token['--card'])>=4.5,name);
+   assert(contrast(token['--input'],token['--card'])>=3,name);
    const brightest=mixBrandColors(token['--home-base'],'#ffffff',.82);
    assert(contrast(token['--home-highlight'],brightest)>=4.5,name);
   }

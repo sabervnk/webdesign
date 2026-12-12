@@ -68,7 +68,7 @@ function themeTokens({primary,background,card,foreground,muted,onPrimary,dark}:{
   '--popover':card,'--popover-foreground':foreground,'--primary':primary,'--primary-foreground':onPrimary,
   '--muted':mixBrandColors(foreground,card,dark ? .10 : .045),'--muted-foreground':muted,
   '--secondary':tint,'--secondary-foreground':primary,'--accent':tint,'--accent-foreground':primary,
-  '--border':outline,'--input':outline,'--ring':primary,
+  '--border':outline,'--input':mixBrandColors(foreground,card,dark ? .52 : .55),'--ring':primary,
   '--sidebar':card,'--sidebar-foreground':muted,'--sidebar-primary':primary,'--sidebar-primary-foreground':onPrimary,
   '--sidebar-accent':tint,'--sidebar-accent-foreground':primary,'--sidebar-border':outline,'--sidebar-ring':primary,
   '--chart-1':primary,

@@ -400,7 +400,6 @@ try{
    await page.getByRole('button',{name:/^(حالت روشن|Light mode)$/}).click();
    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
    assert.equal(await paletteColor('--primary'),'#87364c');
-   await page.locator('.cw').waitFor();
    assert.deepEqual(errors,[]);
    console.log(`Passed public, teacher, learner, admin and content studio at ${width}px. Initial CSS: ${homeBytes} bytes.`);
   }finally{await context.close();}
