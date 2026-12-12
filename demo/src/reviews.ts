@@ -2,32 +2,78 @@ import {reviewCourses,reviewCommand,type TeacherReview} from '@/lib/teacher-revi
 import {tehranDay} from '@/lib/session-policy';
 import type {BlobStore,DemoState} from './runtime';
 
-type StoredReview=TeacherReview&{studentId:string;revision:number};
+type StoredReview=TeacherReview&{studentId:string;revision:number;samplePhoto?:string};
 type Account=DemoState['accounts'][number];
-type ReviewState=DemoState&{teacherReviews?:StoredReview[]};
+type ReviewState=DemoState&{teacherReviews?:StoredReview[];teacherReviewSeedVersion?:number};
 const respond=(data:unknown,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Classer-Demo':'browser-local'}});
 const forbidden=()=>respond({error:'این عملیات برای حساب فعلی مجاز نیست.'},403);
 
-function seed(state:DemoState):StoredReview[]{
- const teacher=state.teachers.find(item=>item.id==='sample-sara');
- const workplace=teacher&&state.workspaces[teacher.id]?.data;
- if(!teacher||!workplace)return [];
- return workplace.students.slice(1,3).flatMap((student,index)=>{
-  const courses=reviewCourses(workplace,student,tehranDay());
-  const course=courses[0];
-  if(!course)return [];
-  const metadata={...(courses.find(item=>item.ongoing===(index===0))??course),ongoing:index===0};
-  return [{id:crypto.randomUUID(),teacherId:teacher.id,teacherName:teacher.name,studentId:'demo-review-author-'+index,
-   studentName:student.name,course:metadata,rating:index===0?5:4,revision:1,created:new Date().toISOString(),
-   body:index===0?'تمرین‌های مکالمه کمک کرد با اعتمادبه‌نفس بیشتری صحبت کنم. توضیح هر اشتباه هم روشن و کاربردی بود.':
-    'بعد از پایان دوره می‌توانم دربارهٔ موضوع‌های روزمره راحت‌تر صحبت کنم. مثال‌های کلاس برای تمرین در خانه مفید بود.',
-   status:'approved',active:true,...(index===0?{reply:'خیلی خوشحالم که تمرین‌ها به کار آمدند. ممنون که تجربه‌ات را نوشتی.',replyStatus:'approved' as const}:{})}];
- });
+const sampleFeedback:Record<number,readonly string[]>={
+ 5:['از تمرین‌های مکالمه اعتمادبه‌نفس گرفتم. معلم نکته‌های تلفظ را با مثال‌های روشن توضیح می‌داد.',
+    'ساختار کلاس روشن بود و هر جلسه برای تمرین وقت داشتیم. بازخوردها کمک کرد اشتباه‌های تکراری‌ام را کمتر کنم.',
+    'فعالیت‌های کلاس به هدفی که داشتیم نزدیک بود. بعد از هر جلسه می‌دانستم چه چیزی را باید تمرین کنم.'],
+ 4:['کلاس‌ها منظم بود و تمرین‌ها واقعاً به یادگیری‌ام کمک کرد. برای جلسه‌های بعد تمرین شنیداری بیشتری دوست دارم.',
+    'معلم برای سؤال‌ها وقت می‌گذاشت و توضیح‌ها قابل‌فهم بود. اگر نمونهٔ بیشتری برای تمرین در خانه باشد، بهتر هم می‌شود.',
+    'جلسه‌ها کاربردی بودند و پیشرفتم را حس کردم. برای بعضی موضوع‌ها به زمان بیشتری برای مرور نیاز داشتم.'],
+ 3:['مثال‌ها مفید بودند، ولی سرعت بعضی بخش‌ها برایم زیاد بود. مرور کوتاه در شروع جلسه برای من کمک‌کننده است.',
+    'فضای کلاس راحت بود. دوست داشتم تمرین‌ها بیشتر با موقعیت‌هایی که در زندگی روزمره دارم مرتبط باشند.'],
+ 2:['بعضی توضیح‌ها مفید بود، ولی سرعت و حجم تمرین‌ها با سطح من هماهنگ نبود. برنامهٔ تمرین کوتاه‌تر کمک می‌کرد.',
+    'برای شروع کلاس به راهنمایی بیشتری نیاز داشتم. ترجیح می‌دهم پیش از هر جلسه هدف و تمرین‌هایش مشخص باشد.'],
+};
+const sampleReplies=[
+ 'ممنون که تجربه‌ات را نوشتی. در برنامهٔ بعدی برای تمرین مستقل هم وقت می‌گذاریم.',
+ 'از بازخوردت ممنونم. پیشنهادت را برای برنامه‌ریزی جلسه‌های بعد در نظر می‌گیرم.',
+ 'خوشحالم تمرین‌ها به کار آمدند. هرجا نیاز به مرور بود، در جلسهٔ بعد به آن برمی‌گردیم.',
+];
+const choose=<T,>(items:readonly T[])=>items[Math.floor(Math.random()*items.length)];
+
+function seedReviews(state:ReviewState):StoredReview[]{
+ const reviews=state.teacherReviews??(state.teacherReviews=[]);
+ if(state.teacherReviewSeedVersion===2)return reviews;
+ const today=tehranDay(),now=Date.now();
+ for(const [teacherIndex,teacher] of state.teachers.filter(item=>item.sample&&item.published).entries()){
+  const workplace=state.workspaces[teacher.id]?.data;
+  if(!workplace)continue;
+  const baseline=[5,4,3][teacherIndex%3];
+  const add=(student:typeof workplace.students[number],course:TeacherReview['course'],index:number,extra?:'hidden'|'pending')=>{
+   const linkedAccount=state.accounts.find(account=>account.role==='student'&&account.teacher_id===teacher.id&&account.student_id===student.id);
+   const id=['demo-review',teacher.id,student.id,course.id].join(':');
+   if(reviews.some(row=>row.id===id||(row.teacherId===teacher.id&&row.course.id===course.id&&
+    (row.studentId===linkedAccount?.id||row.studentName===student.name))))return;
+   const author=linkedAccount?.id??'sample-learner:'+teacher.id+':'+student.id;
+   const rating=index===0?baseline:Math.max(2,baseline-Math.floor(Math.random()*2));
+   const status=extra==='pending'||index===3?'pending':index===4?'rejected':'approved';
+   const format=student.gender==='male'?'man':student.gender==='female'?'woman':'neutral';
+   const reply=status==='approved'&&!extra&&(index===0||index===2)?choose(sampleReplies):undefined;
+   const courseEnd=Date.parse(course.end+'T12:00:00Z');
+   const recent=now-(index+Math.random())*86400000;
+   reviews.push({
+    id,studentId:author,teacherId:teacher.id,teacherName:teacher.name,studentName:student.name,
+    course,rating,revision:1,body:choose(sampleFeedback[rating]),created:new Date(Math.min(now,Math.max(courseEnd,recent))).toISOString(),
+    status,active:extra!=='hidden',edited:extra==='hidden',samplePhoto:'/images/avatar-'+format+'.webp',
+    ...(reply?{reply,replyStatus:index===2?'pending':'approved'}:{}),
+   });
+  };
+  for(const [index,student] of workplace.students.slice(0,5).entries()){
+   const courses=reviewCourses(workplace,student,today);
+   const first=courses.find(course=>course.ongoing===((index%2)===0))??courses[0];
+   if(!first)continue;
+   const hasUpcoming=workplace.sessions.some(session=>session.studentId===student.id&&session.status==='scheduled'&&!session.suspended&&session.date>=today);
+   add(student,{...first,ongoing:first.ongoing||(index%2===0&&hasUpcoming)},index);
+   if(index===0&&state.accounts.some(account=>account.id==='demo-student'&&account.teacher_id===teacher.id)){
+    const remaining=courses.filter(course=>course.id!==first.id);
+    if(remaining.length>=2)add(student,remaining[0],index,'hidden');
+    if(remaining.length>=3)add(student,remaining[1],index,'pending');
+   }
+  }
+ }
+ state.teacherReviewSeedVersion=2;
+ return reviews.sort((a,b)=>b.created.localeCompare(a.created));
 }
 function asResponse(row:StoredReview,mode:string,hasPhoto:boolean){
  const review:TeacherReview={id:row.id,teacherId:row.teacherId,teacherName:row.teacherName,studentName:row.studentName,
   course:row.course,rating:row.rating,body:row.body,created:row.created,edited:row.edited};
- if(hasPhoto&&row.active&&row.status==='approved')review.photo='/api/teacher-reviews?photo='+encodeURIComponent(row.id);
+ if(row.active&&row.status==='approved')review.photo=hasPhoto?'/api/teacher-reviews?photo='+encodeURIComponent(row.id):row.samplePhoto;
  if(mode!=='public')Object.assign(review,{status:row.status,active:row.active,revision:row.revision});
  if(mode==='teacher'||mode==='admin')Object.assign(review,{reply:row.reply,replyStatus:row.replyStatus});
  else if(row.replyStatus==='approved')review.reply=row.reply;
@@ -36,7 +82,7 @@ function asResponse(row:StoredReview,mode:string,hasPhoto:boolean){
 
 export async function demoTeacherReviews(request:Request,state:ReviewState,account:Account|null,blobs:BlobStore){
  const url=new URL(request.url),teacherId=url.searchParams.get('teacher');
- const mode=url.searchParams.get('mode')??'public',reviews=state.teacherReviews??(state.teacherReviews=seed(state));
+ const mode=url.searchParams.get('mode')??'public',reviews=seedReviews(state);
  const published=(review:StoredReview)=>review.status==='approved'&&review.active&&state.teachers.some(teacher=>teacher.id===review.teacherId&&teacher.published);
  const owner=account&&!account.must_change?account:null;
  const teacher=state.teachers.find(item=>item.id===owner?.teacher_id&&item.published);
