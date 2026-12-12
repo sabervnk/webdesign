@@ -1,4 +1,5 @@
 'use client';
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useSiteConfirmation} from '@/components/site-confirmation';
 import {SearchInput} from '@/components/search-input';
 import {NumberInput} from '@/components/number-input';
@@ -26,7 +27,7 @@ export function Field({label,value,onChange,type='text',max,required=false,area=
  return area?<div className="field">{label}<RichTextEditor value={value??''} onChange={onChange} maxLength={max} required={required} label={label} compact/></div>:<label className="field">{label}<input dir={type==='text'?'auto':'ltr'} type={type} value={value??''} onChange={e=>onChange(e.target.value)} maxLength={max} required={required}/></label>
 }
 export function Select<V extends string>({label,value,onChange,items}:{label:string;value:V;onChange:(v:V)=>void;items:readonly (readonly [V,string])[]}){
- return <label className="field">{label}<select value={value} onChange={e=>onChange(e.target.value as V)}>{items.map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
+ return <label className="field">{label}<SearchableNativeSelect value={value} onChange={e=>onChange(e.target.value as V)}>{items.map(([id,name])=><option value={id} key={id}>{name}</option>)}</SearchableNativeSelect></label>
 }
 export function Numeric({label,value,onChange,min=0,max=100000000,step=1}:{label:string;value:number;onChange:(v:number)=>void;min?:number;max?:number;step?:number}){
  return <label className="field">{label}<NumberInput type="number" placeholder={max===9?'مثلاً ۶٫۵ از ۹':max===300?'مثلاً ۶۰ دقیقه':max===70?'مثلاً ۵ سال':String(min)+' تا '+String(max)} dir="ltr" min={min} max={max} step={step} value={Number.isNaN(value)?'':value} onChange={e=>onChange(e.target.valueAsNumber)} required/></label>
@@ -61,13 +62,16 @@ export function WorkspaceEditor({data,version,onSave,ownerId,allowedTabs,onReloa
  const confirmAction=useSiteConfirmation();
  const visibleTabs=tabs.filter(([id])=>!allowedTabs||allowedTabs.includes(id));
  const [tab,setTab]=useState<Tab>(allowedTabs?.[0]??'students'),[studentFilter,setStudentFilter]=useState('');
- const rosterRows=data.students.filter(s=>!studentFilter||s.id===studentFilter),sessionRows=data.sessions.filter(s=>!studentFilter||s.studentId===studentFilter),assessmentRows=data.assessments.filter(a=>!studentFilter||a.studentId===studentFilter);
+ const [studentPreview,setStudentPreview]=useState<string[]|null>(null);
+ const students=studentPreview??[studentFilter];
+ const matchesStudent=(id:string)=>students.includes('')||students.includes(id);
+ const rosterRows=data.students.filter(s=>matchesStudent(s.id)),sessionRows=data.sessions.filter(s=>matchesStudent(s.studentId)),assessmentRows=data.assessments.filter(a=>matchesStudent(a.studentId));
  const roster=data.students.map(s=>[s.id,s.name] as const);
  const names=new Map(roster);
  const studentName=(id:string)=>names.get(id)??'زبان‌آموز';
  const save=async(p:Partial<Workspace>)=>onSave({...data,...p},version);
  return <div className="account-fields"><div className="admin-nav" role="group" aria-label="بخش‌های پرونده">{visibleTabs.map(([id,label])=><button key={id} className="btn" type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id!=='profile'&&<span className="badge">{data[id].length.toLocaleString('fa-IR')}</span>}</button>)}</div>
- {visibleTabs.some(([id])=>id==='students')&&<label className="field">نمایش زبان‌آموز<select value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="">همهٔ زبان‌آموزان</option>{roster.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+ {visibleTabs.some(([id])=>id==='students')&&<label className="field">نمایش زبان‌آموز<SearchableNativeSelect value={studentFilter} onSearch={setStudentPreview} onChange={e=>setStudentFilter(e.target.value)}><option value="">همهٔ زبان‌آموزان</option>{roster.map(([id,name])=><option key={id} value={id}>{name}</option>)}</SearchableNativeSelect></label>}
  {data.demo&&<p className="status-help">این فضای کاری در حالت نمونه است.</p>}
  {tab==='profile'&&<RecordForm value={data.profile} save={profile=>save({profile})} fields={(p,set)=><div className="form-grid">
  <Field label="نام فارسی" value={p.nameFa??p.name} onChange={nameFa=>set({nameFa,name:nameFa.trim()||p.nameEn||p.name})} max={100}/><Field label="نام انگلیسی" value={p.nameEn} onChange={nameEn=>set({nameEn,name:p.nameFa?.trim()||nameEn.trim()||p.name})} max={100}/>

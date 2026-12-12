@@ -8,6 +8,10 @@ type Field=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
 function isField(node:EventTarget|null):node is Field {
  return node instanceof HTMLInputElement||node instanceof HTMLSelectElement||node instanceof HTMLTextAreaElement;
 }
+function validationAnchor(field:Field) {
+ const id=field.dataset.validationProxy;
+ return id?document.querySelector<HTMLElement>('[data-validation-anchor="'+CSS.escape(id)+'"]')??field:field;
+}
 function reasonFor(field:Field):ValidationReason{
  const v=field.validity;
  if(v.valueMissing)return 'required';
@@ -37,19 +41,20 @@ export function FormValidation({copy}:{copy:CopyValues}){
   function clear(){
    if(!active)return;
    const {field,ariaInvalid}=active;
+   const anchor=validationAnchor(field);
    active=undefined;
    message.remove();
-   const described=field.getAttribute('aria-describedby')?.split(/\s+/).filter(id=>id!==message.id).join(' ');
-   if(described)field.setAttribute('aria-describedby',described);
-   else field.removeAttribute('aria-describedby');
-   delete field.dataset.validationError;
-   if(ariaInvalid===null)field.removeAttribute('aria-invalid');
-   else field.setAttribute('aria-invalid',ariaInvalid);
+   const described=anchor.getAttribute('aria-describedby')?.split(/\s+/).filter(id=>id!==message.id).join(' ');
+   if(described)anchor.setAttribute('aria-describedby',described);
+   else anchor.removeAttribute('aria-describedby');
+   delete anchor.dataset.validationError;
+   if(ariaInvalid===null)anchor.removeAttribute('aria-invalid');
+   else anchor.setAttribute('aria-invalid',ariaInvalid);
   }
   function position(){
    if(!active)return;
    if(!active.field.isConnected){clear();return;}
-   const rect=active.field.getBoundingClientRect();
+   const rect=validationAnchor(active.field).getBoundingClientRect();
    const viewport=window.visualViewport;
    const startX=viewport?.offsetLeft??0,startY=viewport?.offsetTop??0;
    const endX=startX+(viewport?.width??document.documentElement.clientWidth);
@@ -76,12 +81,13 @@ export function FormValidation({copy}:{copy:CopyValues}){
   function show(field:Field){
    if(active?.field!==field){
     clear();
-    active={field,ariaInvalid:field.getAttribute('aria-invalid')};
+    const anchor=validationAnchor(field);
+    active={field,ariaInvalid:anchor.getAttribute('aria-invalid')};
     document.body.appendChild(message);
     if(topLayer)message.showPopover();
-    field.dataset.validationError='';
-    field.setAttribute('aria-invalid','true');
-    field.setAttribute('aria-describedby',[field.getAttribute('aria-describedby'),message.id].filter(Boolean).join(' '));
+    anchor.dataset.validationError='';
+    anchor.setAttribute('aria-invalid','true');
+    anchor.setAttribute('aria-describedby',[anchor.getAttribute('aria-describedby'),message.id].filter(Boolean).join(' '));
    }
    update();
   }
@@ -95,7 +101,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
     const target=first;
     first=undefined;
     if(!target?.isConnected)return;
-    target.focus();
+    validationAnchor(target).focus();
     show(target);
    });
   }
@@ -106,7 +112,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
    if(target!==field&&!(field.type==='radio'&&isField(target)&&field.form===target.form&&field.name===target.name))return;
    if(field.validity.valid)clear();else update();
   }
-  function onFocus(event:FocusEvent){if(active&&event.target!==active.field)clear();}
+  function onFocus(event:FocusEvent){if(active&&event.target!==validationAnchor(active.field))clear();}
   function onReset(event:Event){if(active?.field.form===event.target)clear();}
   function onKey(event:KeyboardEvent){
    if(event.key!=='Escape'||!active)return;

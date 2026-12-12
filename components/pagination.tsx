@@ -1,5 +1,6 @@
 'use client';
 
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useId,useState} from 'react';
 
 const sizes=[5,10,20,50];
@@ -22,9 +23,9 @@ export function Pagination({value,lang='fa'}:{value:ReturnType<typeof usePaginat
  const n=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US');
  return <nav className="panel-pagination" aria-label={t('صفحه‌بندی','Pagination')}>
   <label htmlFor={id}>{t('تعداد در هر صفحه','Per page')}
-   <select id={id} value={size} onChange={event=>resize(Number(event.target.value))}>
+   <SearchableNativeSelect id={id} value={size} onChange={event=>resize(Number(event.target.value))}>
     {sizes.map(option=><option key={option} value={option}>{n.format(option)}</option>)}
-   </select>
+   </SearchableNativeSelect>
   </label>
   <div className="actions">
    <button type="button" className="btn compact" disabled={page===0} onClick={()=>go(page-1)}>{t('قبلی','Previous')}</button>

@@ -75,7 +75,7 @@
 .classroom-proposal-day li{justify-content:space-between;overflow-wrap:anywhere}
 .classroom-proposal-day ul{list-style:none;padding:0;display:grid;gap:8px;margin-block:12px}
 .classroom-proposal-day .field{margin-block-start:10px;max-inline-size:100%}
-.classroom-proposal-day select{inline-size:100%}
+.classroom-proposal-day :is(select,.searchable-select){inline-size:100%}
 @media(max-width:800px){
  .classroom-proposal-fields{grid-template-columns:minmax(0,1fr)}
 }
@@ -137,8 +137,8 @@
 .teacher-file-library .page-heading{margin-block-end:0}
 .library-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) repeat(2,minmax(0,.7fr));gap:10px}
 .library-filters .field{min-width:0;margin:0}
-.library-filters input,.library-filters select{min-inline-size:0;inline-size:100%;min-block-size:43px}
-.library-filters select{
+.library-filters input,.library-filters :is(select,.searchable-select){min-inline-size:0;inline-size:100%;min-block-size:43px}
+.library-filters :is(select,.searchable-select){
  border:1px solid var(--input);border-radius:7px;background:var(--card);color:var(--foreground);
  padding-inline:10px;font-size:.86rem;
 }
@@ -347,7 +347,7 @@
 .library-folder-icon{display:grid;place-items:center;flex:none;inline-size:32px;block-size:32px;border-radius:8px;color:var(--primary);background:var(--accent)}
 .btn.library-remove{color:var(--destructive)}
 .library-organize-dialog .actions{margin-block-start:14px}
-.library-organize-dialog select{min-block-size:44px;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--card);max-inline-size:100%}
+.library-organize-dialog :is(select,.searchable-select){min-block-size:44px;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--card);max-inline-size:100%}
 
 .workspace-crumb-links,.learner-crumb{display:flex;align-items:center;gap:7px 9px;flex-wrap:wrap;min-inline-size:0}
 .workspace-crumb-links a,.learner-crumb a{color:var(--primary);text-decoration:underline;text-underline-offset:3px}
@@ -407,7 +407,7 @@
 }
 .panel-pagination{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-block-start:14px;padding-block:8px;color:var(--muted-foreground)}
 .panel-pagination label,.panel-pagination .actions{display:flex;align-items:center;gap:8px}
-.panel-pagination select{inline-size:auto;min-inline-size:4.25rem}
+.panel-pagination :is(select,.searchable-select){inline-size:auto;min-inline-size:4.25rem}
 
 .workspace .main-content .studio-tabs{inline-size:min(100%,42rem)!important;gap:5px}
 .workspace .studio-tabs [data-slot=tabs-trigger]{min-block-size:42px;text-wrap:balance}

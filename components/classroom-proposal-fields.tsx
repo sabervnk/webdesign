@@ -1,5 +1,6 @@
 'use client';
 
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useCurrentTime} from '@/hooks/use-current-time';
 import {useEffect,useState} from 'react';
 import {CalendarClock} from 'lucide-react';
@@ -59,10 +60,10 @@ export function ClassroomProposalFields({base,value,onChange,onValid,duration,to
    <p role="status">{t('در حال دریافت برنامه…','Loading the schedule…')}</p>}
    <label className="field">
     <span>{t('ساعت پیشنهادی به وقت تهران','Proposed start time in Tehran')}</span>
-    <select required disabled={!loaded||!choices.length} dir="ltr" value={selected} onChange={event=>onChange({date,time:event.target.value})}>
+    <SearchableNativeSelect required disabled={!loaded||!choices.length} dir="ltr" value={selected} onChange={event=>onChange({date,time:event.target.value})}>
      <option value="">{t('انتخاب ساعت آزاد','Choose an available time')}</option>
      {loaded&&choices.map(start=><option key={start} value={start}>{start}–{endTime({time:start,duration})}</option>)}
-    </select>
+    </SearchableNativeSelect>
    </label>
    {loaded&&!choices.length&&<p>{t('بازهٔ آزادی برای مدت این جلسه در این روز وجود ندارد.','No remaining time fits this class on this day.')}</p>}
   </section>

@@ -32,6 +32,27 @@ try{
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);
    await page.locator('.public-site').waitFor();
+   const language=page.locator('#hero-language');
+   await language.click();
+   const optionSearch=page.getByPlaceholder('جست‌وجوی گزینه‌ها…',{exact:true});
+   try{
+    await optionSearch.fill('عربي',{timeout:5000});
+   }catch(error){
+    const state=await language.evaluate(button=>({
+     expanded:button.getAttribute('aria-expanded'),
+     popups:[...document.querySelectorAll('.searchable-select-popup')].map(popup=>({
+      bounds:popup.getBoundingClientRect().toJSON(),text:popup.textContent?.slice(0,140),
+     })),
+    }));
+    throw new Error('Home language search did not open: '+JSON.stringify({width,state,errors}),{cause:error});
+   }
+   await page.getByRole('option',{name:'عربی',exact:true}).waitFor();
+   assert.equal(await page.getByRole('option').count(),1);
+   await optionSearch.fill('zzzzzz');
+   await page.getByText('گزینه‌ای پیدا نشد',{exact:true}).waitFor();
+   await optionSearch.fill('Arabic');
+   await optionSearch.press('Enter');
+   await language.getByText('عربی',{exact:true}).waitFor();
    const homeCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    const homeBytes=(await Promise.all(homeCss.map(url=>readFile(resolve(root,'.'+new URL(url).pathname))))).reduce((sum,css)=>sum+css.length,0);
    assert.ok(homeBytes>0 && homeBytes<430000,`Home CSS was ${homeBytes} bytes`);
@@ -52,6 +73,11 @@ try{
    await page.getByRole('heading',{name:'جلسهٔ بعدی',exact:true}).waitFor();
    const newClass=page.locator('.page-heading').getByRole('button',{name:'کلاس جدید',exact:true});
    await newClass.click();
+   const studentChoice=page.locator('.class-people .searchable-select');
+   await studentChoice.click();
+   await optionSearch.fill('النا');
+   await page.getByRole('option',{name:/النا کیم/}).click();
+   await studentChoice.getByText('النا کیم',{exact:true}).waitFor();
    const note=page.locator('#new-session-note');
    await note.fill('یادداشت آزمایشی');
    await page.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).click();
@@ -112,7 +138,7 @@ try{
    await learnerView('درخواست تک‌جلسه');
    await learnerView('پیگیری ثبت‌نام','درخواست‌های کلاس من');
    await learnerView('فایل‌های آموزشی');
-   await page.locator('.learner-files select').waitFor();
+   await page.locator('.learner-files .searchable-select').waitFor();
    await learnerView('شهریه و پرداخت‌ها');
    await page.getByRole('button',{name:'تسویه‌شده',exact:true}).click();
    assert.ok(await page.locator('.learner-fees tbody tr').count()>0);
@@ -155,6 +181,13 @@ try{
    await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
    await adminView('Users & access');
    await page.getByText('Select a user',{exact:true}).waitFor();
+   const accountRole=page.locator('.account-list-filters .searchable-select');
+   await accountRole.click();
+   const adminSearch=page.getByPlaceholder('Search options…',{exact:true});
+   await adminSearch.fill('zzzzzz');
+   await page.getByText('No matching options',{exact:true}).waitFor();
+   await adminSearch.press('Escape');
+   await accountRole.getByText('All roles',{exact:true}).waitFor();
    await page.getByRole('button',{name:'New user',exact:true}).click();
    await page.getByRole('heading',{name:'Create account',exact:true}).waitFor();
    await page.locator('.admin-list').getByRole('button',{name:/· teacher /}).click();
