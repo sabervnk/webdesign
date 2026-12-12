@@ -167,6 +167,10 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
     <DialogContent dir={lang==='fa'?'rtl':'ltr'} className="class-offer-dialog" showCloseButton={false}>
      <DialogHeader>
       <DialogTitle>{step==='language'?t('انتخاب زبان کلاس','Choose a class language'):<>{t('مشخصات کلاس','Class details')}{language&&<TeachingLanguageBadge code={language} lang={lang}/>}</>}</DialogTitle>
+      <ol className="motion-stepper" data-step={step} aria-label={t('مراحل افزودن کلاس','Add class steps')}>
+       <li data-complete={step==='details'} aria-current={step==='language'?'step':undefined}><span aria-hidden="true">{step==='details'?'✓':lang==='fa'?'۱':'1'}</span>{t('زبان کلاس','Class language')}</li>
+       <li aria-current={step==='details'?'step':undefined}><span aria-hidden="true">{lang==='fa'?'۲':'2'}</span>{t('مشخصات کلاس','Class details')}</li>
+      </ol>
       <DialogDescription>{step==='language'?t('یکی از زبان‌های تدریس خود را انتخاب کنید.','Choose one of the languages you teach.'):
        t('پس از افزودن کلاس، تغییرات پرتفولیو را ذخیره کنید.','Save your portfolio after adding the class.')}</DialogDescription>
      </DialogHeader>

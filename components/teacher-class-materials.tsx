@@ -5,7 +5,7 @@ import {SearchInput} from '@/components/search-input';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {Pagination,usePagination} from './pagination';
 import {ViewDensity,useViewDensity} from './view-density';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {FolderOpen,Send,Trash2,Upload,Pencil,FolderInput} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
 import {displayDate} from '@/lib/date-display';
@@ -44,6 +44,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const [typePreview,setTypePreview]=useState<string[]|null>(null);
  const [sort,setSort]=useState('newest');
  const [selected,setSelected]=useState<string[]>([]);
+ const dragIds=useRef<string[]>([]),stack=useRef<HTMLButtonElement>(null);
  const [recipientSearch,setRecipientSearch]=useState('');
  const [recipients,setRecipients]=useState<string[]>([]);
  const [playing,setPlaying]=useState('');
@@ -137,7 +138,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const page=usePagination(filtered.length,JSON.stringify([activeFolder?.id,query,recipientQuery,type,sort,typePreview]));
  const students=(workspace?.students??[]).filter(student=>searchKey(student.name).includes(searchKey(recipientSearch)));
 
- return <div className="teacher-file-library" aria-busy={busy}>
+ return <div className="teacher-file-library" data-library-ready={Boolean(data)||undefined} aria-busy={busy}>
   {!target&&<header className="page-heading"><div><h1>{t('مدیریت فایل‌های آموزشی','Manage class materials')}</h1>
    <p>{t('فایل‌ها را در کتابخانه نگه دارید و به یک یا چند شاگرد اختصاص دهید.','Keep files in your library and share them with one or more students.')}</p></div></header>}
   {error&&!organize&&<p className="form-error" role="alert">{error} {!data&&<button className="btn compact" type="button" onClick={()=>setAttempt(value=>value+1)}>{t('تلاش دوباره','Retry')}</button>}</p>}
@@ -145,6 +146,10 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
   {!data&&!error&&<p role="status">{t('در حال دریافت فایل‌ها…','Loading files…')}</p>}
   {data&&<>
    {(!target||folders.length>0)&&<LibraryFolderNav folders={folders} current={activeFolder?.id??null} lang={lang} busy={busy}
+    onDropFiles={!target&&!busy?(folderId=>{
+     const ids=dragIds.current;dragIds.current=[];
+     if(ids.length)organizeLibrary({action:'moveFiles',ids,folderId});
+    }):undefined}
     onNavigate={openFolder} hrefFor={target?undefined:folderHref} onAction={target?undefined:openOrganization}/>}
    {!data.enabled&&<p className="status-help">{t('بارگذاری و ارسال فایل موقتاً غیرفعال است.','Uploading and sharing are temporarily disabled.')}</p>}
    {data.enabled&&<label className="classroom-upload library-upload">
@@ -180,8 +185,20 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
      </SearchableNativeSelect></label>
    </div>}
    {!target&&selected.length>0&&<section className="library-send">
-    <div className="actions"><button type="button" className="btn compact" disabled={busy}
-     onClick={()=>openOrganization({kind:'moveFiles',ids:selected})}><FolderInput size={15}/>{t('انتقال فایل‌های انتخاب‌شده','Move selected files')}</button></div>
+    <button type="button" ref={stack} disabled={busy} draggable={!busy} className="library-selection-stack"
+     aria-label={t('انتقال فایل‌های انتخاب‌شده','Move selected files')}
+     onClick={()=>openOrganization({kind:'moveFiles',ids:selected})}
+     onDragStart={event=>{
+      dragIds.current=selected;
+      event.dataTransfer.setData('application/x-classer-file-stack','selected');
+      event.dataTransfer.effectAllowed='move';
+      if(stack.current)event.dataTransfer.setDragImage(stack.current,26,21);
+     }}
+     onDragEnd={()=>{dragIds.current=[]}}>
+     <span className="library-stack-icon" aria-hidden="true"><FolderInput size={20}/></span>
+     <span><strong>{number.format(selected.length)} {t('فایل انتخاب شده','files selected')}</strong>
+      <small>{t('انتخاب پوشهٔ مقصد','Choose a destination folder')}</small></span>
+    </button>
     {!target&&selected.length>0&&<fieldset>
      <legend>{t('گیرندگان فایل','File recipients')}</legend>
      <label className="field"><span>{t('جست‌وجوی گیرنده','Find a recipient')}</span>
@@ -200,7 +217,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
    </section>}
    <ViewDensity value={density} onChange={setDensity} lang={lang}/>
    <p className="small muted library-count">{number.format(filtered.length)} {t('فایل','files')}</p>
-   {!filtered.length&&<div className="library-empty"><FolderOpen size={23} aria-hidden="true"/>
+   {!filtered.length&&<div className="library-empty" data-motion-empty><FolderOpen size={23} aria-hidden="true"/>
     <p>{data.files.length?t('فایلی در این نما پیدا نشد.','No files in this view.'):t('کتابخانه خالی است.','Your library is empty.')}</p></div>}
    <div className="classroom-file-list library-file-grid" data-density={density}>
     {filtered.slice(page.start,page.end).map(file=>{

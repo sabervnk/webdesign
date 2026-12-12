@@ -29,8 +29,8 @@ function pathTo(folders:FolderEntry[],id?:string){
  return trail;
 }
 
-export function LibraryFolderNav({folders,current,lang,onNavigate,onAction,busy,hrefFor}:{
- folders:FolderEntry[];current:string|null;lang:Lang;onNavigate:(folder:string|null)=>void;onAction?:(action:OrganizeAction)=>void;busy:boolean;hrefFor?:(folder:string|null)=>string;
+export function LibraryFolderNav({folders,current,lang,onNavigate,onAction,busy,hrefFor,onDropFiles}:{
+ folders:FolderEntry[];current:string|null;lang:Lang;onNavigate:(folder:string|null)=>void;onAction?:(action:OrganizeAction)=>void;busy:boolean;hrefFor?:(folder:string|null)=>string;onDropFiles?:(folder:string|null)=>void;
 }){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const trail=pathTo(folders,current??undefined),open=trail.at(-1);
@@ -58,7 +58,14 @@ export function LibraryFolderNav({folders,current,lang,onNavigate,onAction,busy,
    </div>}
   </div>
   {!!children.length&&<div className="library-folder-grid">
-   {children.map(folder=><button type="button" key={folder.id} onClick={()=>onNavigate(folder.id)}>
+   {children.map(folder=><button type="button" key={folder.id} onClick={()=>onNavigate(folder.id)}
+    onDragOver={event=>{if(onDropFiles&&event.dataTransfer.types.includes('application/x-classer-file-stack')){event.preventDefault();event.dataTransfer.dropEffect='move';event.currentTarget.dataset.dropReady=''}}}
+    onDragLeave={event=>{delete event.currentTarget.dataset.dropReady}}
+    onDrop={event=>{
+     delete event.currentTarget.dataset.dropReady;
+     if(!onDropFiles||!event.dataTransfer.types.includes('application/x-classer-file-stack'))return;
+     event.preventDefault();onDropFiles(folder.id);
+    }}>
     <span className="library-folder-icon"><Folder size={19} aria-hidden="true"/></span>
     <strong dir="auto">{folder.name}</strong>
    </button>)}

@@ -1,4 +1,5 @@
 'use client';
+import {switchTheme} from '@/lib/interface-motion';
 import {useCurrentTime} from '@/hooks/use-current-time';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import './private-panel.css';
@@ -283,8 +284,8 @@ export default function TeacherWorkspace(){
   <ChevronLeft size={13} aria-hidden="true"/>
   {route==='students'&&studentId&&<><Link href="/students">{t('زبان‌آموزان','Students')}</Link><ChevronLeft size={13} aria-hidden="true"/></>}
   <strong aria-current="page">{heading}</strong>
- </nav></div><div className="top-actions"><DashboardClock lang={lang}/><button className="icon-button" onClick={()=>setTheme(dark?'light':'dark')} aria-label={t(dark?'حالت روشن':'حالت تیره',dark?'Light mode':'Dark mode')}>{dark?<Sun/>:<Moon/>}</button><button className="icon-button" onClick={()=>setLang(lang==='fa'?'en':'fa')} aria-label={t('تغییر زبان به انگلیسی','Switch to Persian')} style={{fontSize:'.73rem',fontWeight:650}}>{lang==='fa'?'EN':'فا'}</button><Link href="/studio?tab=account" aria-label={t('حساب کاربری','My account')}><Avatar gender={w.profile.gender} photo={w.profile.photo}/></Link></div></header>
- <main className="main-content">{loadError&&<DashboardNotice tone="error"
+ </nav></div><div className="top-actions"><DashboardClock lang={lang}/><button className="icon-button" onClick={event=>switchTheme(event.currentTarget,!dark,()=>setTheme(dark?'light':'dark'))} aria-label={t(dark?'حالت روشن':'حالت تیره',dark?'Light mode':'Dark mode')}>{dark?<Sun/>:<Moon/>}</button><button className="icon-button" onClick={()=>setLang(lang==='fa'?'en':'fa')} aria-label={t('تغییر زبان به انگلیسی','Switch to Persian')} style={{fontSize:'.73rem',fontWeight:650}}>{lang==='fa'?'EN':'فا'}</button><Link href="/studio?tab=account" aria-label={t('حساب کاربری','My account')}><Avatar gender={w.profile.gender} photo={w.profile.photo}/></Link></div></header>
+ <main className="main-content" data-workspace-ready={loaded||undefined}>{loadError&&<DashboardNotice tone="error"
   title={t('بارگیری پیشخوان انجام نشد','Workspace could not load')} details={loadError}
   action={<button className="btn compact" onClick={load}><RefreshCw size={15}/>{t('تلاش دوباره','Retry')}</button>}/>}
  {!loaded&&!loadError?<PageSkeleton compact label={t('فضای کار شما آماده می‌شود…','Loading your workspace…')}/>:loaded&&<>

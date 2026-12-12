@@ -395,3 +395,62 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .searchable-select-option[data-highlighted]{background:var(--accent);color:var(--accent-foreground)}
 .searchable-select-option[data-disabled]{opacity:.55;cursor:default}
 .searchable-select-empty:not(:empty){padding:8px;color:var(--muted-foreground);font-size:.875rem}
+
+/* Short, opt-out motion for existing Classer interactions. */
+:root[data-theme-transition]::view-transition-old(root),
+:root[data-theme-transition]::view-transition-new(root){animation:none;mix-blend-mode:normal}
+:root[data-theme-transition]::view-transition-new(root){z-index:1}
+:root[data-theme-transition]::view-transition-old(root){z-index:0}
+.motion-stepper{position:relative;display:grid;isolation:isolate;grid-template-columns:1fr 1fr;align-items:center;gap:8px;margin:2px 0 4px;padding:0;list-style:none}
+.motion-stepper::before,.motion-stepper::after{content:"";position:absolute;z-index:-1;inset-inline:25%;inset-block-start:13px;height:2px;background:var(--border)}
+.motion-stepper::after{background:var(--primary);transform:scaleX(0);transform-origin:left;transition:transform 220ms ease-out}
+[dir=rtl] .motion-stepper::after{transform-origin:right}
+.motion-stepper[data-step=details]::after{transform:scaleX(1)}
+.motion-stepper li{display:grid;justify-items:center;gap:4px;font-size:.8rem;color:var(--muted-foreground)}
+.motion-stepper li[aria-current],.motion-stepper li[data-complete=true]{color:var(--foreground)}
+.motion-stepper li span{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--border);border-radius:50%;background:var(--card);transition:background-color 160ms ease-out,color 160ms ease-out}
+.motion-stepper li[aria-current] span,.motion-stepper li[data-complete=true] span{background:var(--primary);border-color:var(--primary);color:var(--primary-foreground)}
+[data-workspace-ready]>:where(.overview-grid,.page-heading,.panel),[data-library-ready] .library-file-grid,
+[data-editor-ready],.request-workbench,.public-site .directory-tiles{animation:classer-content-in 180ms ease-out both}
+@keyframes classer-content-in{from{opacity:0;translate:0 4px}to{opacity:1;translate:0 0}}
+.password-meter span{transition:background-color 160ms ease-out}
+.password-criteria{display:grid;gap:4px;margin:4px 0;padding:0;list-style:none;font-size:.8rem;color:var(--muted-foreground)}
+.password-criteria li{display:flex;align-items:center;gap:6px;transition:color 160ms ease-out}
+.password-criteria li[data-met=true]{color:var(--foreground)}
+.password-criteria li[data-met=true] svg{color:var(--primary);animation:classer-content-in 160ms ease-out}
+.motion-elastic{overscroll-behavior-y:none}
+.motion-elastic-body{translate:0 var(--edge-pull,0);transition:translate 280ms cubic-bezier(.2,.85,.3,1.08)}
+.motion-elastic-body[data-pulled]{transition:none}
+.motion-swipe{position:relative;overflow:hidden}
+.motion-swipe-action{position:absolute;inset-block:0;inset-inline-end:0;inline-size:96px;padding:6px;background:var(--primary);color:var(--primary-foreground);border:0;font:inherit}
+.motion-swipe-action[aria-hidden]{visibility:hidden}
+.motion-swipe:has(.motion-swipe-card[data-dragging]) .motion-swipe-action{visibility:visible}
+.motion-swipe-card{position:relative;touch-action:pan-y;background:var(--card);transition:transform 200ms cubic-bezier(.22,.75,.32,1)}
+.motion-swipe-card[data-dragging]{transition:none}
+.motion-swipe .request-preview{inline-size:100%;text-align:start}
+.motion-hold{position:relative;isolation:isolate;overflow:hidden;touch-action:manipulation;user-select:none}
+.motion-hold::before{content:"";position:absolute;z-index:-1;inset:0;background:currentColor;opacity:.24;transform:scaleX(0);transform-origin:left;transition:transform 110ms ease-out}
+[dir=rtl] .motion-hold::before{transform-origin:right}
+.motion-hold[data-holding]::before{transform:scaleX(1);transition:transform 1200ms linear}
+.motion-editor{position:relative}
+.motion-selection-toolbar{position:absolute;z-index:3;display:flex;gap:2px;translate:-50% 0;padding:3px;border:1px solid var(--border);border-radius:8px;background:var(--card);box-shadow:0 4px 16px #0003;animation:classer-content-in 140ms ease-out}
+.motion-selection-toolbar button{display:grid;place-items:center;inline-size:34px;block-size:34px;border:0;border-radius:5px;background:transparent;color:var(--foreground)}
+.motion-selection-toolbar button:is(:hover,:focus-visible){background:var(--accent)}
+.motion-burst{position:fixed;z-index:1000;pointer-events:none}
+.motion-burst i{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--primary);animation:classer-burst 360ms ease-out both}
+.motion-burst i:nth-child(even){background:#e5ae45;border-radius:1px}
+@keyframes classer-burst{from{opacity:.9;translate:0 0;scale:1}to{opacity:0;translate:var(--dx) var(--dy);scale:.45}}
+.library-selection-stack{display:inline-flex;align-items:center;gap:14px;width:max-content;max-width:100%;margin-block:5px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--foreground);text-align:start;cursor:grab}
+.library-selection-stack:active{cursor:grabbing}
+.library-selection-stack small{display:block;color:var(--muted-foreground)}
+.library-stack-icon{display:grid;place-items:center;position:relative;isolation:isolate;min-width:36px;height:34px;color:var(--primary)}
+.library-stack-icon::before,.library-stack-icon::after{content:"";position:absolute;inset:0;z-index:-1;border:1px solid var(--primary);border-radius:6px;background:var(--card);rotate:-10deg}
+.library-stack-icon::after{rotate:7deg}
+.library-folder-grid [data-drop-ready]{outline:2px solid var(--primary);outline-offset:2px;background:var(--accent)}
+:where([data-motion-empty],[data-slot=empty],.learner-empty){animation:classer-empty-in 220ms ease-out both}
+@keyframes classer-empty-in{from{opacity:0;translate:0 7px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){
+ :where([data-workspace-ready]>*,[data-library-ready] .library-file-grid,[data-editor-ready],.request-workbench,.directory-tiles,[data-motion-empty],[data-slot=empty],.learner-empty,.motion-selection-toolbar,.password-criteria svg){animation:none!important}
+ :where(.motion-stepper::after,.motion-stepper li span,.motion-swipe-card,.motion-elastic-body,.password-meter span,.password-criteria li){transition:none!important}
+ .motion-hold[data-holding]::before{transition:none}
+}
