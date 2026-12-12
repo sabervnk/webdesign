@@ -3,7 +3,7 @@ type Input = ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array>;
 type PutOptions = {httpMetadata?: {contentType?: string}};
 
 export function durableFileStore(namespace: DurableObjectNamespace) {
- function request(key: string, method: string, body?: Input, range?: Range) {
+ function request(key: string, method: string, body?: Input, range?: Range, contentType?: string) {
   const url = new URL('https://classer-files.internal/');
   if (range) {
    url.searchParams.set('offset', String(range.offset));
@@ -12,7 +12,7 @@ export function durableFileStore(namespace: DurableObjectNamespace) {
   const requestBody = ArrayBuffer.isView(body)
    ? new Uint8Array(new Uint8Array(body.buffer, body.byteOffset, body.byteLength))
    : body;
-  return namespace.get(namespace.idFromName(key)).fetch(url.toString(), {method, body:requestBody});
+  return namespace.get(namespace.idFromName(key)).fetch(url.toString(), {method, body:requestBody, headers: contentType ? {'Content-Type':contentType} : undefined});
  }
 
  async function read(key: string, method: 'GET' | 'HEAD', range?: Range) {
@@ -29,8 +29,8 @@ export function durableFileStore(namespace: DurableObjectNamespace) {
  return {
   get: (key: string, range?: {range?: Range}) => read(key, 'GET', range?.range),
   head: (key: string) => read(key, 'HEAD'),
-  async put(key: string, body: Input, _options?: PutOptions) {
-   if (!(await request(key, 'PUT', body)).ok) throw Error('Unable to save the Classer file.');
+  async put(key: string, body: Input, options?: PutOptions) {
+   if (!(await request(key, 'PUT', body, undefined, options?.httpMetadata?.contentType)).ok) throw Error('Unable to save the Classer file.');
   },
   async delete(key: string) {
    if (!(await request(key, 'DELETE')).ok) throw Error('Unable to delete the Classer file.');
