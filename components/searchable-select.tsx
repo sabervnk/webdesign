@@ -44,7 +44,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
    else onSearch?.(null);
   }}
   onInputValueChange={(query,details)=>{
-   if(details.reason==='input-change'||details.reason==='input-clear'&&!details.isItemPress)onSearch?.(searchKey(query)?options.filter(option=>!option.disabled&&matchesOption(option,query)).map(option=>option.value):null);
+   if(details.reason==='input-change'||details.reason==='input-clear')onSearch?.(searchKey(query)?options.filter(option=>!option.disabled&&matchesOption(option,query)).map(option=>option.value):null);
   }}
  >
   <Combobox.Trigger ref={trigger} id={id} type="button" dir={dir}

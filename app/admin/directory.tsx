@@ -144,9 +144,9 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
  const rows=useMemo(()=>{
   const query=searchKey(search);
   const selections={owner,level,gender,language,status};
-  function accepts(field:keyof typeof selections,value:string|string[]|undefined){
+  function accepts(field:keyof typeof selections,value:string|(string|undefined)[]|undefined){
    const candidates=preview?.field===field?preview.values:[selections[field]];
-   return candidates.includes('')||(Array.isArray(value)?value.some(item=>candidates.includes(item)):value!==undefined&&candidates.includes(value));
+   return candidates.includes('')||(Array.isArray(value)?value.some(item=>item!==undefined&&candidates.includes(item)):value!==undefined&&candidates.includes(value));
   }
   return teachers.flatMap<DirectoryRow>(teacher=>{
    const accountStatus=teacher.active===0?'suspended':!teacher.hasAccount?'unlinked':'active';

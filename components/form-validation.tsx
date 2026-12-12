@@ -8,7 +8,7 @@ type Field=HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement;
 function isField(node:EventTarget|null):node is Field {
  return node instanceof HTMLInputElement||node instanceof HTMLSelectElement||node instanceof HTMLTextAreaElement;
 }
-function validationAnchor(field:Field):HTMLElement {
+function validationAnchor(field:Field) {
  const id=field.dataset.validationProxy;
  return id?document.querySelector<HTMLElement>('[data-validation-anchor="'+CSS.escape(id)+'"]')??field:field;
 }
