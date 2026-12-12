@@ -16,6 +16,8 @@ jobs:
       - run: npm test
       - run: npx --no-install tsc --noEmit
       - run: npm run lint -- --max-warnings 0
+      - name: Verify exact demo revision promotion
+        run: bash tests/classer-release.test.sh
       - name: Verify the standalone Cloudflare Worker
         env:
           CLASSER_DEPLOY_TARGET: staging
