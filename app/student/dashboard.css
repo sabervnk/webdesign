@@ -58,18 +58,18 @@
 .learner-dashboard[dir=ltr] :is(.learner-link,.learner-shortcuts>a)>svg{transform:scaleX(-1)}
 .learner-empty{margin:0 0 10px;padding:16px 13px;border:1px dashed var(--border);border-radius:10px;color:var(--muted-foreground);background:var(--muted);font-size:.9rem}
 .learner-overview .learner-next[data-upcoming=true]{
- --next-support:#d5efe6;--next-line:#ffffff36;
- color:#fff;border-color:#114e42;background:linear-gradient(115deg,#0b342e,#126653);
+ --next-support:#f6f8ed;--next-line:#ffffff36;
+ color:#fff;border-color:var(--home-base);background:linear-gradient(115deg,var(--home-base),color-mix(in srgb,var(--home-base) 78%,var(--primary)));
 }
 .learner-next[data-upcoming=true] .learner-section-heading>svg,
 .learner-next[data-upcoming=true] .learner-link{color:#fff}
 .learner-next .learner-section-heading{align-items:center;margin-block-end:12px}
 .learner-next[data-upcoming=true] .learner-lesson{background:#ffffff0c;border-color:var(--next-line);border-radius:13px;gap:9px;padding:12px}
 .learner-next[data-upcoming=true] .learner-lesson-icon{background:#ffffff19;color:#fff}
-.learner-next[data-upcoming=true] .learner-status{color:#15392d;background:#d5efe6}
+.learner-next[data-upcoming=true] .learner-status{color:var(--home-base);background:var(--home-highlight)}
 .learner-next[data-upcoming=true] :is(.learner-lesson-top p,.learner-lesson-time,.learner-lesson footer>span,.learner-lesson .student-cancel-deadline){color:var(--next-support)}
 .learner-next[data-upcoming=true] .learner-lesson footer{border-color:var(--next-line)}
-.learner-next[data-upcoming=true] .learner-lesson footer .btn{background:#fff;color:#15392d;border-color:#fff}
+.learner-next[data-upcoming=true] .learner-lesson footer .btn{background:#fff;color:var(--home-base);border-color:#fff}
 .learner-next[data-upcoming=true] :is(a,button):focus-visible{outline-color:#fff}
 .learner-next .learner-lesson h3{font-size:1.04rem}
 .learner-next .learner-session-hours{font-size:clamp(1.22rem,3vw,1.72rem);font-weight:750;line-height:1.2;color:#fff}

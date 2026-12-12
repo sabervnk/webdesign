@@ -1,4 +1,5 @@
 'use client';
+import {HoldConfirmButton} from './hold-confirm-button';
 
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {CircleAlert} from 'lucide-react';
@@ -47,7 +48,9 @@ export function SiteConfirmation({copy,children}:{copy:CopyValues;children:React
     </AlertDialogHeader>
     <AlertDialogFooter>
      <AlertDialogCancel>{text('cancel')}</AlertDialogCancel>
-     <AlertDialogAction variant={question.danger?'destructive':'default'} onClick={()=>close(true)}>{text('accept')}</AlertDialogAction>
+     {question.danger?<HoldConfirmButton data-action="danger" className="danger" onConfirm={()=>close(true)}
+      holdLabel={question.lang==='fa'?'برای تأیید نگه دارید':'Hold to confirm'}>{question.lang==='fa'?'برای تأیید نگه دارید':'Hold to confirm'}</HoldConfirmButton>:
+      <AlertDialogAction onClick={()=>close(true)}>{text('accept')}</AlertDialogAction>}
     </AlertDialogFooter>
    </AlertDialogContent>
   </AlertDialog>}</ConfirmContext.Provider>;

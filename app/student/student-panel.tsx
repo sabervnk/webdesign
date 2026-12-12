@@ -1,4 +1,5 @@
 'use client';
+import {ThemeToggle} from '@/components/theme-toggle';
 import {useCurrentTime} from '@/hooks/use-current-time';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
 import '../private-panel.css';
@@ -167,6 +168,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
     </div>
    </div>
    <div className="learner-banner-actions">
+    <ThemeToggle lang={lang} className="btn compact"/>
     <Link className="learner-home-link" href="/">{t('صفحهٔ اصلی','Home')}</Link>
     <button className="btn compact learner-language" type="button" aria-label={t('تغییر زبان به انگلیسی','Switch language to Persian')}
      onClick={()=>setLang(lang==='fa'?'en':'fa')}><Globe size={17} aria-hidden="true"/><span>{lang==='fa'?'EN':'فارسی'}</span></button>

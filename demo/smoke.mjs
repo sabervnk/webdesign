@@ -32,8 +32,39 @@ try{
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);
    await page.locator('.public-site').waitFor();
+   const theme=page.getByRole('button',{name:'تغییر حالت روشن و تیره',exact:true});
+   await theme.click();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('dark'));
+   await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-theme-transition'));
+   await page.emulateMedia({reducedMotion:'reduce'});
+   await theme.click();
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+   assert.equal(await page.locator('html').getAttribute('data-theme-transition'),null);
+   await page.emulateMedia({reducedMotion:'no-preference'});
+   await page.getByRole('button',{name:'بازنشانی دمو',exact:true}).click();
+   const hold=page.getByRole('button',{name:'برای تأیید نگه دارید',exact:true});
+   await hold.click();
+   await hold.waitFor();
+   await page.getByRole('alertdialog').press('Escape');
+   await hold.waitFor({state:'detached'});
    const language=page.locator('#hero-language');
+   await language.scrollIntoViewIfNeeded();
+   const pageGeometry=()=>page.evaluate(()=>{
+    const root=document.documentElement;
+    const trigger=document.getElementById('hero-language').getBoundingClientRect();
+    return {scrollY:window.scrollY,clientWidth:root.clientWidth,scrollWidth:root.scrollWidth,
+     left:trigger.left,top:trigger.top,bodyOverflow:getComputedStyle(document.body).overflowY,
+     rootOverflow:getComputedStyle(root).overflowY};
+   });
+   const beforeMenu=await pageGeometry();
    await language.click();
+   const popup=page.locator('.searchable-select-popup');
+   await popup.waitFor();
+   assert.deepEqual(await pageGeometry(),beforeMenu,'Opening the language menu moved or locked the page');
+   assert.ok(await popup.evaluate(element=>{
+    const rect=element.getBoundingClientRect();
+    return rect.left>=-1&&rect.right<=window.innerWidth+1&&rect.top>=-1&&rect.bottom<=window.innerHeight+1;
+   }),'Language menu escaped the viewport');
    const optionSearch=page.getByPlaceholder('جست‌وجوی گزینه‌ها…',{exact:true});
    try{
     await optionSearch.fill('عربي',{timeout:5000});
@@ -53,6 +84,7 @@ try{
    await optionSearch.fill('Arabic');
    await optionSearch.press('Enter');
    await language.getByText('عربی',{exact:true}).waitFor();
+   assert.deepEqual(await pageGeometry(),beforeMenu,'Selecting a language moved or locked the page');
    const homeCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    const homeBytes=(await Promise.all(homeCss.map(url=>readFile(resolve(root,'.'+new URL(url).pathname))))).reduce((sum,css)=>sum+css.length,0);
    assert.ok(homeBytes>0 && homeBytes<430000,`Home CSS was ${homeBytes} bytes`);
@@ -327,7 +359,7 @@ try{
    await editor.waitFor();
    await editor.fill('Sample balanced payment.');
    await editor.press('Control+a');
-   await payment.getByRole('button',{name:'پررنگ',exact:true}).click();
+   await payment.getByRole('button',{name:'پررنگ‌کردن متن انتخاب‌شده',exact:true}).click();
    await editor.locator('strong').waitFor();
    await page.getByRole('button',{name:'ارسال درخواست تسویه',exact:true}).click();
    const sent=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/messages'&&request.method()==='POST');
@@ -336,7 +368,38 @@ try{
    await payment.getByText('ارسال شد',{exact:true}).waitFor();
    await panel('پنل مدیر','.admin-shell');
    await page.goto(origin+'/admin/content');
-   await page.locator('.cw').waitFor();
+   const branding=page.locator('.cw-branding');
+   const presets=branding.locator('.cw-branding-presets button');
+   await presets.first().waitFor();
+   assert.deepEqual((await presets.allTextContents()).map(text=>text.trim()),[
+    'لاجوردی و هلویی','نیلی و یاسی','زرشکی و کرم عسلی','سبز کلاسیک','آبی معاصر','بنفش خلاق','آجری گرم',
+   ]);
+   const palette=branding.getByRole('button',{name:'زرشکی و کرم عسلی',exact:true});
+   await palette.click();
+   assert.equal(await palette.getAttribute('aria-pressed'),'true');
+   const preview=branding.locator('.cw-branding-preview');
+   assert.equal(await preview.getAttribute('data-preview-theme'),'light');
+   await preview.getByRole('button',{name:'تیره',exact:true}).click();
+   assert.equal(await preview.getAttribute('data-preview-theme'),'dark');
+   const paletteColor=async key=>(await page.locator('html').evaluate((html,key)=>getComputedStyle(html).getPropertyValue(key),key)).trim().toLowerCase();
+   assert.notEqual(await paletteColor('--primary'),'#87364c','Preview changed the global palette before saving');
+   await branding.getByRole('button',{name:'ذخیرهٔ هویت بصری',exact:true}).click();
+   await branding.getByRole('status').getByText('هویت بصری ذخیره شد.').waitFor();
+   assert.equal(await paletteColor('--primary'),'#87364c');
+   await page.goto(origin);
+   await page.locator('.home-stage').waitFor();
+   assert.equal(await paletteColor('--home-base'),'#421f35');
+   assert.equal(await paletteColor('--home-highlight'),'#f2c98c');
+   await page.getByRole('button',{name:'تغییر حالت روشن و تیره',exact:true}).click();
+   await page.waitForFunction(()=>document.documentElement.classList.contains('dark')&&!document.documentElement.hasAttribute('data-theme-transition'));
+   assert.equal(await paletteColor('--primary'),'#f1a9bb');
+   await page.goto(origin+'/admin');
+   await page.locator('.admin-shell').waitFor();
+   assert.equal(await paletteColor('--background'),'#221922');
+   assert.equal(await paletteColor('--primary'),'#f1a9bb');
+   await page.getByRole('button',{name:/^(حالت روشن|Light mode)$/}).click();
+   await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
+   assert.equal(await paletteColor('--primary'),'#87364c');
    assert.deepEqual(errors,[]);
    console.log(`Passed public, teacher, learner, admin and content studio at ${width}px. Initial CSS: ${homeBytes} bytes.`);
   }finally{await context.close();}

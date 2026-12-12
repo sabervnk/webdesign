@@ -35,7 +35,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
  const selected=options.find(option=>option.value===value)??null;
  const english=dir?dir==='ltr':lang==='en';
  const searchLabel=english?'Search options':'جست‌وجوی گزینه‌ها';
- return <Combobox.Root items={options} value={selected} disabled={disabled} autoHighlight
+ return <Combobox.Root items={options} value={selected} disabled={disabled} modal={false} autoHighlight
   itemToStringLabel={option=>option.label} itemToStringValue={option=>option.value}
   isItemEqualToValue={(option,current)=>option.value===current.value} filter={matchesOption}
   onValueChange={option=>{if(option&&option.value!==value)onValueChange(option.value)}}
@@ -54,7 +54,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
    <ChevronDown size={16} aria-hidden="true"/>
   </Combobox.Trigger>
   <Combobox.Portal container={container}>
-   <Combobox.Positioner align="start" sideOffset={6} className="searchable-select-positioner"
+   <Combobox.Positioner align="start" positionMethod="fixed" sideOffset={6} className="searchable-select-positioner"
     dir={dir??(english?'ltr':'rtl')}>
     <Combobox.Popup className="searchable-select-popup" aria-label={label??searchLabel}
      onKeyDown={event=>{if(event.key==='Enter')event.preventDefault()}}>

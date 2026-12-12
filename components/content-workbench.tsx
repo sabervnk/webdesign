@@ -1,4 +1,5 @@
 'use client';
+import {ThemeToggle} from '@/components/theme-toggle';
 import {SearchableNativeSelect} from '@/components/searchable-select';
 import {DocumentLink} from '@/components/document-link';
 import {NativeImage} from '@/components/native-image';
@@ -8,6 +9,7 @@ import {useEffectEvent,useEffect,useMemo,useState} from 'react';
 import {Search,Palette,Globe,Type,Image as ImageIcon,LayoutTemplate,Check,Save,RotateCcw,Eye,RefreshCw,CheckCircle2,AlertCircle,FileText,SlidersHorizontal,Monitor,Smartphone,ChevronDown} from 'lucide-react';
 import type {CopyValues} from '@/lib/site-copy';
 import {structureContent} from '@/lib/content-structure';
+import {useUpdateSiteCopy} from '@/components/site-copy-provider';
 import {VisualBranding} from '@/components/visual-branding';
 type Item={key:string;fa:string;en:string;area:string;label?:string};
 type Data={catalogue:Item[];values:CopyValues;version:number};
@@ -15,6 +17,7 @@ type Locale='fa'|'en';
 const fieldId=(key:string,locale:Locale)=>key+':'+locale;
 const label=(item:Item)=>item.label||item.fa.trim()||item.en.trim()||'متن بدون عنوان';
 export function ContentWorkbench(){
+ const updateSiteCopy=useUpdateSiteCopy();
  const confirmAction=useSiteConfirmation();
  const [data,setData]=useState<Data|null>(null),[key,setKey]=useState('1yauk8b'),[locale,setLocale]=useState<Locale>('fa'),[page,setPage]=useState('صفحهٔ اصلی'),[section,setSection]=useState('معرفی و تصویر آغازین'),[showDetails,setShowDetails]=useState(false),[query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[drafts,setDrafts]=useState<Record<string,string>>({}),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[status,setStatus]=useState(''),[mobile,setMobile]=useState(false),[ready,setReady]=useState(false);
  const [limit,setLimit]=useState(40);
@@ -46,11 +49,11 @@ export function ContentWorkbench(){
  }
  const preview=active?effective(active,locale):'',brandItem=data?.catalogue.find(x=>x.key==='site.brand'),brand=brandItem?effective(brandItem,locale):'Classer';
  return <div className="cw" dir="rtl">
-  <header className="cw-top"><DocumentLink href="/admin" className="cw-brand"><span><Palette size={22}/></span><div><b>Classer</b><small>CONTENT STUDIO</small></div></DocumentLink><span className="cw-top-divider"/><span className="cw-breadcrumb">مدیریت سایت / استودیوی محتوا</span><div className="cw-top-actions"><DocumentLink className="btn" href="/admin">پنل مدیریت</DocumentLink><DocumentLink className="btn info" href="/" target="_blank" rel="noopener noreferrer"><Eye size={16}/>دیدن سایت</DocumentLink></div></header>
+  <header className="cw-top"><DocumentLink href="/admin" className="cw-brand"><span><Palette size={22}/></span><div><b>Classer</b><small>CONTENT STUDIO</small></div></DocumentLink><span className="cw-top-divider"/><span className="cw-breadcrumb">مدیریت سایت / استودیوی محتوا</span><div className="cw-top-actions"><ThemeToggle lang="fa" className="btn"/><DocumentLink className="btn" href="/admin">پنل مدیریت</DocumentLink><DocumentLink className="btn info" href="/" target="_blank" rel="noopener noreferrer"><Eye size={16}/>دیدن سایت</DocumentLink></div></header>
   <div className="cw-container">
    <section className="cw-intro"><div><span className="cw-eyebrow">کلمات، هویت تجربهٔ شما هستند</span><h1>روایت Classer را بسازید<span>.</span></h1><p>متن‌ها و هویت سایت را پیدا کنید، در دو زبان ویرایش کنید و نتیجه را پیش از ذخیره ببینید.</p></div><div className="cw-intro-mark" aria-hidden="true"><Type size={65}/><span>Fa / En</span></div></section>
    <div className="cw-stats"><div><span>کتابخانهٔ محتوا</span><strong>{structure.entries.filter(x=>!x.detail).length.toLocaleString('fa-IR')}<small> متن قابل ویرایش</small></strong></div><div><span>شخصی‌سازی شده</span><strong>{customized.toLocaleString('fa-IR')}<small> متن با نوشتهٔ شما</small></strong></div><div><span>پیش‌نویس‌های این مرورگر</span><strong>{dirtyIds.length.toLocaleString('fa-IR')}<small> تغییر ذخیره‌نشده</small></strong></div><div className="cw-language-stat"><Globe size={24}/><div><strong>فارسی و English</strong><span>محتوای مستقل برای هر زبان</span></div></div></div>
-   {data&&<VisualBranding data={data} onSaved={({values,version})=>setData(current=>current?{...current,values,version}:current)} onRefresh={load}/>}
+   {data&&<VisualBranding data={data} onSaved={({values,version})=>{setData(current=>current?{...current,values,version}:current);updateSiteCopy(values)}} onRefresh={load}/>}
    <div className="cw-workbench">
     <aside className="cw-sections" aria-label="صفحه‌ها و بخش‌های سایت"><div className="cw-section-title"><LayoutTemplate size={17}/><h2>نقشهٔ محتوای سایت</h2></div><div className="cw-page-list">{structure.pages.map(p=><div key={p} className="cw-page-group"><button type="button" className={'cw-page'+(page===p?' selected':'')} aria-expanded={page===p} onClick={()=>selectSection(p,structure.sections(p)[0])}><LayoutTemplate size={17}/><span>{p}</span><ChevronDown size={15}/></button>{page===p&&<div className="cw-subsections">{structure.sections(p).map(name=><button type="button" key={name} className={section===name?'selected':''} aria-current={section===name?'location':undefined} onClick={()=>selectSection(p,name)}><span>{name}</span><small>{structure.entries.filter(e=>e.page===p&&e.section===name&&(!e.detail||showDetails)).length.toLocaleString('fa-IR')}</small></button>)}</div>}</div>)}</div><label className="cw-details-toggle"><input type="checkbox" checked={showDetails} onChange={e=>setShowDetails(e.target.checked)}/><span>نمایش واژه‌ها و برچسب‌های رابط</span></label><div className="cw-sidebar-note"><Save size={19}/><strong>پیش‌نویس‌های محلی محفوظ‌اند</strong><p>هنگام جابه‌جایی بین صفحه‌ها و بخش‌ها، متن‌های ذخیره‌نشده در این نشست باقی می‌مانند.</p></div></aside>
     <section className="cw-library" aria-label="متن‌های بخش انتخاب‌شده"><div className="cw-library-tools"><nav className="cw-location" aria-label="مسیر محتوا"><span>{page}</span><ChevronDown size={13}/><strong>{section}</strong></nav><h2>{query?'نتایج جست‌وجو':section}<span>{results.length.toLocaleString('fa-IR')}</span></h2><label className="cw-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label="جست‌وجوی همهٔ صفحه‌ها و بخش‌ها" placeholder="جست‌وجو در همهٔ صفحه‌ها…" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="cw-filter"><SlidersHorizontal size={15}/><SearchableNativeSelect aria-label="فیلتر متن‌ها" value={filter} onSearch={setFilterPreview} onChange={e=>setFilter(e.target.value)}><option value="all">همهٔ متن‌ها</option><option value="custom">ویرایش‌شده‌ها</option><option value="draft">پیش‌نویس‌ها</option></SearchableNativeSelect><button className="icon-button" title="تازه‌سازی اطلاعات" aria-label="تازه‌سازی" disabled={loading||busy} onClick={()=>void load()}><RefreshCw size={16}/></button></div></div>
