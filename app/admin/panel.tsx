@@ -1,4 +1,5 @@
 'use client';
+import {TeacherReviews} from '@/components/teacher-reviews';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
@@ -159,6 +160,7 @@ export default function AdminPanel({local,me,superAdmin,displayName}:{local:bool
   {key:'teachers',Icon:GraduationCap,label:t('معلم‌ها','Teachers'),description:t('پرونده و وضعیت حساب هر معلم را بررسی کنید.','Review teaching records and account status.')},
   {key:'learners',Icon:BookOpen,label:t('پروندهٔ زبان‌آموزان','Learner records'),description:t('پرونده، معلم و سابقهٔ تسویهٔ زبان‌آموزان را ببینید.','Find learner records, teachers and payment history.')},
   {key:'users',Icon:Users,label:t('کاربران و دسترسی‌ها','Users & access'),description:t('حساب‌های ورود و دسترسی کاربران را مدیریت کنید.','Manage sign-in accounts and user access.')},
+  {key:'reviews',Icon:Inbox,label:t('نظرات معلم‌ها','Teacher reviews'),description:t('نظر شاگرد و پاسخ معلم را برای انتشار بررسی کنید.','Approve learner reviews and teacher replies before publication.')},
   {key:'finance',Icon:Wallet,label:t('شهریه و سهم‌ها','Fees & commissions'),description:t('شهریه و سهم‌ها را بر اساس معلم، ارز و وضعیت تسویه بررسی کنید.','Review fees and shares by teacher, currency and payment status.')},
  ] as const;
  const current=sections.find(section=>section.key===requested)??sections[0],tab=current.key;
@@ -227,7 +229,7 @@ export default function AdminPanel({local,me,superAdmin,displayName}:{local:bool
     {tab==='overview'?<><AdminOverview lang={lang} onNavigate={navigate}/><ClassroomSettings/></>:
      tab==='users'?<Accounts key={params.get('role')??''} initialRole={params.get('role')==='student'?'student':''} me={me} superAdmin={superAdmin} teachers={directory.items} error={directory.error} lang={lang} initialAccount={params.get('account')??''} initialTeacher={params.get('teacher')??''} initialStudent={params.get('student')??''} profileOnly={params.get('profile')==='1'}/>:
      tab==='teachers'||tab==='learners'?<AdminDirectory lang={lang} key={tab} view={tab} teachers={directory.items} teacherError={directory.error} initialTeacher={params.get('teacher')??''} initialLearner={params.get('student')??''} superAdmin={superAdmin}/>:
-     tab==='finance'?<AdminFinance lang={lang}/>:<AdminInbox key={requestStatus+'|'+requestSearch} lang={lang} initialStatus={requestStatus} initialSearch={requestSearch}/>}
+     tab==='reviews'?<TeacherReviews lang={lang} mode="admin"/>:tab==='finance'?<AdminFinance lang={lang}/>:<AdminInbox key={requestStatus+'|'+requestSearch} lang={lang} initialStatus={requestStatus} initialSearch={requestSearch}/>}
    </div>
   </div>
  </main>;

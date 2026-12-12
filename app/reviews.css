@@ -1,0 +1,37 @@
+.teacher-reviews{display:grid;gap:16px;margin-block:24px;min-inline-size:0;color:var(--foreground)}
+.review-section-head,.review-card-head,.review-actions,.review-metadata,.review-rating,.review-composer-rating{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.review-section-head{justify-content:space-between}
+.review-section-head h2,.review-composer h3{font-weight:750;font-size:1.12rem}
+.review-section-head p,.review-composer p,.review-metadata,.review-identity span,.review-card-status,.review-reply small{color:var(--muted-foreground);font-size:.84rem}
+.review-stack{display:grid;gap:14px}
+.teacher-review-card,.review-composer,.review-empty{background:var(--card);border:1px solid var(--border);border-radius:18px;padding:clamp(15px,3vw,23px);min-inline-size:0}
+.teacher-review-card,.review-composer{display:grid;gap:14px;animation:classer-review-in 280ms cubic-bezier(.2,.7,.3,1) both}
+.review-avatar{display:grid;place-items:center;inline-size:48px;block-size:48px;border-radius:16px;overflow:hidden;background:var(--muted);flex:none}
+.review-avatar img{width:100%;height:100%;object-fit:cover}
+.review-identity{display:grid;gap:2px;flex:1}
+.review-metadata{gap:7px 12px}
+.review-course-tag{display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border-radius:99px;background:var(--muted);color:var(--foreground);font-weight:650}
+.review-course-tag[data-ongoing=true]{background:color-mix(in srgb,var(--primary) 14%,var(--card));color:var(--primary)}
+.review-body,.review-reply{overflow-wrap:anywhere;line-height:1.95}
+.review-card-status{display:flex;gap:9px;flex-wrap:wrap}.review-card-status:empty{display:none}
+.review-reply{margin-inline-start:clamp(10px,4vw,27px);border-inline-start:3px solid var(--primary);background:var(--muted);border-radius:12px;padding:12px 15px}
+.review-reply>div:first-child{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block-end:5px}.review-reply>div:first-child svg{color:var(--primary)}
+.review-composer{background:var(--background)}
+.review-stars{display:inline-flex;gap:3px;color:var(--muted-foreground);user-select:none}
+.review-stars[data-editable=true]{touch-action:none;cursor:pointer;min-block-size:44px;align-items:center}
+.review-stars svg{transition:transform 160ms,fill 160ms,color 160ms;stroke-width:1.5}
+.review-stars svg[data-filled=true]{color:#8a590e;fill:#f1bf51;transform:scale(1.05)}
+.dark .review-stars svg[data-filled=true]{color:#f3c468;fill:#f3c468}
+.review-rating-number{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted-foreground)}
+.review-rating-number b{color:var(--foreground)}
+.review-rating:focus-within .review-stars[data-editable=true]{outline:2px solid var(--primary);outline-offset:3px;border-radius:5px}
+.review-actions{gap:8px;margin-top:3px}.review-feedback{color:var(--foreground)}
+.teacher-tiles.directory-tiles.is-list{grid-template-columns:minmax(0,1fr)}
+.directory-tiles.is-list .teacher-tile{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.45fr);align-items:center;column-gap:22px}
+.directory-tiles.is-list .teacher-tile-head{grid-column:1}.directory-tiles.is-list .teacher-price{grid-column:2;grid-row:1 / span 3;margin:0;padding:0;border:0}
+.teacher-rating-summary{display:inline-flex;align-items:center;gap:5px;color:var(--foreground);font-size:.84rem}
+@keyframes classer-review-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){.directory-tiles.is-list .teacher-tile{display:block}.directory-tiles.is-list .teacher-price{margin-top:12px}.review-card-head{gap:8px}}
+@media(prefers-reduced-motion:reduce){.review-stars svg,.teacher-review-card,.review-composer{animation:none;transition:none}}
+.directory-results-head>div{flex-wrap:wrap}
+@media(max-width:640px){.directory-results-head{align-items:flex-start;flex-direction:column}.directory-results-head>div{gap:8px;width:100%}.review-section-head .search-field{max-width:none;width:100%}}

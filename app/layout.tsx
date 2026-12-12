@@ -5,6 +5,7 @@ import {SiteCopyProvider} from '@/components/site-copy-provider';
 import {AutomaticTranslation} from '@/components/automatic-translation';
 import './globals.css';
 import './public.css';
+import './reviews.css';
 import './admin-design.css';
 import './profile-layout.css';
 import './messaging-security.css';
