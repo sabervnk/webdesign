@@ -1,5 +1,5 @@
 type Range = {offset: number; length: number};
-type Input = ArrayBuffer | ArrayBufferView<ArrayBuffer> | ReadableStream<Uint8Array>;
+type Input = ArrayBuffer | ArrayBufferView | ReadableStream<Uint8Array>;
 type PutOptions = {httpMetadata?: {contentType?: string}};
 
 export function durableFileStore(namespace: DurableObjectNamespace) {
@@ -9,7 +9,10 @@ export function durableFileStore(namespace: DurableObjectNamespace) {
    url.searchParams.set('offset', String(range.offset));
    url.searchParams.set('length', String(range.length));
   }
-  return namespace.get(namespace.idFromName(key)).fetch(url.toString(), {method, body});
+  const requestBody = ArrayBuffer.isView(body)
+   ? new Uint8Array(new Uint8Array(body.buffer, body.byteOffset, body.byteLength))
+   : body;
+  return namespace.get(namespace.idFromName(key)).fetch(url.toString(), {method, body:requestBody});
  }
 
  async function read(key: string, method: 'GET' | 'HEAD', range?: Range) {

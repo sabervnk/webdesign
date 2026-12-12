@@ -4,7 +4,7 @@ const chunkBytes = 1024 * 1024;
 const maxBytes = 50 * chunkBytes;
 const graceMs = 15 * 60 * 1000;
 
-export class ClasserFiles extends DurableObject {
+export class ClasserFiles extends DurableObject<unknown> {
  constructor(ctx: DurableObjectState, env: unknown) {
   super(ctx, env);
   this.sql.exec('CREATE TABLE IF NOT EXISTS versions (id TEXT PRIMARY KEY, size INTEGER, created INTEGER, expires INTEGER)');
@@ -87,7 +87,8 @@ export class ClasserFiles extends DurableObject {
    if (used) this.sql.exec('INSERT INTO chunks VALUES (?, ?, ?)', version, position, chunk.buffer.slice(0, used));
    this.ctx.storage.transactionSync(() => {
     this.sql.exec('UPDATE versions SET expires = ? WHERE expires IS NULL', Date.now() + graceMs);
-    this.sql.exec('UPDATE versions SET size = ?, created = ?, expires = NULL WHERE id = ?', size, Date.now(), version);
+    const saved = this.sql.exec('UPDATE versions SET size = ?, created = ?, expires = NULL WHERE id = ?', size, Date.now(), version);
+    if (saved.rowsWritten !== 1) throw Error('The Classer upload expired before it finished.');
    });
    return new Response(null, {status: 204});
   } finally {
