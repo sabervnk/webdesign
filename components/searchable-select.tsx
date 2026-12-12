@@ -20,7 +20,8 @@ function searchKey(text: string) {
 function matchesOption(option: SearchOption, query: string) {
  const aliases=isTeachingLanguage(option.value)?languages[option.value]:[];
  const key=searchKey(query);
- return [option.label,option.value,...aliases].some(text=>searchKey(text).includes(key));
+ return [option.label,...aliases].some(text=>searchKey(text).includes(key))
+  || (aliases.length>0&&searchKey(option.value)===key);
 }
 
 export function SearchableSelect({options,value,onValueChange,onSearch,id,label,labelledBy,disabled,required,dir,className,style,validationId}:{
