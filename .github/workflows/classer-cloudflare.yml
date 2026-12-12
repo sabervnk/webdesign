@@ -1,0 +1,52 @@
+name: Deploy Classer Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Classer deployment to release
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: classer-worker-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.target == 'staging' || (inputs.target == 'production' && github.ref == 'refs/heads/main')
+    environment: classer-${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: npm run install:ci
+      - name: Build and test the selected release
+        env:
+          CLASSER_DEPLOY_TARGET: ${{ inputs.target }}
+          CLASSER_ORIGIN: ${{ vars.CLASSER_ORIGIN }}
+          CLASSER_D1_ID: ${{ vars.CLASSER_D1_ID }}
+          CLASSER_OWNER_ID: ${{ vars.CLASSER_OWNER_ID }}
+        run: |
+          bash scripts/sites-env.sh -- npx --no-install vinext build
+          node --test tests/standalone-worker.mjs
+          npx --no-install wrangler deploy --dry-run --config dist/server/wrangler.json
+      - name: Deploy the verified Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --no-install wrangler deploy --config dist/server/wrangler.json

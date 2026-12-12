@@ -16,3 +16,12 @@ jobs:
       - run: npm test
       - run: npx --no-install tsc --noEmit
       - run: npm run lint -- --max-warnings 0
+      - name: Verify the standalone Cloudflare Worker
+        env:
+          CLASSER_DEPLOY_TARGET: staging
+          CLASSER_ORIGIN: https://classer-staging.fixture.workers.dev
+          CLASSER_D1_ID: 00000000-0000-4000-8000-000000000001
+        run: |
+          bash scripts/sites-env.sh -- npx --no-install vinext build
+          node --test tests/standalone-worker.mjs
+          npx --no-install wrangler deploy --dry-run --config dist/server/wrangler.json
