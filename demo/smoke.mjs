@@ -35,7 +35,17 @@ try{
    const language=page.locator('#hero-language');
    await language.click();
    const optionSearch=page.getByPlaceholder('جست‌وجوی گزینه‌ها…',{exact:true});
-   await optionSearch.fill('عربي');
+   try{
+    await optionSearch.fill('عربي',{timeout:5000});
+   }catch(error){
+    const state=await language.evaluate(button=>({
+     expanded:button.getAttribute('aria-expanded'),
+     popups:[...document.querySelectorAll('.searchable-select-popup')].map(popup=>({
+      bounds:popup.getBoundingClientRect().toJSON(),text:popup.textContent?.slice(0,140),
+     })),
+    }));
+    throw new Error('Home language search did not open: '+JSON.stringify({width,state,errors}),{cause:error});
+   }
    await page.getByRole('option',{name:'عربی',exact:true}).waitFor();
    assert.equal(await page.getByRole('option').count(),1);
    await optionSearch.fill('zzzzzz');

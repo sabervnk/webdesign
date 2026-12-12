@@ -30,7 +30,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
  dir?: string; className?: string; style?: ComponentProps<'button'>['style']; validationId?: string;
 }) {
  const [lang]=useBrowserPreference('mahela-language','fa','en');
- const [container,setContainer]=useState<HTMLElement|null>(null);
+ const [container,setContainer]=useState<HTMLElement>();
  const trigger=useRef<HTMLButtonElement>(null);
  const selected=options.find(option=>option.value===value)??null;
  const english=dir?dir==='ltr':lang==='en';
@@ -40,7 +40,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
   isItemEqualToValue={(option,current)=>option.value===current.value} filter={matchesOption}
   onValueChange={option=>{if(option&&option.value!==value)onValueChange(option.value)}}
   onOpenChange={open=>{
-   if(open)setContainer(trigger.current?.closest<HTMLElement>('[role="dialog"], dialog')??null);
+   if(open)setContainer(trigger.current?.closest<HTMLElement>('[role="dialog"], dialog')??undefined);
    else onSearch?.(null);
   }}
   onInputValueChange={(query,details)=>{
