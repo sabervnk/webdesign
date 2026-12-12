@@ -1,3 +1,4 @@
+import {demoTeacherReviews} from './reviews';
 import {brandingError,brandingKeys,brandPalette,validColor,type BrandColorKey} from '../../lib/site-branding';
 import {z} from 'zod';
 import type {CopyValues} from '../../lib/site-copy';
@@ -106,6 +107,7 @@ function bytesBase64(bytes:Uint8Array){let text='';for(let i=0;i<bytes.length;i+
 export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promise<Response>{
  try{
  const url=new URL(request.url),p=url.pathname,method=request.method;
+ if(p==='/api/teacher-reviews')return demoTeacherReviews(request,s,account(s),blobs);
  const isJson=request.headers.get('content-type')?.includes('application/json');
  const b=demoBody.parse(method!=='GET'&&method!=='HEAD'&&isJson?await request.json():{});
  const a=account(s),id=owner(s,url,b);
