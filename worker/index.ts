@@ -75,3 +75,5 @@ const worker = {
 };
 
 export default worker;
+
+export { ClasserFiles } from './classer-files';

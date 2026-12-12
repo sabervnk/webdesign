@@ -34,7 +34,8 @@ export function cloudflareWorkerConfig(settings: NodeJS.ProcessEnv) {
   ...(target === 'production' ? { routes: [{ pattern: url.hostname, custom_domain: true }] } : {}),
   keep_vars: true,
   d1_databases: [{ binding: 'DB', database_name: name, database_id: databaseId }],
-  r2_buckets: [{ binding: 'BUCKET', bucket_name: name }],
+  durable_objects: { bindings: [{ name: 'CLASSER_FILES', class_name: 'ClasserFiles' }] },
+  migrations: [{ tag: 'files-v1', new_sqlite_classes: ['ClasserFiles'] }],
   vars: { CLASSER_ORIGIN: origin, CLASSER_OWNER_ID: ownerId ?? '' },
  };
 }

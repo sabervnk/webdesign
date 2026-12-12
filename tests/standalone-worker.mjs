@@ -6,6 +6,7 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {authCaptcha} from './fixtures/captcha.mjs';
 import {hashPassword} from '../lib/server/password.ts';
 
+const durableObject = {className:'ClasserFiles',useSQLite:true};
 const origin='https://classer-staging.fixture.workers.dev';
 const ownerId='fixture-local-owner';
 
@@ -15,7 +16,7 @@ test('standalone Worker uses local accounts and checks the configured origin',as
   name:'app',modules:[...['index.js',...modules.filter(path=>path!=='index.js')].map(path=>({type:'ESModule',path:'dist/server/'+path}))],
   compatibilityDate:'2026-05-15',compatibilityFlags:['nodejs_compat'],
   bindings:{CLASSER_ORIGIN:origin,CLASSER_OWNER_ID:ownerId},
-  d1Databases:['DB'],r2Buckets:['BUCKET'],serviceBindings:{ASSETS:()=>new Response(null,{status:404})}
+  d1Databases:['DB'],durableObjects:{CLASSER_FILES:durableObject},serviceBindings:{ASSETS:()=>new Response(null,{status:404})}
  }]}));
  try{
   const db=await mf.getD1Database('DB');
@@ -51,6 +52,23 @@ test('standalone Worker uses local accounts and checks the configured origin',as
    assert.equal(overview.status,200);
    assert.equal((await overview.json()).superAdmin,superAdmin);
   }
+
+  const namespace=await mf.getDurableObjectNamespace('CLASSER_FILES');
+  const file=namespace.get(namespace.idFromName('fixture/test.bin'));
+  const url='https://classer-files.internal/';
+  const data=new Uint8Array(1024*1024+128).map((_,index)=>index%251);
+  assert.equal((await file.fetch(url,{method:'PUT',body:data})).status,204);
+  const partial=await file.fetch(url+'?offset=1048500&length=180');
+  assert.deepEqual(new Uint8Array(await partial.arrayBuffer()),data.slice(1048500,1048680));
+  assert.equal((await file.fetch(url+'?offset=9999999&length=1')).status,416);
+  const firstDownload=await file.fetch(url);
+  assert.equal((await file.fetch(url,{method:'HEAD'})).headers.get('content-length'),String(data.length));
+  const updated=new Uint8Array([1,2,3]);
+  await file.fetch(url,{method:'PUT',body:updated});
+  assert.deepEqual(new Uint8Array(await firstDownload.arrayBuffer()),data);
+  assert.deepEqual(new Uint8Array(await (await file.fetch(url)).arrayBuffer()),updated);
+  assert.equal((await file.fetch(url,{method:'DELETE'})).status,204);
+  assert.equal((await file.fetch(url)).status,404);
  }finally{
   await mf.dispose();
  }
