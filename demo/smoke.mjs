@@ -48,7 +48,23 @@ try{
    await page.getByRole('alertdialog').press('Escape');
    await hold.waitFor({state:'detached'});
    const language=page.locator('#hero-language');
+   await language.scrollIntoViewIfNeeded();
+   const pageGeometry=()=>page.evaluate(()=>{
+    const root=document.documentElement;
+    const trigger=document.getElementById('hero-language').getBoundingClientRect();
+    return {scrollY:window.scrollY,clientWidth:root.clientWidth,scrollWidth:root.scrollWidth,
+     left:trigger.left,top:trigger.top,bodyOverflow:getComputedStyle(document.body).overflowY,
+     rootOverflow:getComputedStyle(root).overflowY};
+   });
+   const beforeMenu=await pageGeometry();
    await language.click();
+   const popup=page.locator('.searchable-select-popup');
+   await popup.waitFor();
+   assert.deepEqual(await pageGeometry(),beforeMenu,'Opening the language menu moved or locked the page');
+   assert.ok(await popup.evaluate(element=>{
+    const rect=element.getBoundingClientRect();
+    return rect.left>=-1&&rect.right<=window.innerWidth+1&&rect.top>=-1&&rect.bottom<=window.innerHeight+1;
+   }),'Language menu escaped the viewport');
    const optionSearch=page.getByPlaceholder('جست‌وجوی گزینه‌ها…',{exact:true});
    try{
     await optionSearch.fill('عربي',{timeout:5000});
@@ -68,6 +84,7 @@ try{
    await optionSearch.fill('Arabic');
    await optionSearch.press('Enter');
    await language.getByText('عربی',{exact:true}).waitFor();
+   assert.deepEqual(await pageGeometry(),beforeMenu,'Selecting a language moved or locked the page');
    const homeCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    const homeBytes=(await Promise.all(homeCss.map(url=>readFile(resolve(root,'.'+new URL(url).pathname))))).reduce((sum,css)=>sum+css.length,0);
    assert.ok(homeBytes>0 && homeBytes<430000,`Home CSS was ${homeBytes} bytes`);
