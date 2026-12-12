@@ -1,4 +1,5 @@
 'use client';
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import Link from 'next/link';
 
 import {useSiteConfirmation} from '@/components/site-confirmation';
@@ -126,6 +127,8 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
  const {t,number,genderName,percent}=directoryLabels(lang);
  const [finance,setFinance]=useState<FinanceTeacher[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  const [search,setSearch]=useState(''),[owner,setOwner]=useState(view==='learners'?initialTeacher:''),[level,setLevel]=useState(''),[gender,setGender]=useState(''),[language,setLanguage]=useState(''),[status,setStatus]=useState('');
+ const [preview,setPreview]=useState<{field:'owner'|'level'|'gender'|'language'|'status';values:string[]}|null>(null);
+ const previewField=(field:'owner'|'level'|'gender'|'language'|'status')=>(values:string[]|null)=>setPreview(values?{field,values}:null);
  const [open,setOpen]=useState(view==='teachers'?initialTeacher:initialLearner?initialTeacher+':'+initialLearner:'');
  const reload=useCallback(async(signal?:AbortSignal)=>{
   try{
@@ -140,16 +143,21 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
  const financeByTeacher=useMemo(()=>new Map(finance.map(item=>[item.id,item])),[finance]);
  const rows=useMemo(()=>{
   const query=searchKey(search);
+  const selections={owner,level,gender,language,status};
+  function accepts(field:keyof typeof selections,value:string|string[]|undefined){
+   const candidates=preview?.field===field?preview.values:[selections[field]];
+   return candidates.includes('')||(Array.isArray(value)?value.some(item=>candidates.includes(item)):value!==undefined&&candidates.includes(value));
+  }
   return teachers.flatMap<DirectoryRow>(teacher=>{
    const accountStatus=teacher.active===0?'suspended':!teacher.hasAccount?'unlinked':'active';
    const ledger=financeByTeacher.get(teacher.id);
    if(view==='teachers'){
     const matches=(!query||searchKey([teacher.name,teacher.email,teacher.phone,teacher.city,teacher.headline].join(' ')).includes(query))
-     &&(!gender||genderGroup(teacher.gender)===gender)&&(!language||teacher.languages?.includes(language as TeachingLanguage))
-     &&(!level||ledger?.students.some(student=>student.level===level))&&(!status||accountStatus===status);
+     &&accepts('gender',genderGroup(teacher.gender))&&accepts('language',teacher.languages)
+     &&accepts('level',ledger?.students.map(student=>student.level))&&accepts('status',accountStatus);
     return matches?[{key:teacher.id,teacher,ledger,student:undefined,sessions:ledger?.sessions.filter(billable)??[],status:accountStatus}]:[];
    }
-   if(owner&&owner!==teacher.id||!ledger)return [];
+   if(!accepts('owner',teacher.id)||!ledger)return [];
    const byStudent=new Map<string,FinanceSession[]>();
    for(const session of ledger.sessions){
     if(!billable(session))continue;
@@ -158,14 +166,14 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
     else byStudent.set(session.studentId,[session]);
    }
    return ledger.students.filter(student=>
-    (!query||searchKey([student.name,student.email,student.phone,teacher.name,teacher.headline].join(' ')).includes(query))&&(!level||student.level===level)
-    &&(!gender||genderGroup(student.gender)===gender)&&(!language||student.language===language)
-    &&(!status||status===(student.suspended?'suspended':'active'))
+    (!query||searchKey([student.name,student.email,student.phone,teacher.name,teacher.headline].join(' ')).includes(query))&&accepts('level',student.level)
+    &&accepts('gender',genderGroup(student.gender))&&accepts('language',student.language)
+    &&accepts('status',student.suspended?'suspended':'active')
    ).map(student=>({key:teacher.id+':'+student.id,teacher,ledger,student,sessions:byStudent.get(student.id)??[],status:student.suspended?'suspended':'active'}));
   });
- },[financeByTeacher,gender,language,level,owner,search,status,teachers,view]);
+ },[financeByTeacher,gender,language,level,owner,preview,search,status,teachers,view]);
 
- const page=usePagination(rows.length,[search,owner,level,gender,language,status].join('|'),rows.findIndex(row=>row.key===(view==='teachers'?initialTeacher:initialTeacher+':'+initialLearner)));
+ const page=usePagination(rows.length,[search,owner,level,gender,language,status,preview?.field,...(preview?.values??[])].join('|'),rows.findIndex(row=>row.key===(view==='teachers'?initialTeacher:initialTeacher+':'+initialLearner)));
  const learners=view==='learners',failure=teacherError||error;
  const filtered=Boolean(search.trim()||owner||level||gender||language||status);
  function clearFilters(){setSearch('');setOwner('');setLevel('');setGender('');setLanguage('');setStatus('')}
@@ -177,11 +185,11 @@ export function AdminDirectory({view,teachers,teacherError,initialTeacher,initia
   <div className="panel-body">
    <div className="admin-directory-filters list-sticky-tools">
     <label className="field admin-directory-search">{t("جست‌وجو","Search")}<SearchInput value={search} onChange={event=>setSearch(event.target.value)} placeholder={learners?t("نام زبان‌آموز یا معلم","Learner or teacher name"):t("نام، تخصص یا اطلاعات تماس","Name, specialty, or contact details")}/></label>
-    {learners&&<label className="field">{t("معلم","Teacher")}<select value={owner} onChange={event=>setOwner(event.target.value)}><option value="">{t("همهٔ معلم‌ها","All teachers")}</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</select></label>}
-    <label className="field">{learners?t("سطح","Level"):t("سطح زبان‌آموزان","Learner level")}<select value={level} onChange={event=>setLevel(event.target.value)}><option value="">{t("همهٔ سطوح","All levels")}</option>{levels.map(value=><option key={value}>{value}</option>)}</select></label>
-    <label className="field">{t("جنسیت","Gender")}<select value={gender} onChange={event=>setGender(event.target.value)}><option value="">{t("همه","All")}</option>{(learners?['female','male','unspecified']:['female','male','other','unspecified']).map(value=><option key={value} value={value}>{genderName(value)}</option>)}</select></label>
-    <label className="field">{learners?t("زبان کلاس","Class language"):t("زبان تدریس","Teaching language")}<select value={language} onChange={event=>setLanguage(event.target.value)}><option value="">{t("همهٔ زبان‌ها","All languages")}</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][lang==='fa'?0:1]}</option>)}</select></label>
-    <label className="field">{t("وضعیت","Status")}<select value={status} onChange={event=>setStatus(event.target.value)}><option value="">{t("همه","All")}</option><option value="active">{t("فعال","Active")}</option><option value="suspended">{t("تعلیق‌شده","Suspended")}</option>{!learners&&<option value="unlinked">{t("بدون حساب ورود","No login account")}</option>}</select></label>
+    {learners&&<label className="field">{t("معلم","Teacher")}<SearchableNativeSelect value={owner} onSearch={previewField('owner')} onChange={event=>setOwner(event.target.value)}><option value="">{t("همهٔ معلم‌ها","All teachers")}</option>{teachers.map(teacher=><option key={teacher.id} value={teacher.id}>{teacher.name}</option>)}</SearchableNativeSelect></label>}
+    <label className="field">{learners?t("سطح","Level"):t("سطح زبان‌آموزان","Learner level")}<SearchableNativeSelect value={level} onSearch={previewField('level')} onChange={event=>setLevel(event.target.value)}><option value="">{t("همهٔ سطوح","All levels")}</option>{levels.map(value=><option key={value}>{value}</option>)}</SearchableNativeSelect></label>
+    <label className="field">{t("جنسیت","Gender")}<SearchableNativeSelect value={gender} onSearch={previewField('gender')} onChange={event=>setGender(event.target.value)}><option value="">{t("همه","All")}</option>{(learners?['female','male','unspecified']:['female','male','other','unspecified']).map(value=><option key={value} value={value}>{genderName(value)}</option>)}</SearchableNativeSelect></label>
+    <label className="field">{learners?t("زبان کلاس","Class language"):t("زبان تدریس","Teaching language")}<SearchableNativeSelect value={language} onSearch={previewField('language')} onChange={event=>setLanguage(event.target.value)}><option value="">{t("همهٔ زبان‌ها","All languages")}</option>{languageCodes.map(code=><option key={code} value={code}>{languages[code][lang==='fa'?0:1]}</option>)}</SearchableNativeSelect></label>
+    <label className="field">{t("وضعیت","Status")}<SearchableNativeSelect value={status} onSearch={previewField('status')} onChange={event=>setStatus(event.target.value)}><option value="">{t("همه","All")}</option><option value="active">{t("فعال","Active")}</option><option value="suspended">{t("تعلیق‌شده","Suspended")}</option>{!learners&&<option value="unlinked">{t("بدون حساب ورود","No login account")}</option>}</SearchableNativeSelect></label>
    </div>
    {failure?<p role="alert" className="form-error">{localizedApiMessage(failure,lang)}</p>:loading?<p role="status">{t("در حال دریافت پرونده‌ها…","Loading records…")}</p>:!rows.length?<div className="admin-directory-empty">{filtered?t("پرونده‌ای با این فیلترها پیدا نشد.","No records match these filters."):t("هنوز پرونده‌ای ثبت نشده است.","No records yet.")}{filtered&&<button type="button" className="btn" onClick={clearFilters}>{t("پاک‌کردن فیلترها","Clear filters")}</button>}</div>:<>
     <ul className="admin-directory-list">

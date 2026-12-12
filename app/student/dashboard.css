@@ -122,7 +122,7 @@
 .learner-schedule-toolbar{justify-content:space-between;margin-block-end:10px}
 .learner-calendar-nav strong{font-size:.88rem}
 .learner-filter{display:flex;align-items:center;gap:5px;font-size:.8rem}
-.learner-filter select{min-block-size:41px;border:1px solid var(--border);border-radius:8px;padding:5px 8px;background:var(--card);color:var(--foreground)}
+.learner-filter :is(select,.searchable-select){min-block-size:41px;border:1px solid var(--border);border-radius:8px;padding:5px 8px;background:var(--card);color:var(--foreground)}
 .learner-calendar{border:1px solid var(--border);border-radius:12px;overflow:hidden}
 .learner-calendar-grid,.learner-calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .learner-calendar-weekdays{background:var(--muted);font-size:clamp(.65rem,1.3vw,.8rem);text-align:center}
@@ -163,10 +163,10 @@
 @media(max-width:680px){
  .learner-lesson>.student-cancel-session{min-block-size:44px}
 }
-.learner-dashboard :is(button,a,select):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.learner-dashboard :is(button,a,:is(select,.searchable-select)):focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .learner-calendar-grid button:focus-visible{outline-offset:-3px}
 .learner-files .classroom-file{margin-block:0}
-.learner-files .classroom-material-filter select{border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-block-size:42px;background:var(--card)}
+.learner-files .classroom-material-filter :is(select,.searchable-select){border:1px solid var(--border);border-radius:8px;padding:8px 10px;min-block-size:42px;background:var(--card)}
 @media(max-width:860px){
  .learner-layout{grid-template-columns:minmax(0,1fr);gap:12px}
  .learner-navigation{position:relative;inset-block-start:auto}
@@ -306,7 +306,7 @@
  display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:9px 12px;
  padding:9px 12px;background:var(--learner-surface);border:1px solid var(--border);border-radius:12px;
 }
-.learner-files .classroom-material-filter select{inline-size:100%;min-inline-size:0}
+.learner-files .classroom-material-filter :is(select,.searchable-select){inline-size:100%;min-inline-size:0}
 .learner-profile-access{display:grid;gap:8px;padding-block-start:12px;border-block-start:1px solid var(--border)}
 .learner-profile-access h3{margin:0;font-size:1rem}
 .learner-profile :is(.btn,.learner-profile-contact button){min-block-size:44px}

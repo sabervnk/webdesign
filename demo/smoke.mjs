@@ -32,6 +32,18 @@ try{
    page.on('pageerror',error=>errors.push(error.message));
    await page.goto(origin);
    await page.locator('.public-site').waitFor();
+   const language=page.locator('#hero-language');
+   await language.click();
+   const optionSearch=page.getByRole('combobox',{name:'جست‌وجوی گزینه‌ها',exact:true}).filter({visible:true}).last();
+   await optionSearch.fill('عربي');
+   await page.getByRole('option',{name:'عربی',exact:true}).waitFor();
+   assert.equal(await page.getByRole('option').count(),1);
+   await optionSearch.fill('zzzzzz');
+   await page.getByText('گزینه‌ای پیدا نشد',{exact:true}).waitFor();
+   await optionSearch.fill('Arabic');
+   await optionSearch.press('ArrowDown');
+   await optionSearch.press('Enter');
+   await language.getByText('عربی',{exact:true}).waitFor();
    const homeCss=await page.locator('link[rel=stylesheet]').evaluateAll(links=>links.map(link=>link.href));
    const homeBytes=(await Promise.all(homeCss.map(url=>readFile(resolve(root,'.'+new URL(url).pathname))))).reduce((sum,css)=>sum+css.length,0);
    assert.ok(homeBytes>0 && homeBytes<430000,`Home CSS was ${homeBytes} bytes`);
@@ -112,7 +124,7 @@ try{
    await learnerView('درخواست تک‌جلسه');
    await learnerView('پیگیری ثبت‌نام','درخواست‌های کلاس من');
    await learnerView('فایل‌های آموزشی');
-   await page.locator('.learner-files select').waitFor();
+   await page.locator('.learner-files .searchable-select').waitFor();
    await learnerView('شهریه و پرداخت‌ها');
    await page.getByRole('button',{name:'تسویه‌شده',exact:true}).click();
    assert.ok(await page.locator('.learner-fees tbody tr').count()>0);

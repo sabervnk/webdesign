@@ -1,4 +1,5 @@
 'use client';
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {useState} from 'react';
@@ -103,10 +104,10 @@ export function LibraryOrganizeDialog({action,folders,lang,busy,error,onClose,on
    <form onSubmit={event=>{event.preventDefault();if(!busy)submit()}}>
     {nameMode&&<label className="field"><span>{t('نام','Name')}</span><input autoComplete="off" autoFocus required maxLength={160} dir="auto" value={name}
      disabled={busy} onChange={event=>setName(event.target.value)}/></label>}
-    {moveMode&&<label className="field"><span>{t('پوشهٔ مقصد','Destination folder')}</span><select value={destination} disabled={busy} onChange={event=>setDestination(event.target.value)}>
+    {moveMode&&<label className="field"><span>{t('پوشهٔ مقصد','Destination folder')}</span><SearchableNativeSelect value={destination} disabled={busy} onChange={event=>setDestination(event.target.value)}>
      <option value="">{t('ریشهٔ کتابخانه','Library root')}</option>
      {options.map(option=><option key={option.id} value={option.id}>{option.path}</option>)}
-    </select></label>}
+    </SearchableNativeSelect></label>}
     {error&&<p className="form-error" role="alert">{error}</p>}
     <div className="actions">
      <button type="submit" className={'btn '+(action.kind==='deleteFolder'?'library-remove':'primary')} disabled={busy||(nameMode&&!name.trim())}>

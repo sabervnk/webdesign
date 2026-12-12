@@ -1,5 +1,6 @@
 'use client';
 
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {FileText,FolderOpen,Send,Upload} from 'lucide-react';
 import {ClassroomFileCard} from './classroom-file-card';
@@ -101,11 +102,11 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
    </label>}
    {!sessionId&&data.fileSessions.length>0&&<label className="field classroom-material-filter">
     <span>{t('نمایش فایل‌های جلسه','Filter files by class')}</span>
-    <select value={effectiveFilter} onChange={event=>{setFilter(event.target.value);setPlaying('');setRemoving('')}}>
+    <SearchableNativeSelect value={effectiveFilter} onChange={event=>{setFilter(event.target.value);setPlaying('');setRemoving('')}}>
      <option value="">{t('همهٔ فایل‌ها','All files')}</option>
      {data.files.some(file=>!file.sessionId)&&<option value="general">{t('فایل‌های عمومی شاگرد','General student files')}</option>}
      {data.fileSessions.map(session=><option key={session.id} value={session.id}>{timeLabel(session)}</option>)}
-    </select>
+    </SearchableNativeSelect>
    </label>}
    {sessionTeacher&&<>
     <div className="session-material-list-title">

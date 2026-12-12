@@ -34,7 +34,7 @@ import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpe
 import {SidebarProvider,Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupContent,SidebarMenu,SidebarMenuItem,SidebarMenuButton,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Dialog,DialogClose,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
-import {Select,SelectContent,SelectItem,SelectTrigger,SelectValue} from '@/components/ui/select';
+import {SearchableSelect} from '@/components/searchable-select';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from '@/components/ui/table';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -74,7 +74,7 @@ function Avatar({student,gender,large=false,photo}:{student?:Student,gender?:str
  const safePhoto=photo&&/^\/api\/photo\?v=\d+$/.test(photo)?photo:undefined;
  return <span className={`avatar tone-${student?.tone||0} ${large?'large':''}`}><ProfileAvatar gender={student?.gender??gender} photo={safePhoto}/></span>
 }
-function Choice({value,onChange,options,id,label}:{value:string,onChange:(v:string)=>void,options:readonly (readonly [string,string])[],id?:string,label?:string}){const {lang}=useL();return <Select value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'}><SelectTrigger className="select-input" id={id} aria-label={label}><SelectValue/></SelectTrigger><SelectContent>{options.map(([v,l])=><SelectItem key={v} value={v}>{isTeachingLanguage(v)?<TeachingLanguageBadge code={v} lang={lang}/>:l}</SelectItem>)}</SelectContent></Select>}
+function Choice({value,onChange,options,id,label}:{value:string,onChange:(v:string)=>void,options:readonly (readonly [string,string])[],id?:string,label?:string}){const {lang}=useL();return <SearchableSelect value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'} className="select-input" id={id} label={label} options={options.map(([value,label])=>({value,label,content:isTeachingLanguage(value)?<TeachingLanguageBadge code={value} lang={lang}/>:undefined}))}/>}
 function Empty({text,action}:{text:string,action?:React.ReactNode}){return <EmptyPrimitive className="empty-state" style={{gap:12}}><EmptyHeader><BookOpen/><EmptyDescription>{text}</EmptyDescription></EmptyHeader>{action&&<EmptyContent>{action}</EmptyContent>}</EmptyPrimitive>}
 function SectionHead({title,sub,action}:{title:string,sub?:string,action?:React.ReactNode}){return <div className="panel-head"><div><h2>{title}</h2>{sub&&<p>{sub}</p>}</div>{action}</div>}
 function Status({session}:{session:Session}){const {t}=useL();return <span className={'badge '+(session.status==='cancelled'?'gray':session.status==='scheduled'?'purple':'')}>{session.status==='held'?t('برگزار شده','Completed'):session.status==='cancelled'?t('لغو شده','Cancelled'):t('برنامه‌ریزی شده','Scheduled')}</span>}

@@ -1,5 +1,6 @@
 'use client';
 
+import {SearchableNativeSelect} from '@/components/searchable-select';
 import {StudentCancelClass} from '@/components/student-cancel-class';
 import {Pagination,usePagination} from '@/components/pagination';
 import {useMemo,useState} from 'react';
@@ -115,10 +116,10 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
      <button className="btn compact" type="button" aria-label={mode==='week'?t('هفتهٔ بعد','Next week'):t('ماه بعد','Next month')} onClick={()=>move(1)}><Next size={17}/></button>
     </div>
    </div>}
-   <label className="learner-filter"><span>{t('وضعیت جلسه','Class status')}</span><select value={filter} onChange={event=>setFilter(event.target.value)}>
+   <label className="learner-filter"><span>{t('وضعیت جلسه','Class status')}</span><SearchableNativeSelect value={filter} onChange={event=>setFilter(event.target.value)}>
     <option value="">{t('همهٔ وضعیت‌ها','All statuses')}</option>
     {Object.entries(statuses[lang]).map(([key,label])=><option key={key} value={key}>{label}</option>)}
-   </select></label>
+   </SearchableNativeSelect></label>
   </div>
   {mode==='week'&&<p className="learner-week-summary">
    <Clock size={16} aria-hidden="true"/>

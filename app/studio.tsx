@@ -18,7 +18,7 @@ import Link from 'next/link';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {Plus,Check,MapPin,Languages,Trash2,ExternalLink,BookOpen,UserRound,LoaderCircle,RefreshCw,ChevronDown} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
-import {Select,SelectTrigger,SelectValue,SelectContent,SelectItem} from '@/components/ui/select';
+import {SearchableSelect, SearchableNativeSelect} from '@/components/searchable-select';
 import {Checkbox} from '@/components/ui/checkbox';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription,DialogTrigger} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
@@ -27,7 +27,7 @@ import {toast} from 'sonner';
 import {languages,contentLanguageCodes,portfolioIdentity,classOfferSchema,storedClassOffers,teachingLanguages,educationLevels,portfolioItems,PROFILE_ITEMS_MAX,publicProfileSchema,type PublicProfileInput,type PortfolioIdentity,type DisplayOffer,type ClassOffer,type ContentLocale,type ProfileTranslation,type Teacher,type Article,type Inquiry} from '@/lib/catalogue';
 import {profileNameFields,type Workspace} from '@/lib/model';
 type Lang='fa'|'en';
-function SelectField({value,onChange,label,id,options,lang}:{value:string,onChange:(v:string)=>void,label:string,id?:string,options:(readonly [string,string])[],lang:Lang}){return <Select value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'}><SelectTrigger className="select-input" id={id} aria-label={label}><SelectValue/></SelectTrigger><SelectContent>{options.map(([key,label])=><SelectItem key={key} value={key}>{label}</SelectItem>)}</SelectContent></Select>}
+function SelectField({value,onChange,label,id,options,lang}:{value:string,onChange:(v:string)=>void,label:string,id?:string,options:(readonly [string,string])[],lang:Lang}){return <SearchableSelect value={value} onValueChange={onChange} dir={lang==='fa'?'rtl':'ltr'} className="select-input" id={id} label={label} options={options.map(([value,label])=>({value,label}))}/>}
 type T=(fa:string,en:string)=>string;
 export function PortfolioItems({title,placeholder,items,onChange,t}:{title:string,placeholder:string,items:string[],onChange:(items:string[])=>void,t:T}){
  return <fieldset className="studio-items field wide">
@@ -172,10 +172,10 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
      </DialogHeader>
      <form className="class-offer-form" onSubmit={submit}>
       {step==='language'?<label className="field"><span>{t('زبان کلاس','Class language')}</span>
-       <select required value={language} onChange={event=>updateDraft({language:event.target.value as TeachingLanguage|'',draft,step})}>
+       <SearchableNativeSelect required value={language} onChange={event=>updateDraft({language:event.target.value as TeachingLanguage|'',draft,step})}>
         <option value="" disabled>{t('انتخاب زبان…','Select a language…')}</option>
         {available.map(code=><option key={code} value={code}>{label(code)}</option>)}
-       </select>
+       </SearchableNativeSelect>
       </label>:draft&&<div className="class-offer-fields">
        <ClassOfferFields offer={draft} fallbackDuration={p.duration} t={t} lang={lang} onChange={next=>updateDraft({language,draft:next,step})} newOffer/>
       </div>}
@@ -206,10 +206,10 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
      <span className="class-currency-tag">{offer.currency==='USD'?'USD':t('تومان','Toman')}</span>
     </div>
     {offer.language==='en'&&variants.length>0&&<label className="field"><span>{t('گونهٔ انگلیسی','English variety')}</span>
-     <select value="en" onChange={event=>onChange(rows.map(row=>row.id===offer.id?{...row,language:event.target.value as TeachingLanguage}:row))}>
+     <SearchableNativeSelect value="en" onChange={event=>onChange(rows.map(row=>row.id===offer.id?{...row,language:event.target.value as TeachingLanguage}:row))}>
       <option value="en" disabled>{t('گونه مشخص نشده','Variety unspecified')}</option>
       {variants.map(code=><option key={code} value={code}>{label(code)}</option>)}
-     </select>
+     </SearchableNativeSelect>
     </label>}
     <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t} lang={lang}
      onChange={next=>onChange(rows.map(row=>row.id===next.id?next:row))}/>
