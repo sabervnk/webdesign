@@ -1,4 +1,5 @@
 'use client';
+import {HoldConfirmButton} from '@/components/hold-confirm-button';
 
 import {SearchableNativeSelect} from '@/components/searchable-select';
 import {SearchInput} from '@/components/search-input';
@@ -228,9 +229,10 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
       onPreview={()=>setPlaying(playing===file.id?'':file.id)} onError={setError} disabled={busy}
       actions={!target&&(deleting===file.id?<div className="library-confirm">
        <span>{t('فایل از کتابخانه و دسترسی همهٔ شاگردان حذف می‌شود.','This removes the file and access for every student.')}</span>
-       <button type="button" className="btn compact" disabled={busy} onClick={()=>void mutate(libraryUrl,{
+       <HoldConfirmButton className="compact library-remove" disabled={busy}
+        holdLabel={t('برای حذف فایل نگه دارید','Hold to delete file')} onConfirm={()=>void mutate(libraryUrl,{
         headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delete',id:file.id}),
-       },()=>{setDeleting('');setSelected(values=>values.filter(id=>id!==file.id));onChange()})}>{t('تأیید حذف','Confirm deletion')}</button>
+       },()=>{setDeleting('');setSelected(values=>values.filter(id=>id!==file.id));onChange()})}>{t('برای حذف فایل نگه دارید','Hold to delete file')}</HoldConfirmButton>
        <button type="button" className="btn compact" onClick={()=>setDeleting('')}>{t('انصراف','Cancel')}</button>
       </div>:<>
        <button type="button" className="btn compact" disabled={busy}

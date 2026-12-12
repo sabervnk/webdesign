@@ -48,7 +48,7 @@ export function SiteConfirmation({copy,children}:{copy:CopyValues;children:React
     </AlertDialogHeader>
     <AlertDialogFooter>
      <AlertDialogCancel>{text('cancel')}</AlertDialogCancel>
-     {question.danger?<HoldConfirmButton className="danger" onConfirm={()=>close(true)}
+     {question.danger?<HoldConfirmButton data-action="danger" className="danger" onConfirm={()=>close(true)}
       holdLabel={question.lang==='fa'?'برای تأیید نگه دارید':'Hold to confirm'}>{question.lang==='fa'?'برای تأیید نگه دارید':'Hold to confirm'}</HoldConfirmButton>:
       <AlertDialogAction onClick={()=>close(true)}>{text('accept')}</AlertDialogAction>}
     </AlertDialogFooter>

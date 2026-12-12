@@ -35,9 +35,9 @@ export function successBurst(anchor: Element|null|undefined) {
    const angle=i*Math.PI/3;
    dot.style.setProperty('--dx',Math.round(Math.cos(angle)*32)+'px');
    dot.style.setProperty('--dy',Math.round(Math.sin(angle)*25)+'px');
-   layer.append(dot);
+   layer.appendChild(dot);
   }
-  document.body.append(layer);
+  document.body.appendChild(layer);
   window.setTimeout(()=>layer.remove(),400);
  };
 }
