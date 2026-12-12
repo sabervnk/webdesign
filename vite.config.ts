@@ -2,6 +2,7 @@ import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
+import { cloudflareWorkerConfig } from "./build/cloudflare-worker-config";
 
 const CLASSER_DATABASE_ID =
   "d9eb9908-f023-482b-a6e2-3e0d288fe6f8";
@@ -43,7 +44,10 @@ export default defineConfig(async () => {
   // Wrangler snapshots its log path while the Cloudflare plugin is imported.
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
+  const standalone = cloudflareWorkerConfig(process.env);
+
   return {
+    define: { __CLASSER_CLOUDFLARE_WORKER__: JSON.stringify(standalone !== undefined) },
     server: {
       host: "0.0.0.0",
       allowedHosts: ["terminal.local"],
@@ -53,11 +57,11 @@ export default defineConfig(async () => {
     },
     plugins: [
       vinext(),
-      sites(),
+      ...(standalone ? [] : [sites()]),
       cloudflare({
         viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] },
         inspectorPort: false,
-        config: localBindingConfig,
+        config: standalone ?? localBindingConfig,
       }),
     ],
   };

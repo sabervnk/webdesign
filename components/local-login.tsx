@@ -51,7 +51,7 @@ function validateFields(step:Step,form:HTMLFormElement,values:FormData,captchaRe
   errors.captchaAnswer=captchaReady?'هر ۶ رقم داخل تصویر را وارد کنید.':'برای وارد کردن کد، تصویر امنیتی را دریافت کنید.';
  return errors;
 }
-export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'change',forced:boolean}){
+export default function LocalLogin({initial,forced,allowSitesOwner=true}:{initial:'login'|'reset'|'change',forced:boolean,allowSitesOwner?:boolean}){
  const [captcha,setCaptcha]=useState({captchaId:'',captchaCode:''}),[captchaReset,setCaptchaReset]=useState(0);
  const [step,setStep]=useState<Step>(initial==='reset'?'request':initial);
  const [lang]=useBrowserPreference<'fa'|'en'>('mahela-language','fa','en');
@@ -174,7 +174,7 @@ export default function LocalLogin({initial,forced}:{initial:'login'|'reset'|'ch
  {step==='request'&&<button type="button" className="text-link" disabled={busy} onClick={()=>moveTo('manual')}>کد بازیابی مدیر را دارم</button>}
  {step==='signup'&&<small>فیلدهای ستاره‌دار الزامی‌اند.</small>}
  {step==='login'&&<button className="btn" type="button" disabled={busy} onClick={()=>moveTo('signup')}>ساخت حساب زبان‌آموز</button>}
- {step==='login'&&<details className="owner-login-option"><summary>ورود اختیاری مالک سایت</summary><DocumentLink className="text-link" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">ورود مالک با ChatGPT</DocumentLink></details>}
+ {step==='login'&&allowSitesOwner&&<details className="owner-login-option"><summary>ورود اختیاری مالک سایت</summary><DocumentLink className="text-link" href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">ورود مالک با ChatGPT</DocumentLink></details>}
  <DocumentLink className="text-link" href="/">صفحهٔ اصلی</DocumentLink>
  </form></section></main>;
 }

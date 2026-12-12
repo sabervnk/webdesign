@@ -1,0 +1,93 @@
+name: Deploy Classer Worker
+
+on:
+  push:
+    branches: [classer-audit-followup]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Classer deployment to release
+        type: choice
+        options: [staging, production]
+        default: staging
+        required: true
+      approved_commit:
+        description: Full commit SHA approved on the demo Worker (required for production)
+        type: string
+
+permissions:
+  contents: read
+  deployments: read
+
+concurrency:
+  group: classer-worker-${{ inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'push' || inputs.target == 'staging' || (inputs.target == 'production' && github.ref == 'refs/heads/main')
+    environment:
+      name: classer-${{ inputs.target || 'staging' }}
+      url: ${{ vars.CLASSER_ORIGIN }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLASSER_DEPLOY_TARGET: ${{ inputs.target || 'staging' }}
+      CLASSER_ORIGIN: ${{ vars.CLASSER_ORIGIN }}
+      CLASSER_D1_ID: ${{ vars.CLASSER_D1_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the approved demo commit
+        if: inputs.target == 'production'
+        env:
+          APPROVED_COMMIT: ${{ inputs.approved_commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/select-classer-release.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: npm run install:ci
+      - name: Build and test the selected release
+        env:
+          CLASSER_OWNER_ID: ${{ vars.CLASSER_OWNER_ID }}
+        run: |
+          bash scripts/sites-env.sh -- npx --no-install vinext build
+          node --test tests/standalone-worker.mjs
+          npx --no-install wrangler deploy --dry-run --config dist/server/wrangler.json
+      - name: Verify the environment database binding
+        run: |
+          case "$CLASSER_DEPLOY_TARGET" in
+            staging) expected='a7c7a59e-90af-4c48-b835-c4691a11f024' ;;
+            production) expected='489a2fe6-ddda-480d-b278-434d4bc324f5' ;;
+            *) exit 1 ;;
+          esac
+          test "$CLASSER_D1_ID" = "$expected"
+          jq -e --arg id "$expected" --arg name "classer-$CLASSER_DEPLOY_TARGET" \
+            '.name == $name and ([.d1_databases[] | select(.binding == "DB" and .database_id == $id and .database_name == $name)] | length) == 1' \
+            dist/server/wrangler.json
+      - name: Deploy the verified Worker
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --no-install wrangler deploy --config dist/server/wrangler.json
+      - name: Verify the deployed demo and its database
+        if: env.CLASSER_DEPLOY_TARGET == 'staging'
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --show-error --silent --max-time 15 "$CLASSER_ORIGIN/" | grep -i '<html' > /dev/null &&
+              curl --fail --show-error --silent --max-time 15 "$CLASSER_ORIGIN/api/auth/captcha" |
+                jq -e '.id | type == "string"' > /dev/null; then
+              exit 0
+            fi
+            echo "Waiting for the deployed Classer version and database (attempt $attempt)."
+            sleep 5
+          done
+          exit 1
