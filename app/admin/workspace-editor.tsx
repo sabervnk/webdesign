@@ -62,13 +62,16 @@ export function WorkspaceEditor({data,version,onSave,ownerId,allowedTabs,onReloa
  const confirmAction=useSiteConfirmation();
  const visibleTabs=tabs.filter(([id])=>!allowedTabs||allowedTabs.includes(id));
  const [tab,setTab]=useState<Tab>(allowedTabs?.[0]??'students'),[studentFilter,setStudentFilter]=useState('');
- const rosterRows=data.students.filter(s=>!studentFilter||s.id===studentFilter),sessionRows=data.sessions.filter(s=>!studentFilter||s.studentId===studentFilter),assessmentRows=data.assessments.filter(a=>!studentFilter||a.studentId===studentFilter);
+ const [studentPreview,setStudentPreview]=useState<string[]|null>(null);
+ const students=studentPreview??[studentFilter];
+ const matchesStudent=(id:string)=>students.includes('')||students.includes(id);
+ const rosterRows=data.students.filter(s=>matchesStudent(s.id)),sessionRows=data.sessions.filter(s=>matchesStudent(s.studentId)),assessmentRows=data.assessments.filter(a=>matchesStudent(a.studentId));
  const roster=data.students.map(s=>[s.id,s.name] as const);
  const names=new Map(roster);
  const studentName=(id:string)=>names.get(id)??'زبان‌آموز';
  const save=async(p:Partial<Workspace>)=>onSave({...data,...p},version);
  return <div className="account-fields"><div className="admin-nav" role="group" aria-label="بخش‌های پرونده">{visibleTabs.map(([id,label])=><button key={id} className="btn" type="button" aria-pressed={tab===id} onClick={()=>setTab(id)}>{label}{id!=='profile'&&<span className="badge">{data[id].length.toLocaleString('fa-IR')}</span>}</button>)}</div>
- {visibleTabs.some(([id])=>id==='students')&&<label className="field">نمایش زبان‌آموز<SearchableNativeSelect value={studentFilter} onChange={e=>setStudentFilter(e.target.value)}><option value="">همهٔ زبان‌آموزان</option>{roster.map(([id,name])=><option key={id} value={id}>{name}</option>)}</SearchableNativeSelect></label>}
+ {visibleTabs.some(([id])=>id==='students')&&<label className="field">نمایش زبان‌آموز<SearchableNativeSelect value={studentFilter} onSearch={setStudentPreview} onChange={e=>setStudentFilter(e.target.value)}><option value="">همهٔ زبان‌آموزان</option>{roster.map(([id,name])=><option key={id} value={id}>{name}</option>)}</SearchableNativeSelect></label>}
  {data.demo&&<p className="status-help">این فضای کاری در حالت نمونه است.</p>}
  {tab==='profile'&&<RecordForm value={data.profile} save={profile=>save({profile})} fields={(p,set)=><div className="form-grid">
  <Field label="نام فارسی" value={p.nameFa??p.name} onChange={nameFa=>set({nameFa,name:nameFa.trim()||p.nameEn||p.name})} max={100}/><Field label="نام انگلیسی" value={p.nameEn} onChange={nameEn=>set({nameEn,name:p.nameFa?.trim()||nameEn.trim()||p.name})} max={100}/>

@@ -68,15 +68,17 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
  const [selected,setSelected]=useState(today);
  const [mode,setMode]=useState<Mode>('week');
  const [filter,setFilter]=useState('');
+ const [statusPreview,setStatusPreview]=useState<string[]|null>(null);
  const daysBySession=useMemo(()=>{
   const grouped=new Map<string,LearnerSession[]>();
+  const selectedStatuses=statusPreview??[filter];
   for(const session of [...sessions].sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))){
-   if(filter&&learnerSessionState(session)!==filter)continue;
+   if(!selectedStatuses.includes('')&&!selectedStatuses.includes(learnerSessionState(session)))continue;
    const day=grouped.get(session.date)??[];
    day.push(session);grouped.set(session.date,day);
   }
   return grouped;
- },[sessions,filter]);
+ },[sessions,filter,statusPreview]);
  const week=calendarWeekStart(selected),month=calendarMonth(selected,calendar);
  const first=mode==='week'?week:calendarWeekStart(month.first);
  const until=mode==='week'?shiftDay(week,7):shiftDay(calendarWeekStart(shiftDay(month.next,-1)),7);
@@ -86,14 +88,14 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
   session.date>=week&&session.date<until&&!session.suspended&&session.status!=='cancelled'?minutes+session.duration:minutes,0):0;
  const weeksHours=new Intl.NumberFormat(locale(lang),{minimumIntegerDigits:2});
  const agenda=[...daysBySession.values()].reverse().flat();
- const agendaPage=usePagination(agenda.length,filter);
+ const agendaPage=usePagination(agenda.length,JSON.stringify([filter,statusPreview]));
  const shownDays=new Map<string,LearnerSession[]>();
  for(const session of agenda.slice(agendaPage.start,agendaPage.end)){
   const day=shownDays.get(session.date)??[];
   day.push(session);
   shownDays.set(session.date,day);
  }
- const dayPage=usePagination(selectedSessions.length,selected+'|'+filter);
+ const dayPage=usePagination(selectedSessions.length,JSON.stringify([selected,filter,statusPreview]));
  const monthLabel=dateLabel(selected,{month:'long',year:'numeric'});
  const dayLabel=(day:string)=>dateLabel(day,{day:'numeric',month:'long'});
  function move(direction:number){
@@ -116,7 +118,7 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
      <button className="btn compact" type="button" aria-label={mode==='week'?t('هفتهٔ بعد','Next week'):t('ماه بعد','Next month')} onClick={()=>move(1)}><Next size={17}/></button>
     </div>
    </div>}
-   <label className="learner-filter"><span>{t('وضعیت جلسه','Class status')}</span><SearchableNativeSelect value={filter} onChange={event=>setFilter(event.target.value)}>
+   <label className="learner-filter"><span>{t('وضعیت جلسه','Class status')}</span><SearchableNativeSelect value={filter} onSearch={setStatusPreview} onChange={event=>setFilter(event.target.value)}>
     <option value="">{t('همهٔ وضعیت‌ها','All statuses')}</option>
     {Object.entries(statuses[lang]).map(([key,label])=><option key={key} value={key}>{label}</option>)}
    </SearchableNativeSelect></label>
@@ -155,7 +157,7 @@ export function LearnerSchedule({sessions,calendar,today,onChange,lang='fa'}:{se
      <span className="schedule-day-total">{digits.format(selectedSessions.length)} {t('کلاس',selectedSessions.length===1?'class':'classes')}</span>
     </header>
     {selectedSessions.length?<div className="learner-lessons">{selectedSessions.slice(dayPage.start,dayPage.end).map(session=><LearnerSessionCard key={session.id} session={session} calendar={calendar} onChange={onChange} lang={lang}/>)}</div>:
-     <p className="learner-empty">{filter?t('در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.','No classes match this status on the selected day.'):t('برای این روز جلسه‌ای ثبت نشده است.','No classes are scheduled for this day.')}</p>}
+     <p className="learner-empty">{(filter||statusPreview)?t('در این روز جلسه‌ای با وضعیت انتخاب‌شده نیست.','No classes match this status on the selected day.'):t('برای این روز جلسه‌ای ثبت نشده است.','No classes are scheduled for this day.')}</p>}
     <Pagination value={dayPage} lang={lang}/>
    </div>
   </>}

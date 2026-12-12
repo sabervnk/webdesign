@@ -65,10 +65,11 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
 
  const timeLabel=(session:{date:string;time:string})=>displayDate(session.date,lang,{day:'numeric',month:'long',year:'numeric'})+' · '+session.time;
  const sessions=new Map(data?.fileSessions.map(session=>[session.id,session]));
+ const [sessionPreview,setSessionPreview]=useState<string[]|null>(null);
  const effectiveFilter=filter&&filter!=='general'&&!sessions.has(filter)?'':filter;
- const files=(data?.files??[]).filter(file=>!effectiveFilter||
-  (effectiveFilter==='general'?!file.sessionId:file.sessionId===effectiveFilter)).sort((a,b)=>b.at.localeCompare(a.at));
- const page=usePagination(files.length,base+'|'+effectiveFilter);
+ const visibleSessions=sessionPreview??[effectiveFilter];
+ const files=(data?.files??[]).filter(file=>visibleSessions.includes('')||visibleSessions.includes(file.sessionId||'general')).sort((a,b)=>b.at.localeCompare(a.at));
+ const page=usePagination(files.length,JSON.stringify([base,visibleSessions]));
  const act=(action:'removeFile'|'fileVisibility',id:string,hidden?:boolean)=>
   mutate(base,{headers:{'Content-Type':'application/json'},body:JSON.stringify({action,id,hidden})});
 
@@ -102,7 +103,7 @@ export function ClassroomMaterials({role,owner,student,sessionId,lang='fa',onCha
    </label>}
    {!sessionId&&data.fileSessions.length>0&&<label className="field classroom-material-filter">
     <span>{t('نمایش فایل‌های جلسه','Filter files by class')}</span>
-    <SearchableNativeSelect value={effectiveFilter} onChange={event=>{setFilter(event.target.value);setPlaying('');setRemoving('')}}>
+    <SearchableNativeSelect value={effectiveFilter} onSearch={setSessionPreview} onChange={event=>{setFilter(event.target.value);setPlaying('');setRemoving('')}}>
      <option value="">{t('همهٔ فایل‌ها','All files')}</option>
      {data.files.some(file=>!file.sessionId)&&<option value="general">{t('فایل‌های عمومی شاگرد','General student files')}</option>}
      {data.fileSessions.map(session=><option key={session.id} value={session.id}>{timeLabel(session)}</option>)}

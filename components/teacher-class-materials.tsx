@@ -41,6 +41,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
  const [query,setQuery]=useState('');
  const [recipientQuery,setRecipientQuery]=useState('');
  const [type,setType]=useState('');
+ const [typePreview,setTypePreview]=useState<string[]|null>(null);
  const [sort,setSort]=useState('newest');
  const [selected,setSelected]=useState<string[]>([]);
  const [recipientSearch,setRecipientSearch]=useState('');
@@ -125,7 +126,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
 
  const filtered=(data?.files??[]).filter(file=>
   (query.trim()||(!activeFolder&&target)||file.folderId===activeFolder?.id)&&
-  (!type||kind(file)===type)&&searchKey(file.name).includes(searchKey(query))&&
+  (typePreview?(typePreview.includes('')||typePreview.includes(kind(file))):(!type||kind(file)===type))&&searchKey(file.name).includes(searchKey(query))&&
   (!recipientQuery.trim()||file.recipients.some(item=>searchKey(names.get(item.studentId)??'').includes(searchKey(recipientQuery))))
  ).sort((a,b)=>{
   if(sort==='name')return a.name.localeCompare(b.name,lang,{numeric:true});
@@ -133,7 +134,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
   if(sort==='size')return b.size-a.size;
   return sort==='oldest'?a.at.localeCompare(b.at):b.at.localeCompare(a.at);
  });
- const page=usePagination(filtered.length,JSON.stringify([activeFolder?.id,query,recipientQuery,type,sort]));
+ const page=usePagination(filtered.length,JSON.stringify([activeFolder?.id,query,recipientQuery,type,sort,typePreview]));
  const students=(workspace?.students??[]).filter(student=>searchKey(student.name).includes(searchKey(recipientSearch)));
 
  return <div className="teacher-file-library" aria-busy={busy}>
@@ -169,7 +170,7 @@ export function TeacherClassMaterials({workspace,lang,target,onChange,onCancel,o
     {!target&&<label className="field"><span>{t('جست‌وجو بر اساس نام شاگرد','Filter by student name')}</span>
      <SearchInput value={recipientQuery} onChange={event=>{setRecipientQuery(event.target.value)}}/></label>}
     <label className="field"><span>{t('نوع فایل','File type')}</span>
-     <SearchableNativeSelect aria-label={t('نوع فایل','File type')} value={type} onChange={event=>{setType(event.target.value)}}>
+     <SearchableNativeSelect aria-label={t('نوع فایل','File type')} value={type} onSearch={setTypePreview} onChange={event=>{setType(event.target.value)}}>
       <option value="">{t('همهٔ انواع','All types')}</option>
       {formats.map(([value,fa,en])=><option key={value} value={value}>{t(fa,en)}</option>)}
      </SearchableNativeSelect></label>
