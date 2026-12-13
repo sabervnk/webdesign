@@ -934,10 +934,11 @@ test('all sample teachers have varied reviews derived from their roster and the 
  state.currentAccount='demo-student';
  const dashboard=(await (await call(state,url+'?mode=student')).json());
  assert.ok(dashboard.reviews.some(row=>row.active&&row.status==='approved'));
- assert.ok(dashboard.reviews.some(row=>!row.active&&row.edited));
- assert.ok(dashboard.reviews.some(row=>row.status==='pending'));
- assert.ok(dashboard.courses.length);
+ assert.equal(dashboard.reviews.length,1);
+ assert.equal(dashboard.courses.length,0);
  const first=dashboard.reviews.find(row=>row.active&&row.status==='approved');
  await call(state,url,'POST',{action:'delete',id:first.id,revision:first.revision});
  assert.ok(!(await list('?mode=student')).some(row=>row.id===first.id));
+ const afterDelete=await (await call(state,url+'?mode=student')).json();
+ assert.equal(afterDelete.courses.length,1);
 });

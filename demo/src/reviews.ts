@@ -66,7 +66,9 @@ function seedReviews(state:ReviewState):StoredReview[]{
   };
   for(const [index,student] of workplace.students.slice(0,5).entries()){
    const course=reviewSummary(workplace,student,today);
-   if(course)add(student,course,index);
+   if(!course)continue;
+   // A sample review can describe a completed learning period in the learner’s history.
+   add(student,{...course,language:teacher.languages[0]??course.language,ongoing:index===1?false:course.ongoing},index);
   }
  }
  state.teacherReviewSeedVersion=3;
