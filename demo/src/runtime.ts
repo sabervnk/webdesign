@@ -1,5 +1,5 @@
 import {classIsPaused} from '../../lib/class-suspension';
-import {normalizeMeetLink,onlineClassAvailable,onlineClassInProgress} from '../../lib/online-class';
+import {meetingSettings,normalizeMeetLink,onlineClassAvailable} from '../../lib/online-class';
 import {demoTeacherReviews} from './reviews';
 import {failedLoginThreshold,loginFailureWindow} from '../../lib/login-challenge';
 import {brandingError,brandingKeys,brandPalette,validColor,type BrandColorKey} from '../../lib/site-branding';
@@ -78,6 +78,7 @@ export function createState(){
  const day=today();
  const workspaces:Record<string,{data:Workspace;version:number}>=Object.fromEntries(teachers.map((teacher,index)=>{
   const workspace=sampleWorkspace(day);
+  workspace.sessions[0].type='online';
   workspace.profile={...workspace.profile,gender:teacher.gender,name:teacher.name,nameFa:teacher.name,nameEn:['Sara Mehr','Arman Rad','Leila Navid'][index],email:['teacher','arman','leila'][index]+'@example.com',phone:'+98912000000'+index};
   const date=shiftDay(day,7);
   const template={...workspace.sessions[0],id:crypto.randomUUID(),date,time:'18:00',note:'تمرین مکالمه و مرور واژگان'};
@@ -86,7 +87,7 @@ export function createState(){
  }));
  fillSampleProfiles(teachers,workspaces);
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
- return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,onlineClassLinks:{} as Record<string,string>,
+ return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,onlineClassLinks:{} as Record<string,string>,onlineClassInheritance:{} as Record<string,boolean>,studentMeetLinks:{} as Record<string,string>,
   loginFailures:[] as {username:string;count:number;expires:number}[],studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
   studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
   contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as Inquiry[],messages:[] as DemoMessage[],media:[] as DemoMedia[],videos:{} as Record<string,DemoVideo>,photoOwners:{} as Record<string,string>,values:{} as CopyValues,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
@@ -240,23 +241,35 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/classroom/online'){
   if(!a||a.role==='admin'||a.must_change)return json({},403);
   if(method!=='GET'&&method!=='PUT')return json({},405);
-  if(method==='PUT'&&a.role!=='teacher')return json({},403);
+  const sessionId=url.searchParams.get('session'),studentId=url.searchParams.get('student');
+  if(Boolean(sessionId)===Boolean(studentId)||(sessionId??studentId??'').length>128)return json({},400);
+  if((studentId||method==='PUT')&&a.role!=='teacher')return json({},403);
   const ownerId=a.role==='teacher'?a.id:a.teacher_id;
   const workspace=ownerId?s.workspaces[ownerId]?.data:undefined;
-  const session=workspace?.sessions.find(item=>item.id===url.searchParams.get('session'));
-  const student=workspace?.students.find(item=>item.id===session?.studentId);
-  if(!ownerId||!session||!student||a.role==='student'&&a.student_id!==student.id||!onlineClassAvailable(session)||classIsPaused(session,student))return json({},404);
-  const links=s.onlineClassLinks??={};
-  const key=JSON.stringify([ownerId,session.id,session.studentId]);
-  if(method==='GET'){
-   if(a.role==='student'&&!onlineClassInProgress(session,Date.now()))return json({},403);
-   return json({url:normalizeMeetLink(links[key])});
-  }
+  const session=sessionId?workspace?.sessions.find(item=>item.id===sessionId):undefined;
+  const student=workspace?.students.find(item=>item.id===(session?.studentId??studentId));
+  if(!ownerId||!student||a.role==='student'&&a.student_id!==student.id||sessionId&&(!session||!onlineClassAvailable(session)||classIsPaused(session,student)))return json({},404);
+  const links=s.onlineClassLinks??={},inheritance=s.onlineClassInheritance??={},defaults=s.studentMeetLinks??={};
+  const defaultKey=JSON.stringify([ownerId,student.id]);
+  const key=session?JSON.stringify([ownerId,session.id,student.id]):'';
+  const result=()=>meetingSettings(defaults[defaultKey],links[key],Boolean(inheritance[key]));
+  if(method==='GET')return json(a.role==='teacher'?result():{url:result().url});
   const link=normalizeMeetLink(b.url);
-  if(b.url!==null&&!link)return json({},400);
-  if(link)links[key]=link;
-  else delete links[key];
-  return json({url:link});
+  const invalid=()=>json({error:'لینک یا کد Google Meet معتبر نیست.'},400);
+  if(!session){
+   if(b.url!==null&&!link)return invalid();
+   if(link)defaults[defaultKey]=link;
+   else delete defaults[defaultKey];
+  }else if(b.mode==='default'||b.mode==='session'&&b.url===undefined){
+   if(b.mode==='session'&&!links[key])return json({},409);
+   if(links[key])inheritance[key]=b.mode==='default';
+  }else{
+   if(b.mode!==undefined&&b.mode!=='session'||b.url!==null&&!link)return invalid();
+   if(link)links[key]=link;
+   else delete links[key];
+   delete inheritance[key];
+  }
+  return json(result());
  }
  if(p==='/api/classroom/settings'){
   if(a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
@@ -600,7 +613,11 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
   const doc=requireValue(s.workspaces[a.teacher_id]);
   const expanded=extendCourses(doc.data,today());if(expanded!==doc.data){doc.data=expanded;doc.version++}
   const st=requireValue(doc.data.students.find(x=>x.id===a.student_id));
-  return json(learnerDashboard(doc.data,st));
+  const fallback=s.studentMeetLinks?.[JSON.stringify([a.teacher_id,st.id])];
+  return json(learnerDashboard(doc.data,st,sessionId=>{
+   const key=JSON.stringify([a.teacher_id,sessionId,st.id]);
+   return meetingSettings(fallback,s.onlineClassLinks?.[key],Boolean(s.onlineClassInheritance?.[key])).url;
+  }));
  }
  if(p==='/api/messages'){
   if(!a)throw new DemoError('ورود لازم است.',401);

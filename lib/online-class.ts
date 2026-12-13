@@ -1,4 +1,3 @@
-import {sessionEndTimestamp} from './session-policy.ts';
 import type {Session} from './model.ts';
 
 export function normalizeMeetLink(value:unknown){
@@ -11,8 +10,11 @@ export function onlineClassAvailable(session:Pick<Session,'type'|'status'|'suspe
  return session.type==='online'&&session.status==='scheduled'&&!session.suspended;
 }
 
-export function onlineClassInProgress(session:Pick<Session,'date'|'time'|'duration'|'type'|'status'|'suspended'>,now:number){
- if(!onlineClassAvailable(session)||now<=0)return false;
- const end=sessionEndTimestamp(session);
- return now>=end-session.duration*60_000&&now<end;
+export function meetingSettings(defaultLink:unknown,sessionLink:unknown,inheritDefault:boolean){
+ const defaultUrl=normalizeMeetLink(defaultLink);
+ const sessionUrl=normalizeMeetLink(sessionLink);
+ const mode=sessionUrl&&!inheritDefault?'session' as const:'default' as const;
+ return {defaultUrl,sessionUrl,mode,url:mode==='session'?sessionUrl:defaultUrl};
 }
+
+export type MeetingSettings=ReturnType<typeof meetingSettings>;

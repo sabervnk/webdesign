@@ -1,90 +1,117 @@
 'use client';
 
-import {useEffect,useState} from 'react';
-import {Video} from 'lucide-react';
-import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger} from '@/components/ui/dialog';
-import {useCurrentTime} from '@/hooks/use-current-time';
-import type {Session} from '@/lib/model';
-import {normalizeMeetLink,onlineClassInProgress} from '@/lib/online-class';
+import {useEffect,useRef,useState} from 'react';
+import {ArrowUpRight,Check,Link2,Plus,UserRound,Video,X} from 'lucide-react';
+import {Dialog,DialogClose,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger} from '@/components/ui/dialog';
+import {normalizeMeetLink,type MeetingSettings} from '@/lib/online-class';
+import './online-class.css';
 
 type Language='fa'|'en';
-const endpoint=(id:string)=>'/api/classroom/online?session='+encodeURIComponent(id);
+type Choice='default'|'session'|'new';
 
-async function meeting(id:string,method:'GET'|'PUT',url?:string|null,signal?:AbortSignal){
- const response=await fetch(endpoint(id),{method,signal,cache:'no-store',
-  ...(method==='PUT'?{headers:{'Content-Type':'application/json'},body:JSON.stringify({url})}:{})});
- const body=await response.json() as {error?:unknown;url?:unknown};
- if(!response.ok)throw Error(typeof body.error==='string'?body.error:'');
- return normalizeMeetLink(body.url);
+async function meeting(endpoint:string,body?:{mode?:'default'|'session';url?:string|null},signal?:AbortSignal){
+ const response=await fetch(endpoint,{signal,cache:'no-store',
+  ...(body?{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})});
+ const result=await response.json() as MeetingSettings&{error?:string};
+ if(!response.ok)throw Error(result.error);
+ return result;
 }
 
-export function TeacherOnlineClass({session,lang,now}:{session:Session;lang:Language;now:number}){
+function MeetingLink({url,label}:{url:string;label:string}){
+ return <a className="meet-link" href={url} target="_blank" rel="noopener noreferrer" aria-label={label}>
+  <Link2 aria-hidden="true"/><bdi dir="ltr">{url.replace('https://','')}</bdi><ArrowUpRight aria-hidden="true"/>
+ </a>;
+}
+
+export function OnlineClassDialog({sessionId,studentId,studentName,lang}:{sessionId?:string;studentId:string;studentName:string;lang:Language}){
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- const [open,setOpen]=useState(false),[value,setValue]=useState(''),[saved,setSaved]=useState<string|null>(null);
- const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[loaded,setLoaded]=useState(false),[message,setMessage]=useState('');
+ const isSession=Boolean(sessionId);
+ const endpoint='/api/classroom/online?'+new URLSearchParams(sessionId?{session:sessionId}:{student:studentId});
+ const [open,setOpen]=useState(false),[settings,setSettings]=useState<MeetingSettings|null>(null);
+ const [choice,setChoice]=useState<Choice>('new'),[value,setValue]=useState(''),[dirty,setDirty]=useState(false);
+ const draftDirty=useRef(false);
+ const [loading,setLoading]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false);
  useEffect(()=>{
   if(!open)return;
   const controller=new AbortController();
-  meeting(session.id,'GET',undefined,controller.signal).then(link=>{
+  meeting(endpoint,undefined,controller.signal).then(result=>{
    if(controller.signal.aborted)return;
-   setValue(link??'');setSaved(link);setLoaded(true);
+   setSettings(result);
+   if(!draftDirty.current){
+    setChoice(result.url||result.defaultUrl?result.mode:'new');
+    setValue(isSession?'':result.defaultUrl??'');
+   }
   }).catch(()=>{
-   if(!controller.signal.aborted)setMessage(lang==='fa'?'لینک جلسه دریافت نشد.':'Could not load the meeting link.');
+   if(!controller.signal.aborted)setError(lang==='fa'?'لینک دریافت نشد. فرم را دوباره باز کنید.':'Could not load the link. Reopen this form to retry.');
   }).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
   return ()=>controller.abort();
- },[open,session.id,lang]);
- async function save(){
-  const link=value.trim()?normalizeMeetLink(value):null;
-  if(value.trim()&&!link){setMessage(t('لینک یا کد Google Meet معتبر نیست.','Enter a valid Google Meet link or code.'));return;}
-  setSaving(true);setMessage('');
+ },[open,endpoint,isSession,lang]);
+ function edited(){draftDirty.current=true;setDirty(true);setError('');setSaved(false);}
+ async function save(remove=false){
+  const needsInput=!isSession||choice==='new';
+  const normalized=normalizeMeetLink(value);
+  if(!remove&&needsInput&&!normalized){setError(t('لینک یا کد Google Meet را وارد کنید.','Enter a Google Meet link or code.'));return;}
+  setSaving(true);setError('');setSaved(false);
   try{
-   const result=await meeting(session.id,'PUT',link);
-   setValue(result??'');setSaved(result);setMessage(result?t('لینک ذخیره شد.','Link saved.'):t('لینک حذف شد.','Link removed.'));
-  }catch{setMessage(t('ذخیرهٔ لینک ممکن نشد.','Could not save the meeting link.'));}
+   const body=isSession?(choice==='new'?{mode:'session' as const,url:normalized}:{mode:choice}):{url:remove?null:normalized};
+   const result=await meeting(endpoint,body);
+   setSettings(result);setChoice(result.url||result.defaultUrl?result.mode:'new');
+   setValue(isSession?'':result.defaultUrl??'');draftDirty.current=false;setDirty(false);setSaved(true);
+  }catch{setError(t('ذخیرهٔ لینک انجام نشد. دوباره تلاش کنید.','Could not save the link. Try again.'));}
   finally{setSaving(false);}
  }
+ const options=[
+  {id:'default' as const,Icon:UserRound,label:t('لینک ثابت شاگرد','Learner’s default link'),url:settings?.defaultUrl,empty:t('در پروندهٔ شاگرد تنظیم می‌شود.','Set this in the learner’s profile.')},
+  {id:'session' as const,Icon:Link2,label:t('لینک قبلی این جلسه','Previously saved link'),url:settings?.sessionUrl,empty:t('هنوز لینکی برای این جلسه ثبت نشده.','This session has no previously saved link.')},
+  {id:'new' as const,Icon:Plus,label:t('لینک جدید برای این جلسه','New link for this session'),url:null,empty:t('لینک اختصاصی همین جلسه','A link for this session only')},
+ ];
+ const title=isSession?t('لینک کلاس آنلاین','Online class link'):t('لینک ثابت شاگرد','Learner’s default link');
  return <Dialog open={open} onOpenChange={next=>{
   if(saving)return;
-  if(next){setLoading(true);setLoaded(false);setMessage('');}
+  if(next){setLoading(true);setError('');setSaved(false);}
   setOpen(next);
  }}>
-  <DialogTrigger asChild><button type="button" className="btn compact"><Video size={15} aria-hidden="true"/>{t('کلاس آنلاین','Online classroom')}</button></DialogTrigger>
-  <DialogContent className="modal" dir={lang==='fa'?'rtl':'ltr'}>
-   <DialogHeader>
-    <DialogTitle>{t('کلاس آنلاین با Google Meet','Online class with Google Meet')}</DialogTitle>
-    <DialogDescription>{t('برای این جلسه در Google Meet یک تماس بسازید و لینک آن را وارد کنید. زبان‌آموز در زمان جلسه می‌تواند وارد شود.','Create a Google Meet call and enter its link here. The learner can join during class time.')}</DialogDescription>
+  <DialogTrigger asChild><button type="button" className="btn compact meet-trigger"><Video size={16} aria-hidden="true"/>{title}</button></DialogTrigger>
+  <DialogContent showCloseButton={false} className="meet-dialog" dir={lang==='fa'?'rtl':'ltr'} onInteractOutside={event=>event.preventDefault()}>
+   <DialogHeader className="meet-header">
+    <span className="meet-symbol"><Video aria-hidden="true"/></span>
+    <div><DialogTitle>{title}</DialogTitle><DialogDescription dir="auto">{studentName} <span aria-hidden="true">·</span> Google Meet</DialogDescription></div>
+    <DialogClose asChild><button type="button" className="meet-close" aria-label={t('بستن','Close')} disabled={saving}><X aria-hidden="true"/></button></DialogClose>
    </DialogHeader>
-   <form onSubmit={event=>{event.preventDefault();void save();}}>
-    <label className="field"><span>{t('لینک یا کد جلسه','Meeting link or code')}</span>
-     <input type="text" inputMode="url" dir="ltr" value={value} disabled={loading||saving||!loaded} maxLength={2048} placeholder="https://meet.google.com/abc-defg-hij" onChange={event=>{setValue(event.target.value);setMessage('');}} onBlur={()=>{
-      if(value.trim()&&!normalizeMeetLink(value))setMessage(t('لینک یا کد Google Meet معتبر نیست.','Enter a valid Google Meet link or code.'));
-     }}/>
-    </label>
-    <p className="small muted" role="status">{loading?t('در حال دریافت لینک…','Loading meeting link…'):message}</p>
-    <div className="session-row-actions">
-     <button type="submit" className="btn primary" disabled={!loaded||saving||value.trim()===(saved??'')}>{!value.trim()&&saved?t('حذف لینک','Remove link'):t('ذخیرهٔ لینک','Save link')}</button>
-     {saved&&onlineClassInProgress(session,now)&&<a className="btn" href={saved} target="_blank" rel="noreferrer">{t('شروع کلاس','Start class')}</a>}
-    </div>
+   <form onSubmit={event=>{event.preventDefault();void save();}} className="meet-form">
+    {loading?<p className="meet-status" role="status">{t('در حال دریافت لینک…','Loading meeting link…')}</p>:settings&&<>
+     {isSession?<fieldset className="meet-options" disabled={saving}>
+      <legend>{t('لینک این جلسه را انتخاب کنید','Choose the link for this session')}</legend>
+      {options.map(({id,Icon,label,url,empty})=><div key={id} className="meet-option" data-selected={choice===id}>
+       <label className="meet-option-label"><Icon aria-hidden="true"/><span>{label}</span>
+        <input type="radio" name="meet-choice" checked={choice===id} disabled={id==='session'&&!url} onChange={()=>{setChoice(id);edited();}}/>
+       </label>
+       {url?<MeetingLink url={url} label={t('باز کردن '+label+' در تب جدید','Open '+label+' in a new tab')}/>:<p>{empty}</p>}
+      </div>)}
+     </fieldset>:<p className="meet-hint">{t('جلسه‌های آنلاین این شاگرد از این لینک استفاده می‌کنند، مگر اینکه برای جلسه لینک جداگانه‌ای انتخاب کرده باشید.','This learner’s online sessions use this link unless you choose a separate link for a session.')}</p>}
+     {!isSession&&settings.defaultUrl&&<MeetingLink url={settings.defaultUrl} label={t('باز کردن لینک ثابت در تب جدید','Open the default link in a new tab')}/>}
+     {(!isSession||choice==='new')&&<label className="meet-field">
+      <span>{t('لینک یا کد Google Meet','Google Meet link or code')}</span>
+      <div><Link2 aria-hidden="true"/><input type="text" inputMode="url" dir="ltr" data-validation-managed aria-invalid={Boolean(error&&value.trim()&&!normalizeMeetLink(value))} value={value} disabled={saving} maxLength={2048} placeholder="https://meet.google.com/abc-defg-hij" onChange={event=>{setValue(event.target.value);edited();}} onBlur={()=>{
+       if(value.trim()&&!normalizeMeetLink(value))setError(t('لینک یا کد Google Meet معتبر نیست.','Enter a valid Google Meet link or code.'));
+      }}/></div>
+     </label>}
+    </>}
+    {error&&<p className="meet-status" role="alert">{error}</p>}
+    {saved&&<p className="meet-status" role="status"><Check size={16} aria-hidden="true"/>{t('تغییرات ذخیره شد.','Changes saved.')}</p>}
+    <footer className="meet-actions">
+     {!isSession&&settings?.defaultUrl&&<button type="button" className="btn" disabled={loading||saving} onClick={()=>void save(true)}>{t('برداشتن لینک ثابت','Remove default link')}</button>}
+     <button type="submit" className="btn primary" disabled={!settings||loading||saving||!dirty}>{saving?t('در حال ذخیره…','Saving…'):t('ذخیرهٔ لینک','Save link')}</button>
+    </footer>
    </form>
   </DialogContent>
  </Dialog>;
 }
 
-export function LearnerOnlineClass({session,lang}:{session:Pick<Session,'id'|'date'|'time'|'duration'|'type'|'status'|'suspended'>;lang:Language}){
- const now=useCurrentTime(5000),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
- const t=(fa:string,en:string)=>lang==='fa'?fa:en;
- if(!onlineClassInProgress(session,now))return null;
- async function join(){
-  setBusy(true);setMessage('');
-  try{
-   const link=await meeting(session.id,'GET');
-   if(link){window.location.assign(link);return;}
-   setMessage(t('معلم هنوز لینک جلسه را ثبت نکرده است.','Your teacher has not added the meeting link yet.'));
-  }catch{setMessage(t('لینک در دسترس نیست. زمان جلسه را بررسی کنید.','The link is unavailable. Check your class time.'));}
-  finally{setBusy(false);}
- }
- return <div>
-  <button type="button" className="btn primary compact" disabled={busy} onClick={join}><Video size={15} aria-hidden="true"/>{t('ورود به کلاس','Join class')}</button>
-  {message&&<p className="small muted" role="status">{message}</p>}
+export function LearnerOnlineClass({url,lang}:{url:string|null;lang:Language}){
+ if(!url)return <p className="meet-learner-empty">{lang==='fa'?'معلم هنوز لینک این جلسه را ثبت نکرده است.':'Your teacher has not added a link for this session yet.'}</p>;
+ return <div className="meet-learner">
+  <span><Video aria-hidden="true"/>{lang==='fa'?'ورود به کلاس آنلاین':'Join online class'}</span>
+  <MeetingLink url={url} label={lang==='fa'?'ورود به کلاس در تب جدید':'Join class in a new tab'}/>
  </div>;
 }

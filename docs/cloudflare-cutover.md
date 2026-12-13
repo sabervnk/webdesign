@@ -19,4 +19,4 @@ Set environment variables `CLASSER_D1_ID`, `CLASSER_ORIGIN`, and `CLOUDFLARE_ACC
 
 ## Google Meet links
 
-Apply `drizzle/0020_online_class_links.sql` to `classer-staging` before deploying the online-class build. Apply the same migration to `classer-production` only during an approved production release. The Pages demo stores its links in the current browser and is suitable for testing the two role views on one device. Use the Worker demo and separate synthetic teacher and learner accounts to verify the shared link and call on two devices. The teacher controls meeting admission in Google Meet.
+Apply `drizzle/0020_online_class_links.sql` and `drizzle/0021_student_meet_links.sql` in order to `classer-staging` before deploying the online-class build. Apply the same migrations to `classer-production` only during an approved production release. The Pages demo stores its links in the current browser and is suitable for testing the two role views on one device. Use the Worker demo and separate synthetic teacher and learner accounts to verify the shared link and call on two devices. The teacher controls meeting admission in Google Meet.

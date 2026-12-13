@@ -114,7 +114,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
   }
   function onBlur(event:FocusEvent){
    const field=event.target;
-   if(!isField(field)||(!field.form&&!field.closest(".field")&&!field.hasAttribute("data-validation-reason"))||!edited.has(field)||!field.value.trim()||field.disabled||!field.willValidate||["checkbox","radio","range","file","color","search"].includes(field.type))return;
+   if(!isField(field)||field.hasAttribute("data-validation-managed")||(!field.form&&!field.closest(".field")&&!field.hasAttribute("data-validation-reason"))||!edited.has(field)||!field.value.trim()||field.disabled||!field.willValidate||["checkbox","radio","range","file","color","search"].includes(field.type))return;
    if(!field.validity.valid||field.dataset.validationReason){clearSuccess();show(field);return;}
    if(active?.field===field)clear();
    if(accepted.get(field)===field.value)return;

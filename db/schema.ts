@@ -4,7 +4,12 @@ export const workspaces=sqliteTable('teacher_workspaces',{ownerId:text('owner_id
 export const onlineClassLinks=sqliteTable('classer_online_class_links',{
  ownerId:text('owner_id').notNull().references(()=>workspaces.ownerId,{onDelete:'cascade'}),
  sessionId:text('session_id').notNull(),studentId:text('student_id').notNull(),meetUrl:text('meet_url').notNull(),
+ inheritDefault:integer('inherit_default').notNull().default(0),
 },t=>[primaryKey({columns:[t.ownerId,t.sessionId]})]);
+export const studentMeetLinks=sqliteTable('classer_student_meet_links',{
+ ownerId:text('owner_id').notNull().references(()=>workspaces.ownerId,{onDelete:'cascade'}),
+ studentId:text('student_id').notNull(),meetUrl:text('meet_url').notNull(),
+},t=>[primaryKey({columns:[t.ownerId,t.studentId]})]);
 export const teacherProfiles=sqliteTable('teacher_public_profiles',{id:text('id').primaryKey(),ownerId:text('owner_id').notNull().unique(),data:text('data').notNull(),published:integer('published').notNull().default(0),version:integer('version').notNull().default(1),updatedAt:text('updated_at').notNull()},t=>[index('public_profiles_listing_idx').on(t.published,t.updatedAt)]);
 export const teacherArticles=sqliteTable('teacher_articles',{id:text('id').primaryKey(),ownerId:text('owner_id').notNull(),teacherId:text('teacher_id').notNull().references(()=>teacherProfiles.id),data:text('data').notNull(),status:text('status').notNull().default('draft'),version:integer('version').notNull().default(1),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()},t=>[index('articles_owner_idx').on(t.ownerId,t.updatedAt),index('articles_published_idx').on(t.status,t.createdAt,t.teacherId),index('articles_teacher_idx').on(t.teacherId)]);
 export const siteInquiries=sqliteTable('site_inquiries',{id:text('id').primaryKey(),email:text('email').notNull(),data:text('data').notNull(),status:text('status').notNull().default('new'),version:integer('version').notNull().default(1),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull()},t=>[index('inquiries_email_date_idx').on(t.email,t.createdAt),index('inquiries_created_idx').on(t.createdAt)]);

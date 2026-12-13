@@ -54,7 +54,7 @@ export function LearnerSessionCard({session,calendar,showDate=false,onChange,lan
      · {formatMoney(session.status==='cancelled'&&!session.billable&&!session.paid?0:session.rate,session.currency,lang)}</span>
    <Link className="btn compact" href={'/student?view=files&session='+encodeURIComponent(session.id)}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌های جلسه','Session files')}</Link>
   </footer>
-  {onlineClassAvailable(session)&&<LearnerOnlineClass session={session} lang={lang}/>}
+  {onlineClassAvailable(session)&&<LearnerOnlineClass url={session.meetUrl} lang={lang}/>}
   {session.cancellationNote&&<p className="small muted" dir="auto">{t('دلیل لغو','Cancellation reason')} · {session.cancellationNote}</p>}
   {onChange&&<StudentCancelClass session={session} id={session.id} onComplete={onChange} lang={lang}/>}
  </article>;
