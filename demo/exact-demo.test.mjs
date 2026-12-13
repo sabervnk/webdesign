@@ -966,3 +966,44 @@ test('all sample teachers have varied reviews derived from their roster and the 
  const afterDelete=await (await call(state,url+'?mode=student')).json();
  assert.equal(afterDelete.courses.length,1);
 });
+
+test('single-session prices use the configured duration or an explicit manual base',async()=>{
+ const state=createState(),student=state.accounts.find(account=>account.role==='student');
+ const date=shiftDay(today(),18),later=shiftDay(date,1),weekday=new Date(date+'T12:00:00Z').getUTCDay();
+ const path='/api/classroom?student='+student.student_id;
+ const base={rate:600000,currency:'TOMAN',baseDuration:60};
+ const days=Array.from({length:7},()=>({online:null,'in-person':null}));
+ state.currentAccount=student.teacher_id;
+ let workspace=await (await call(state,'/api/workspace')).json();
+ const template=workspace.data.sessions[0];
+ const manual={...template,id:crypto.randomUUID(),date:later,time:'20:00',duration:45,rate:450000,
+  pricing:{version:2,source:'extra',baseRate:600000,baseDuration:60,currency:'TOMAN'}};
+ assert.equal((await call(state,'/api/workspace','PUT',{data:{...workspace.data,sessions:[...workspace.data.sessions,manual]},version:workspace.version})).status,200);
+ workspace=await (await call(state,'/api/workspace')).json();
+ assert.equal(workspace.data.sessions.find(session=>session.id===manual.id).rate,450000);
+ state.currentAccount=student.id;
+ const manualId=crypto.randomUUID();
+ const manualRequest=await call(state,path,'POST',{action:'request',id:manualId,schedule:{date:later,time:'22:00',duration:90,type:'online',note:''}});
+ assert.equal(manualRequest.status,200,await manualRequest.clone().text());
+ let row=(await manualRequest.json()).requests.find(request=>request.id===manualId);
+ state.currentAccount=student.teacher_id;
+ const approved=await call(state,path,'POST',{action:'approve',id:manualId,rate:600000,baseDuration:60,revision:row.events.at(-1).at});
+ assert.equal(approved.status,200,await approved.clone().text());
+ assert.equal((await approved.json()).requests.find(request=>request.id===manualId).session.rate,900000);
+ workspace=await (await call(state,'/api/workspace')).json();
+ days[weekday].online=base;
+ days[(weekday+1)%7].online={...base,rate:800000};
+ assert.equal((await call(state,'/api/workspace','PUT',{data:{...workspace.data,extraClassPricing:{days}},version:workspace.version})).status,200);
+ state.currentAccount=student.id;
+ const quotedId=crypto.randomUUID(),schedule={date,time:'20:00',duration:45,type:'online',note:''};
+ const request=rate=>call(state,path,'POST',{action:'request',id:quotedId,schedule,quote:{rate,currency:'TOMAN'}});
+ assert.equal((await request(600000)).status,400);
+ const quoted=await request(450000);
+ assert.equal(quoted.status,200,await quoted.clone().text());
+ row=(await quoted.json()).requests.find(request=>request.id===quotedId);
+ assert.deepEqual(row.quote,{rate:450000,currency:'TOMAN',basis:base});
+ state.currentAccount=student.teacher_id;
+ const proposal=await call(state,path,'POST',{action:'reject',id:quotedId,reason:'',revision:row.events.at(-1).at,proposal:{date:later,time:'19:00'}});
+ assert.equal(proposal.status,200,await proposal.clone().text());
+ assert.equal((await proposal.json()).requests.find(request=>request.id===quotedId).events.at(-1).quote.rate,600000);
+});

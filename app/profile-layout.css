@@ -169,3 +169,25 @@
 .referral-cards .booking-timing .form-error{margin-block:8px}
 
 #class-referrals{scroll-margin-block-start:96px}
+
+.extra-rate-steps li{position:relative;min-block-size:56px;transition:background-color .2s,border-color .2s,color .2s}
+.extra-rate-steps li[data-completed=true]{background:var(--card);border-color:var(--border);color:var(--foreground)}
+.extra-rate-steps li[data-completed=true] .extra-step-icon{background:var(--accent);color:var(--primary)}
+.extra-rate-steps li[aria-current=step]{background:color-mix(in srgb,var(--primary) 12%,var(--card));border-color:var(--primary);color:var(--foreground);box-shadow:inset 0 -3px var(--primary)}
+.extra-rate-steps li[aria-current=step] .extra-step-icon{background:var(--primary);color:var(--primary-foreground)}
+.extra-rate-stage{min-inline-size:0;outline:none;animation:extra-rate-stage-in .24s ease-out both}
+@keyframes extra-rate-stage-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.extra-rate-fields .extra-rate-options{grid-column:1/-1}
+.extra-rate-duration>span{display:flex;align-items:center;gap:6px}
+.extra-rate-duration input{min-block-size:51px;inline-size:100%}
+.extra-rate-examples{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-block-start:12px}
+.extra-rate-examples>div{display:grid;gap:4px;min-width:0;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--accent);text-align:center;overflow-wrap:anywhere;font-size:.81rem}
+.extra-rate-examples span{color:var(--muted-foreground)}
+.studio-class-section>.studio-location-section{margin-block-start:18px}
+@media(prefers-reduced-motion:reduce){.extra-rate-stage{animation:none}.extra-rate-steps li{transition:none}}
+.single-class-steps{grid-template-columns:repeat(4,minmax(0,1fr));margin:0}
+.single-class-steps li{padding:0}
+.single-class-steps button{display:flex;align-items:center;justify-content:center;gap:7px;min-block-size:56px;inline-size:100%;padding:5px;border-radius:inherit;color:inherit;cursor:pointer}
+.single-class-steps button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.class-booking-form [data-single-step]{scroll-margin-block-start:12px}
+@media(max-width:500px){.single-class-steps button{flex-direction:column;gap:4px}}

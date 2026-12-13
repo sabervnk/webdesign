@@ -1,20 +1,20 @@
 import {z} from 'zod';
 import {isPlainMessage,plainMessageError} from './plain-message.ts';
-import {classroomScheduleSchema as schedule,classroomProposalSchema,extraClassFee,extraClassFeeSchema} from './classroom-schemas.ts';
+import {classroomScheduleSchema as schedule,classroomProposalSchema,extraClassFee,extraClassQuoteSchema,extraClassDurationSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
-import {changeSessionStatus,studentCanCancelSession,sessionEndTimestamp,tehranDay} from './session-policy.ts';
+import {changeSessionStatus,studentCanCancelSession,sessionEndTimestamp,tehranDay,proportionalFee} from './session-policy.ts';
 import {classIsPaused} from './class-suspension.ts';
 import {extendCourses} from './open-courses.ts';
 import {classroomConflictLookup,classroomRequestDays,type ClassroomConflict} from './classroom-conflicts.ts';
 import {timeNumber,validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
- z.object({action:z.literal('request'),id:z.string().uuid(),schedule:schedule.refine(value=>!value.note||isPlainMessage(value.note,1200),plainMessageError),quote:extraClassFeeSchema.optional(),revision:z.string().optional()}),
+ z.object({action:z.literal('request'),id:z.string().uuid(),schedule:schedule.refine(value=>!value.note||isPlainMessage(value.note,1200),plainMessageError),quote:extraClassQuoteSchema.optional(),revision:z.string().optional()}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
  z.object({action:z.literal('acceptProposal'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.literal('markRequestSeen'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.enum(['cancelSession','cancelScheduledClass']),id:z.string().min(1).max(80),reason:z.string().trim().min(1).max(1000).refine(value=>isPlainMessage(value,1000),plainMessageError)}).strict(),
- z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),revision:z.string()}),
+ z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),baseDuration:extraClassDurationSchema.optional(),revision:z.string()}),
  z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000).refine(value=>!value||isPlainMessage(value,2000),plainMessageError),revision:z.string(),proposal:classroomProposalSchema.optional()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
  z.object({action:z.literal('removeRequest'),id:z.string().uuid()}),
@@ -117,7 +117,8 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
      (row&&(row.hidden||row.events.at(-1)?.action==='proposalAccepted'||!['pending','rejected'].includes(row.status))))throw Error('امکان ثبت یا ویرایش این درخواست وجود ندارد.');
   if(row&&(row.status==='pending'||action.revision!==undefined)&&action.revision!==row.events.at(-1)?.at)throw Error('درخواست تغییر کرده است. صفحه را تازه‌سازی و دوباره بررسی کنید.');
   if(action.schedule.date<today||!upcoming(action.schedule,Date.parse(now))||action.schedule.date>shiftDay(today,classroomRequestDays)||Number(action.schedule.time.slice(0,2))*60+Number(action.schedule.time.slice(3))+action.schedule.duration>1440)throw Error('تاریخ و ساعت کلاس را بررسی کنید.');
-  const quote=extraClassFee(w.extraClassPricing,action.schedule.date,action.schedule.type);
+  const quote=extraClassFee(w.extraClassPricing,action.schedule.date,action.schedule.type,action.schedule.duration);
+  if(quote&&!extraClassQuoteSchema.safeParse(quote).success)throw Error('مبلغ محاسبه‌شده از سقف مجاز بیشتر است. / The calculated fee exceeds the allowed maximum.');
   if(w.extraClassPricing&&!quote)throw Error('معلم برای این روز و نوع کلاس پذیرش تک‌جلسه ندارد. / Extra classes of this format are unavailable on this day.');
   if(quote?.rate!==action.quote?.rate||quote?.currency!==action.quote?.currency)throw Error('تعرفه تغییر کرده است. برای مشاهدهٔ مبلغ جدید صفحه را تازه‌سازی کنید. / Refresh to see the updated fee.');
   const next={...row,...action.schedule,quote,id:action.id,studentId,status:'pending' as const,
@@ -191,7 +192,8 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
       !upcoming(slot,Date.parse(now))||timeNumber(slot.time)+slot.duration>1440){
     throw Error('تاریخ و ساعت پیشنهادی معتبر نیست. / Choose a valid future time.');
    }
-   proposalQuote=extraClassFee(w.extraClassPricing,slot.date,row.type);
+   proposalQuote=extraClassFee(w.extraClassPricing,slot.date,row.type,row.duration);
+   if(proposalQuote&&!extraClassQuoteSchema.safeParse(proposalQuote).success)throw Error('مبلغ محاسبه‌شده از سقف مجاز بیشتر است. / The calculated fee exceeds the allowed maximum.');
    if(w.extraClassPricing&&!proposalQuote)throw Error('این روز برای نوع کلاس درخواستی فعال نیست. / This format is unavailable on the proposed day.');
    if(classroomConflictLookup(w,today,slot.date)(slot).length){
     throw Error('زمان پیشنهادی با برنامهٔ کلاس‌های معلم تداخل دارد. / This proposed time overlaps a class.');
@@ -204,10 +206,12 @@ export function updateClassroom(w:Workspace,studentId:string,role:Actor,action:A
   const quote=approved?undefined:row.quote;
   const currency=approved?.currency??quote?.currency??student?.currency;
   if(!student||student.suspended||!currency||schedule.date<today||!upcoming(schedule,Date.parse(now)))throw Error('زبان‌آموز یا تاریخ کلاس برای ثبت معتبر نیست.');
-  const rate=quote?.rate??action.rate;
-  if(!validMoney(rate,currency))throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار آمریکا حداکثر دو رقم اعشار داشته باشد. / Toman amounts must be whole numbers and US dollar amounts can have up to two decimal places.');
+  const baseRate=quote?.basis?.rate??quote?.rate??action.rate;
+  const baseDuration=quote?.basis?.baseDuration??(quote?row.duration:action.baseDuration??schedule.duration);
+  const rate=quote?.rate??proportionalFee(baseRate,baseDuration,schedule.duration,currency);
+  if(!validMoney(baseRate,currency)||!extraClassQuoteSchema.safeParse({rate,currency}).success)throw Error('مبلغ تومان باید عدد صحیح و مبلغ دلار آمریکا حداکثر دو رقم اعشار داشته باشد. / Toman amounts must be whole numbers and US dollar amounts can have up to two decimal places.');
   fee={rate,currency};
-  const pricing={version:2 as const,baseRate:rate,baseDuration:schedule.duration,currency};
+  const pricing={version:2 as const,baseRate,baseDuration,currency};
   if(approved){
    sessions=w.sessions.map(session=>session===approved?{...session,...fee,pricing}:session);
   }else{

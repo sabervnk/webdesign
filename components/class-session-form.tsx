@@ -1,6 +1,8 @@
 'use client';
 import {SearchableNativeSelect} from '@/components/searchable-select';
 import {SessionNotebook} from './session-notebook';
+import {AmountInput} from './amount-input';
+import {extraClassDurationSchema,extraClassFeeSchema,extraClassRate} from '@/lib/classroom-schemas';
 import {FeeBreakdown} from './fee-breakdown';
 import {sessionNotes,withSessionNotes} from '@/lib/session-notes';
 import {useLayoutEffect,useEffectEvent,useEffect,useMemo,useRef,useState} from 'react';
@@ -26,6 +28,9 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
  const [pauseConfirm,setPauseConfirm]=useState(false);
  const [noteDraft,setNoteDraft]=useState('');
  const [recurring,setRecurring]=useState(false);
+ const [activeStep,setActiveStep]=useState('student');
+ const form=useRef<HTMLFormElement>(null);
+ const [manualRate,setManualRate]=useState(''),[manualDuration,setManualDuration]=useState('60');
  const [scope,setScope]=useState<'one'|'course'>('one');
  const courseCount=session?.seriesId&&!session.paid?courseEditTargets(w.sessions,session,today).length:0;
  const studentPaused=Boolean(w.students.find(person=>person.id===s.studentId)?.suspended);
@@ -47,9 +52,9 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
    ?current.weekdays.filter(value=>value!==day):[...current.weekdays,day]}));
  }
  const [error,setError]=useState(''),[remove,setRemove]=useState(false),[restored,setRestored]=useState(false),[draftSaved,setDraftSaved]=useState(false);const finished=useRef(false),hydrated=useRef(false);
- const snapshot=useRef({s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope});useLayoutEffect(()=>{snapshot.current={s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope}},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope]);
+ const snapshot=useRef({s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,manualRate,manualDuration});useLayoutEffect(()=>{snapshot.current={s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,manualRate,manualDuration}},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,manualRate,manualDuration]);
  function persist(show=false,storageKey=key,baseline=original){if(finished.current||!ownerId)return;try{sessionStorage.setItem(storageKey,JSON.stringify({...snapshot.current,original:baseline}));if(show)setDraftSaved(true)}catch{if(show)setDraftSaved(false)}}
- const restore=useEffectEvent(()=>{try{const value=JSON.parse(sessionStorage.getItem(key)??'null');if(value?.original===original){const saved=sessionSchema.safeParse(value.s),base=sessionSchema.shape.pricing.safeParse(value.pricing);if(saved.success&&base.success&&base.data&&validClassDate(saved.data.date)&&(session||saved.data.date>=today)&&w.students.some(x=>x.id===saved.data.studentId)){setS(saved.data);setPricing(base.data);if(typeof value.noteDraft==='string')setNoteDraft(value.noteDraft.slice(0,4000));for(const [name,setter] of [['hour',setHour],['minute',setMinute],['dh',setDh],['dm',setDm]] as const)if(typeof value[name]==='string'&&/^\d{0,2}$/.test(value[name]))setter(value[name]);if(!session&&value.recurring===true&&Array.isArray(value.repeat?.weekdays)){
+ const restore=useEffectEvent(()=>{try{const value=JSON.parse(sessionStorage.getItem(key)??'null');if(value?.original===original){const saved=sessionSchema.safeParse(value.s),base=sessionSchema.shape.pricing.safeParse(value.pricing);if(saved.success&&base.success&&base.data&&validClassDate(saved.data.date)&&(session||saved.data.date>=today)&&w.students.some(x=>x.id===saved.data.studentId)){setS(saved.data);setPricing(base.data);if(typeof value.manualRate==='string')setManualRate(value.manualRate);if(typeof value.manualDuration==='string')setManualDuration(value.manualDuration);if(typeof value.noteDraft==='string')setNoteDraft(value.noteDraft.slice(0,4000));for(const [name,setter] of [['hour',setHour],['minute',setMinute],['dh',setDh],['dm',setDm]] as const)if(typeof value[name]==='string'&&/^\d{0,2}$/.test(value[name]))setter(value[name]);if(!session&&value.recurring===true&&Array.isArray(value.repeat?.weekdays)){
   setRecurring(true);
   setRepeat({weekdays:value.repeat.weekdays.filter((day:unknown)=>typeof day==='number'&&Number.isInteger(day)&&day>=0&&day<=6)});
  }if(session?.seriesId&&value.scope==='course')setScope('course');setRestored(true)}}}catch{}hydrated.current=true});
@@ -58,13 +63,23 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
   const timer=setTimeout(restore,0);
   return()=>{clearTimeout(timer);if(hydrated.current)storeDraft(false,key,original);hydrated.current=false};
  },[key,original]);
- useEffect(()=>{if(!hydrated.current)return;const timer=setTimeout(()=>storeDraft(true),400);return()=>clearTimeout(timer)},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,key]);
- const duration=parseTimeParts(dh,dm,5),validDuration=duration&&duration.total>=15&&duration.total<=300?duration.total:null,fee=validDuration?proportionalFee(pricing.baseRate,pricing.baseDuration,validDuration,pricing.currency):null;
- function reset(){finished.current=false;sessionStorage.removeItem(key);const value=initial;setS({...value});setPricing(chosen?pricingFor(session,chosen):pricing);setHour(value.time.slice(0,2));setMinute(value.time.slice(3));setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'));setRestored(false);setNoteDraft('');setRecurring(false);setScope('one');setRepeat({weekdays:[]});setError('')}
+ useEffect(()=>{if(!hydrated.current)return;const timer=setTimeout(()=>storeDraft(true),400);return()=>clearTimeout(timer)},[s,pricing,hour,minute,dh,dm,noteDraft,recurring,repeat,scope,manualRate,manualDuration,key]);
+ const duration=parseTimeParts(dh,dm,5),validDuration=duration&&extraClassDurationSchema.safeParse(duration.total).success?duration.total:null;
+ const single=!session&&!recurring;
+ const configuredRate=single?extraClassRate(w.extraClassPricing,s.date,s.type):undefined;
+ const manual=single&&!configuredRate;
+ const manualBase=Number(manualDuration);
+ const validManual=manualRate.length>0&&extraClassFeeSchema.safeParse({rate:Number(manualRate),currency:pricing.currency,baseDuration:manualBase}).success;
+ const appliedPricing:SessionPricing=configuredRate?{source:'extra',baseRate:configuredRate.rate,baseDuration:configuredRate.baseDuration??validDuration??pricing.baseDuration,currency:configuredRate.currency}:
+  manual&&validManual?{source:'extra',baseRate:Number(manualRate),baseDuration:manualBase,currency:pricing.currency}:pricing;
+ const fee=validDuration&&(!manual||validManual)?proportionalFee(appliedPricing.baseRate,appliedPricing.baseDuration,validDuration,appliedPricing.currency):null;
+ function reset(){finished.current=false;sessionStorage.removeItem(key);const value=initial;setS({...value});setPricing(chosen?pricingFor(session,chosen):pricing);setHour(value.time.slice(0,2));setMinute(value.time.slice(3));setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'));setRestored(false);setManualRate('');setManualDuration('60');setNoteDraft('');setRecurring(false);setScope('one');setRepeat({weekdays:[]});setError('')}
  async function save(e:React.FormEvent){e.preventDefault();if(busy)return;setError('');const start=parseTimeParts(hour,minute);if(!start){setError(t('ساعت شروع بین ۰۰:۰۰ تا ۲۳:۵۹ باشد.','Start time must be between 00:00 and 23:59.'));return}if(!validDuration){setError(t('مدت کلاس بین ۱۵ دقیقه و ۵ ساعت باشد.','Class duration must be between 15 minutes and 5 hours.'));return}if(!session&&s.date<today){setError(t('کلاس جدید باید برای امروز یا آینده باشد.','New classes must be today or later.'));return}if(!w.students.some(x=>x.id===s.studentId)){setError(t('یک زبان‌آموز انتخاب کنید.','Choose a student.'));return}
+ if(manual&&!validManual){setError(t('مبلغ و مدت مبنای تک‌جلسه را وارد کنید.','Enter the single-session fee and base duration.'));return}
+ if(fee!==null&&fee>100000000){setError(t('مبلغ محاسبه‌شده از سقف مجاز بیشتر است.','The calculated fee exceeds the allowed maximum.'));return}
  const newNote=noteDraft.trim()?{id:crypto.randomUUID(),text:noteDraft.trim(),createdAt:new Date().toISOString(),status:s.status}:undefined;
  const withNotes=newNote?withSessionNotes(s,[...sessionNotes(s),newNote]):s;
- const next:Session={...withNotes,time:String(start.hours).padStart(2,'0')+':'+String(start.minutes).padStart(2,'0'),duration:validDuration,rate:session?.paid?s.rate:fee!,currency:pricing.currency,pricing:session?.paid?s.pricing:pricing,charge:s.status==='cancelled'&&s.cancelReason==='teacher'?false:s.charge};
+ const next:Session={...withNotes,time:String(start.hours).padStart(2,'0')+':'+String(start.minutes).padStart(2,'0'),duration:validDuration,rate:session?.paid?s.rate:fee!,currency:appliedPricing.currency,pricing:session?.paid?s.pricing:appliedPricing,charge:s.status==='cancelled'&&s.cancelReason==='teacher'?false:s.charge};
  if(recurring&&!dates.length){setError(t('حداقل یک روز از هفته را انتخاب کنید.','Choose at least one weekday.'));return}
  let batch: Session[];
  try{
@@ -75,13 +90,29 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
  }catch(error){setError((error as Error).message);return}
  persist();if(await onSave(batch,recurring,recurring?{id:next.id,template:next,weekdays:repeat.weekdays,generatedThrough:shiftDay(s.date,courseLookahead)}:undefined)){finished.current=true;sessionStorage.removeItem(key)}else setError(t('ذخیره انجام نشد؛ پیش‌نویس شما حفظ شده است.','Could not save. Your draft is preserved.'));
  }
- return <><form className="class-booking-form" onSubmit={e=>void save(e)}><div className="class-draft-strip"><span>{restored?t('پیش‌نویس قبلی بازیابی شد.','Your previous draft was restored.'):draftSaved?t('پیش‌نویس در این برگهٔ مرورگر حفظ می‌شود.','Draft preserved in this browser tab.'):t('با کلیک بیرون، اطلاعات فرم پاک نمی‌شود.','Clicking outside keeps your form intact.')}</span><button type="button" onClick={reset} disabled={busy}><RotateCcw size={13}/>{t('شروع دوباره','Start over')}</button></div>
+ const steps=[['student',UserRound,t('زبان‌آموز','Student')],['date',CalendarDays,t('زمان و مدت','Time & duration')],['fee',Wallet,t('شهریه','Fee')],['notes',NotebookPen,t('یادداشت','Notes')]] as const;
+ const stepIndex=steps.findIndex(([id])=>id===activeStep);
+ function goToStep(id:string){
+  setActiveStep(id);
+  const section=form.current?.querySelector<HTMLElement>('[data-single-step="'+id+'"]');
+  section?.focus({preventScroll:true});
+  section?.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ }
+ return <><form ref={form} className="class-booking-form" onSubmit={e=>void save(e)} onFocusCapture={event=>{
+  const step=(event.target as HTMLElement).closest<HTMLElement>('[data-single-step]')?.dataset.singleStep;
+  if(single&&step)setActiveStep(step);
+ }}><div className="class-draft-strip"><span>{restored?t('پیش‌نویس قبلی بازیابی شد.','Your previous draft was restored.'):draftSaved?t('پیش‌نویس در این برگهٔ مرورگر حفظ می‌شود.','Draft preserved in this browser tab.'):t('با کلیک بیرون، اطلاعات فرم پاک نمی‌شود.','Clicking outside keeps your form intact.')}</span><button type="button" onClick={reset} disabled={busy}><RotateCcw size={13}/>{t('شروع دوباره','Start over')}</button></div>
+ {single&&<ol className="extra-rate-steps single-class-steps" aria-label={t('مراحل تعریف تک‌جلسه','Single-session setup steps')}>
+  {steps.map(([id,Icon,label],index)=><li key={id} aria-current={activeStep===id?'step':undefined} data-completed={stepIndex>index}>
+   <button type="button" onClick={()=>goToStep(id)}><span className="extra-step-icon">{stepIndex>index?<Check size={17} aria-hidden="true"/>:<Icon size={17} aria-hidden="true"/>}</span>{label}</button>
+  </li>)}
+ </ol>}
  {session?.paid&&<p className="status-help">{t('اطلاعات مالی این جلسه تسویه‌شده قفل است؛ یادداشت قابل ویرایش است.','Payment details are locked; notes remain editable.')}</p>}
- <fieldset className="class-booking-fields" disabled={busy||!!session?.paid||!!session?.courseEnded}><section className="class-form-section class-people"><header><span className="class-section-icon"><UserRound size={20}/></span><div><small>01</small><h3>{t('زبان‌آموز و نوع کلاس','Student & class format')}</h3></div></header><label className="field"><span>{t('زبان‌آموز','Student')}</span><SearchableNativeSelect required value={s.studentId} onChange={e=>{const value=w.students.find(x=>x.id===e.target.value);if(!value)return;setS({...s,studentId:value.id,rate:value.rate,currency:value.currency,duration:value.duration});setPricing({baseRate:value.rate,baseDuration:value.duration,currency:value.currency});setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'))}}>{w.students.filter(x=>!x.suspended||x.id===session?.studentId).map(x=><option key={x.id} value={x.id}>{x.name}{x.suspended?' · '+t('معلق','Paused'):''}</option>)}</SearchableNativeSelect></label><ClassFormatFields type={s.type} onChange={type=>setS({...s,type})} lang={lang}/>
+ <fieldset className="class-booking-fields" disabled={busy||!!session?.paid||!!session?.courseEnded}><section className="class-form-section class-people" data-single-step="student" tabIndex={single?-1:undefined}><header><span className="class-section-icon"><UserRound size={20}/></span><div><small>01</small><h3>{t('زبان‌آموز و نوع کلاس','Student & class format')}</h3></div></header><label className="field"><span>{t('زبان‌آموز','Student')}</span><SearchableNativeSelect required value={s.studentId} onChange={e=>{const value=w.students.find(x=>x.id===e.target.value);if(!value)return;setS({...s,studentId:value.id,rate:value.rate,currency:value.currency,duration:value.duration});setPricing({baseRate:value.rate,baseDuration:value.duration,currency:value.currency});setDh(String(Math.floor(value.duration/60)).padStart(2,'0'));setDm(String(value.duration%60).padStart(2,'0'))}}>{w.students.filter(x=>!x.suspended||x.id===session?.studentId).map(x=><option key={x.id} value={x.id}>{x.name}{x.suspended?' · '+t('معلق','Paused'):''}</option>)}</SearchableNativeSelect></label><ClassFormatFields type={s.type} onChange={type=>setS({...s,type})} lang={lang}/>
  {session&&<label className="field"><span>{t('وضعیت جلسه','Class status')}</span><SearchableNativeSelect value={s.status} onChange={e=>setS(changeSessionStatus(s,e.target.value as Session['status']))}><option value="scheduled">{t('برنامه‌ریزی‌شده','Scheduled')}</option><option value="held">{t('برگزارشده','Completed')}</option><option value="cancelled">{t('لغوشده / برگزارنشده','Cancelled / not held')}</option></SearchableNativeSelect></label>}
 
  {s.status==='cancelled'&&<div className="class-cancellation"><label className="field"><span>{t('دلیل لغو','Cancellation reason')}</span><SearchableNativeSelect value={s.cancelReason} onChange={e=>setS({...s,cancelReason:e.target.value as Session['cancelReason'],charge:e.target.value==='teacher'?false:s.charge})}><option value="teacher">{t('لغو از طرف معلم','Teacher cancelled')}</option><option value="student">{t('لغو از طرف زبان‌آموز','Student cancelled')}</option><option value="no-show">{t('غیبت زبان‌آموز','Student did not attend')}</option></SearchableNativeSelect></label>{s.cancelReason!=='teacher'?<label className="checkbox-line"><input type="checkbox" checked={s.charge} onChange={e=>setS({...s,charge:e.target.checked})}/>{t('شهریه محاسبه شود','Charge for this class')}</label>:<small>{t('لغو از طرف معلم بدون شهریه است.','Teacher cancellations have no fee.')}</small>}</div>}</section>
- <section className="class-form-section class-when"><header><span className="class-section-icon"><CalendarDays size={20}/></span><div><small>02</small><h3>{t('روز و زمان برگزاری','Class date & time')}</h3></div></header>
+ <section className="class-form-section class-when" data-single-step="date" tabIndex={single?-1:undefined}><header><span className="class-section-icon"><CalendarDays size={20}/></span><div><small>02</small><h3>{t('روز و زمان برگزاری','Class date & time')}</h3></div></header>
  {!session&&<div className="class-mode-cards" role="group" aria-label={t('نوع برنامه‌ریزی','Schedule type')}>
   <button type="button" aria-pressed={!recurring} onClick={()=>changeMode(false)}><span>{t('تک‌جلسه','Single class')}</span><Check size={15}/></button>
   <button type="button" aria-pressed={recurring} onClick={()=>changeMode(true)}><span>{t('دورهٔ هفتگی','Weekly course')}</span><Check size={15}/></button>
@@ -103,8 +134,12 @@ export function ClassSessionForm({session,student,w,today,defaultDate,busy,lang,
  </>}
  <ClassTimeFields id="session" hour={hour} minute={minute} dh={dh} dm={dm} lang={lang}
   onStart={(h,m)=>{setHour(h);setMinute(m)}} onDuration={(h,m)=>{setDh(h);setDm(m)}}/><p className="class-input-help">{t('پس از دو رقم ساعت، ورود به دقیقه می‌رود؛ نمونهٔ مدت: ۰۱:۳۰ برای ۹۰ دقیقه.','After two hour digits, focus moves to minutes. Duration example: 01:30 means 90 minutes.')}</p></section></fieldset>
- <section className="class-fee-preview" aria-live="polite"><span className="class-section-icon"><Wallet size={21}/></span><div><small>{recurring?t('شهریهٔ هر جلسه','Fee per class'):t('مبلغ این جلسه','Fee for this class')}</small><strong>{fee===null?'—':formatMoney(session?.paid?s.rate:fee,pricing.currency,lang)}</strong><p>{t('نرخ پایه: ','Base rate: ')}{formatMoney(pricing.baseRate,pricing.currency,lang)} / {pricing.baseDuration} {t('دقیقه','minutes')}</p></div><span className="class-duration-pill">{validDuration??'—'} {t('دقیقه','min')}</span></section>
- <FeeBreakdown session={{...s,rate:fee??s.rate,duration:validDuration??s.duration,pricing,commissionPercent:session?.paid?session.commissionPercent:(w.students.find(x=>x.id===s.studentId)?.commissionPercent??0)}} lang={lang}/><section className="class-form-section class-notes"><header><span className="class-section-icon"><NotebookPen size={20}/></span><div><small>03</small><h3>{recurring?t('یادداشت اولیهٔ همهٔ جلسات','Initial note for each class'):t('یادداشت و برنامهٔ جلسه','Class notes & plan')}</h3></div></header><SessionNotebook session={s} onChange={setS} lang={lang} disabled={busy} draft={noteDraft} onDraft={setNoteDraft}/></section>
+ {manual&&<section className="class-form-section class-manual-pricing" data-single-step="fee" tabIndex={-1}><header><span className="class-section-icon"><Wallet size={20}/></span><div><h3>{t('تعرفهٔ دستی تک‌جلسه','Manual single-session fee')}</h3><p className="small muted">{t('برای این روز و نوع کلاس تعرفه‌ای ثبت نشده است.','There is no saved rate for this day and class format.')}</p></div></header>
+  <div className="form-grid"><label className="field"><span>{t('مبلغ پایه','Base fee')}</span><AmountInput required showValue currency={pricing.currency} value={manualRate} lang={lang} onAmountChange={setManualRate}/></label>
+   <label className="field"><span>{t('مدت مبنا (دقیقه)','Base duration (minutes)')}</span><input type="number" min={15} max={300} step={1} required value={manualDuration} onChange={event=>setManualDuration(event.target.value)}/></label></div>
+ </section>}
+ <section className="class-fee-preview" data-single-step={manual?undefined:'fee'} tabIndex={single&&!manual?-1:undefined} aria-live="polite"><span className="class-section-icon"><Wallet size={21}/></span><div><small>{recurring?t('شهریهٔ هر جلسه','Fee per class'):t('مبلغ این جلسه','Fee for this class')}</small><strong>{fee===null?'—':formatMoney(session?.paid?s.rate:fee,appliedPricing.currency,lang)}</strong><p>{t('نرخ پایه: ','Base rate: ')}{manual&&!validManual?t('مبلغ و مدت مبنا را وارد کنید.','Enter the base fee and duration.'):formatMoney(appliedPricing.baseRate,appliedPricing.currency,lang)+' / '+localNumber(appliedPricing.baseDuration)+' '+t('دقیقه','minutes')}</p></div><span className="class-duration-pill">{validDuration??'—'} {t('دقیقه','min')}</span></section>
+ {fee!==null&&<FeeBreakdown session={{...s,rate:fee,currency:appliedPricing.currency,duration:validDuration??s.duration,pricing:appliedPricing,commissionPercent:session?.paid?session.commissionPercent:(w.students.find(x=>x.id===s.studentId)?.commissionPercent??0)}} lang={lang}/>}<section className="class-form-section class-notes" data-single-step="notes" tabIndex={single?-1:undefined}><header><span className="class-section-icon"><NotebookPen size={20}/></span><div><small>03</small><h3>{recurring?t('یادداشت اولیهٔ همهٔ جلسات','Initial note for each class'):t('یادداشت و برنامهٔ جلسه','Class notes & plan')}</h3></div></header><SessionNotebook session={s} onChange={setS} lang={lang} disabled={busy} draft={noteDraft} onDraft={setNoteDraft}/></section>
  {courseCount>0&&<fieldset className="course-edit-scope" disabled={busy}>
   <legend>{t('تغییرات کجا اعمال شود؟','Apply changes to')}</legend>
   <label><input type="radio" name="course-scope" checked={scope==='one'} onChange={()=>setScope('one')}/>{t('فقط همین جلسه','This class only')}</label>

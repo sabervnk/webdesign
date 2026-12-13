@@ -1,3 +1,4 @@
+import {extraClassRate} from './classroom-schemas.ts';
 import type {Workspace,Session,Student} from './model';
 import {pricingFor,proportionalFee} from './session-policy.ts';
 export type CommissionPolicy={percent:number;students:Record<string,number>;version:number;sessions?:Record<string,number>;referrals?:Record<string,number>;bookingSessions?:Record<string,number>};
@@ -34,7 +35,10 @@ export function normalizeWorkspaceSubmission(next:Workspace,previous:Workspace,p
   if(prior?.paid&&prior.id===session.id)return session; // validateWorkspace enforces receipt immutability.
   const student=students.get(session.studentId);
   if(!student)return session; // validateWorkspace reports the missing student.
-  const pricing=pricingFor(prior?.studentId===student.id?prior:undefined,student);
+  const singlePricing=!prior&&!session.seriesId&&!session.sourceRequestId&&session.pricing?.source==='extra'?session.pricing:undefined;
+  const configured=singlePricing?extraClassRate(previous.extraClassPricing,session.date,session.type):undefined;
+  const pricing=configured?{source:'extra' as const,baseRate:configured.rate,baseDuration:configured.baseDuration??session.duration,currency:configured.currency}:
+   singlePricing??pricingFor(prior?.studentId===student.id?prior:undefined,student);
   return {...session,pricing:{...pricing,version:2},currency:pricing.currency,
    rate:proportionalFee(pricing.baseRate,pricing.baseDuration,session.duration,pricing.currency)};
  }

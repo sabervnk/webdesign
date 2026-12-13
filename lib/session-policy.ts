@@ -1,5 +1,5 @@
 import type {Currency,Session,Student} from './model';
-export type SessionPricing={version?:2;baseRate:number;baseDuration:number;currency:Currency};
+export type SessionPricing={version?:2;source?:'extra';baseRate:number;baseDuration:number;currency:Currency};
 export function proportionalFee(baseRate:number,baseDuration:number,duration:number,currency:Currency){
  if(!Number.isFinite(baseRate)||baseRate<0||!Number.isFinite(baseDuration)||baseDuration<=0||!Number.isFinite(duration)||duration<=0)throw Error('مبلغ یا مدت پایه معتبر نیست.');
  const factor=currency==='USD'?100:1;return Math.round(Math.round(baseRate*factor)*duration/baseDuration)/factor;

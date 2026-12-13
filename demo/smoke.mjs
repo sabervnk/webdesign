@@ -341,7 +341,7 @@ try{
    await requestPage.locator('.referral-cards[data-density="regular"]').waitFor();
    const review=requestPage.locator('.classroom-review-inline');
    await review.getByRole('button',{name:/^(تعیین هزینه و تأیید|تأیید نهایی)$/}).click();
-   const fee=review.locator('.classroom-request-form input');
+   const fee=review.locator('.classroom-request-form input[inputmode]');
    if(await fee.count())await fee.fill('200000');
    await review.getByRole('button',{name:'ثبت پاسخ',exact:true}).click();
    await requestPage.locator('.class-request-card').waitFor({state:'detached'});

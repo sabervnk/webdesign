@@ -6,7 +6,7 @@ import {FileText,CalendarPlus,ChevronDown} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
 import {StudentCancelClass} from './student-cancel-class';
 import {notifyClassroomUpdate} from '@/hooks/use-classroom-updates';
-import {extraClassFee} from '@/lib/classroom-schemas';
+import {extraClassFee,extraClassRate,extraClassDurationSchema} from '@/lib/classroom-schemas';
 import {shiftDay} from '@/lib/class-form';
 import {classroomRequestDays} from '@/lib/classroom-conflicts';
 import {Pagination,usePagination} from './pagination';
@@ -21,7 +21,7 @@ import type {ClassroomSettings} from '@/lib/classroom-settings';
 import {formatMoney} from '@/lib/model';
 import {ClassroomMaterials} from './classroom-materials';
 import {displayDate} from '@/lib/date-display';
-import {sessionEndTimestamp,tehranDay} from '@/lib/session-policy';
+import {sessionEndTimestamp,tehranDay,proportionalFee} from '@/lib/session-policy';
 import {parseTimeParts} from '@/lib/class-form';
 import type {z} from 'zod';
 
@@ -50,7 +50,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const [today]=useState(tehranDay);
  const [expanded,setExpanded]=useState('');
  const [draft,setDraft]=useState<{id:string;revision?:string;date:string;hour:string;minute:string;dh:string;dm:string;type:'online'|'in-person';note:string}|null>(null);
- const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];proposal?:ProposalTime}|null>(null);
+ const [review,setReview]=useState<{id:string;type:'approve'|'reject';value:string;revision:string;currency:Data['currency'];baseDuration:string;proposal?:ProposalTime}|null>(null);
  const [proposalReady,setProposalReady]=useState(false);
  const [removing,setRemoving]=useState('');
  const openClassroom=useEffectEvent((url:string,signal:AbortSignal)=>{
@@ -97,7 +97,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
   const type=item?.type??(pricing&&!pricing.days.some(day=>day.online!==null)?'in-person':'online');
   const availableDays=Array.from({length:8},(_,i)=>shiftDay(today,i));
   const selected=slot&&slot.date>=today?slot.date:today;
-  const date=pricing&&!extraClassFee(pricing,selected,type)?availableDays.find(day=>extraClassFee(pricing,day,type))??today:selected;
+  const date=pricing&&!extraClassRate(pricing,selected,type)?availableDays.find(day=>extraClassRate(pricing,day,type))??today:selected;
   setDraft({id:item?.id??crypto.randomUUID(),revision:item?.events.at(-1)?.at,date,
    hour:slot?.time.slice(0,2)??'17',minute:slot?.time.slice(3)??'00',
    dh:String(Math.floor(duration/60)).padStart(2,'0'),dm:String(duration%60).padStart(2,'0'),
@@ -110,7 +110,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
   }
   const proposal=type==='propose'?(existing&&existing.date>=today?existing:{date:item.date>=today?item.date:today,time:''}):undefined;
   setProposalReady(false);
-  setReview({id:item.id,type:type==='propose'?'reject':type,value,currency,revision:item.events.at(-1)?.at??'',proposal});
+  setReview({id:item.id,type:type==='propose'?'reject':type,value,currency,revision:item.events.at(-1)?.at??'',proposal,baseDuration:'60'});
  }
  const requests=data?.requests??[];
  const viewFor=(item:Data['requests'][number])=>{
@@ -137,7 +137,9 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
  const pageRequests=visibleRequests.slice(page.start,page.end);
  const highlightedVisible=pageRequests.some(item=>item.id===highlightId);
  const pricing=data?.extraClassPricing;
- const quote=draft?extraClassFee(pricing,draft.date,draft.type):undefined;
+ const requestedDuration=draft?parseTimeParts(draft.dh,draft.dm,5)?.total:undefined;
+ const baseRate=draft?extraClassRate(pricing,draft.date,draft.type):undefined;
+ const quote=draft&&extraClassDurationSchema.safeParse(requestedDuration).success?extraClassFee(pricing,draft.date,draft.type,requestedDuration!):undefined;
  const acceptsRequests=!pricing||pricing.days.some(day=>day.online!==null||day['in-person']!==null);
  useEffect(()=>{
   if(highlightedVisible)highlightedCard.current?.scrollIntoView({block:'nearest'});
@@ -173,21 +175,22 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      if(await act({action:'request',id:draft.id,revision:draft.revision,quote,schedule:{date:draft.date,time:String(time.hours).padStart(2,'0')+':'+String(time.minutes).padStart(2,'0'),duration:duration.total,type:draft.type,note:draft.note}}))setDraft(null);
     }}>
      <ClassFormatFields type={draft.type} lang={lang} onChange={type=>{
-      const date=!pricing||extraClassFee(pricing,draft.date,type)?draft.date:
-       Array.from({length:8},(_,i)=>shiftDay(today,i)).find(day=>extraClassFee(pricing,day,type))??draft.date;
+      const date=!pricing||extraClassRate(pricing,draft.date,type)?draft.date:
+       Array.from({length:8},(_,i)=>shiftDay(today,i)).find(day=>extraClassRate(pricing,day,type))??draft.date;
       setDraft({...draft,type,date});
      }}/>
      <ClassDatePicker value={draft.date} onChange={date=>setDraft({...draft,date})} today={today} editing={false} latest={shiftDay(today,classroomRequestDays)}
-      isDayAvailable={pricing?day=>!!extraClassFee(pricing,day,draft.type):undefined} calendar={data.calendar==='auto'?(lang==='fa'?'persian':'gregory'):data.calendar} lang={lang}/>
+      isDayAvailable={pricing?day=>!!extraClassRate(pricing,day,draft.type):undefined} calendar={data.calendar==='auto'?(lang==='fa'?'persian':'gregory'):data.calendar} lang={lang}/>
      <p className="classroom-quote">
       {quote?<>{t('هزینهٔ این تک‌جلسه','Fee for this class')} <strong>{formatMoney(quote.rate,quote.currency,lang)}</strong></>:
+       baseRate?t('مدت کلاس را وارد کنید تا هزینه محاسبه شود.','Enter the duration to calculate the fee.'):
        pricing?t('این روز برای نوع کلاس انتخاب‌شده در دسترس نیست.','This date is unavailable for the selected format.'):
         t('معلم هزینهٔ این درخواست را هنگام بررسی مشخص می‌کند.','The teacher will set the fee during review.')}
      </p>
      <ClassTimeFields id="request" hour={draft.hour} minute={draft.minute} dh={draft.dh} dm={draft.dm} lang={lang}
       onStart={(hour,minute)=>setDraft({...draft,hour,minute})} onDuration={(dh,dm)=>setDraft({...draft,dh,dm})}/>
      <label className="field">{t('توضیح درخواست','Request details')}<PlainTextEditor value={draft.note} maxLength={1200} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
-     <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests||!!(pricing&&!quote)}>{draft.revision?t('ذخیره و ارسال تغییرات','Save and send changes'):t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
+     <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests||!!(pricing&&!baseRate)}>{draft.revision?t('ذخیره و ارسال تغییرات','Save and send changes'):t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
     </form>}
     {!requestId&&<div className="actions classroom-tabs classroom-request-group" role="group" aria-label={t('وضعیت درخواست‌ها','Request status')}>
      <button type="button" className="btn compact" aria-pressed={requestView==='pending'} onClick={()=>setRequestView('pending')}>{trackSession?t('در جریان','In progress'):t('در انتظار بررسی','Pending')}{unread.pending>0&&<span className="unread-badge" aria-label={unreadLabel(unread.pending)}>{number.format(unread.pending)}</span>}</button>
@@ -265,12 +268,16 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
       event.preventDefault();
       const {revision,proposal}=review;
       if(proposal&&!proposalReady)return;
-      const action=review.type==='approve'?{action:'approve' as const,id:item.id,rate:Number(review.value),revision}:{action:'reject' as const,id:item.id,reason:review.value,revision,proposal};
+      const action=review.type==='approve'?{action:'approve' as const,id:item.id,rate:Number(review.value),baseDuration:item.status==='pending'&&!item.quote?Number(review.baseDuration):undefined,revision}:{action:'reject' as const,id:item.id,reason:review.value,revision,proposal};
       if(await act(action)){setReview(null);setRequestView('archive')}
      }}>
       {review.type==='approve'&&item.status==='pending'&&item.quote?
        <p className="classroom-quote">{t('هزینهٔ توافق‌شده','Agreed fee')} <strong>{formatMoney(item.quote.rate,item.quote.currency,lang)}</strong></p>:
-       review.type==='approve'?<label className="field">{t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار آمریکا','US dollar (USD)'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>:
+       review.type==='approve'?<>
+        <label className="field">{item.status==='pending'?t('مبلغ پایه','Base fee'):t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار آمریکا','US dollar (USD)'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>
+        {item.status==='pending'&&<><label className="field">{t('مدت مبنا (دقیقه)','Base duration (minutes)')}<input type="number" min={15} max={300} step={1} required value={review.baseDuration} onChange={event=>setReview({...review,baseDuration:event.target.value})}/></label>
+         {review.value&&extraClassDurationSchema.safeParse(Number(review.baseDuration)).success&&<p className="classroom-quote">{t('مبلغ این جلسه','Fee for this class')} <strong>{formatMoney(proportionalFee(Number(review.value),Number(review.baseDuration),item.duration,review.currency),review.currency,lang)}</strong></p>}</>}
+       </>:
        <>
         {review.proposal&&<ClassroomProposalFields base={base} value={review.proposal} duration={item.duration} today={today}
          calendar={data.calendar==='auto'?(lang==='fa'?'persian':'gregory'):data.calendar} lang={lang} onValid={setProposalReady}
