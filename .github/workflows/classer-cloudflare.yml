@@ -1,8 +1,6 @@
 name: Deploy Classer Worker
 
 on:
-  push:
-    branches: [classer-audit-followup]
   workflow_dispatch:
     inputs:
       target:
@@ -25,7 +23,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name == 'push' || inputs.target == 'staging' || (inputs.target == 'production' && github.ref == 'refs/heads/main')
+    if: inputs.target == 'staging' || (inputs.target == 'production' && github.ref == 'refs/heads/main')
     environment:
       name: classer-${{ inputs.target || 'staging' }}
       url: ${{ vars.CLASSER_ORIGIN }}

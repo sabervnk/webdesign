@@ -862,3 +862,75 @@ test('teacher classroom activity combines updates, counts, and the workspace ver
  state.currentAccount='demo-admin';
  assert.equal((await call(state,'/api/classroom?pending=1&referrals=1&updates=1')).status,403);
 });
+
+test('review demo enforces shared class eligibility, moderation, one edit and visibility',async()=>{
+ const s=createState(),url='/api/teacher-reviews',teacher='sample-sara',marker='A student review for moderation';
+ const list=async query=>(await (await call(s,url+query)).json()).reviews;
+ const send=command=>call(s,url,'POST',command);
+ const published=await list('?teacher='+teacher);
+ const visitorCount=published.length;
+ assert.deepEqual(new Set(published.map(row=>row.course.ongoing)),new Set([true,false]));
+ assert.equal((await send({action:'create',teacherId:teacher,courseId:'course',body:marker,rating:0})).status,403);
+ s.currentAccount='demo-student';
+ const {courses}=await (await call(s,url+'?mode=student&teacher='+teacher)).json();
+ assert.ok(courses.length);
+ assert.equal((await send({action:'create',teacherId:'sample-arman',courseId:courses[0].id,body:marker,rating:0})).status,403);
+ assert.equal((await send({action:'create',teacherId:teacher,courseId:courses[0].id,body:marker,rating:0})).status,201);
+ s.currentAccount=teacher;
+ assert.ok(!(await list('?mode=teacher')).some(item=>item.body===marker));
+ assert.equal((await list('?teacher='+teacher)).length,visitorCount);
+ s.currentAccount='demo-admin';
+ let row=(await list('?mode=admin')).find(item=>item.body===marker);
+ const command=(action,extra={})=>send({action,id:row.id,revision:row.revision,...extra});
+ assert.equal((await command('moderate',{target:'review',approve:true})).status,200);
+ s.currentAccount=teacher;
+ row=(await list('?mode=teacher')).find(item=>item.body===marker);
+ assert.equal((await command('reply',{body:'Thanks for the feedback.'})).status,200);
+ assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,undefined);
+ s.currentAccount='demo-admin';
+ row=(await list('?mode=admin')).find(item=>item.id===row.id);
+ assert.equal((await command('moderate',{target:'reply',approve:true})).status,200);
+ assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,'Thanks for the feedback.');
+ s.currentAccount='demo-student';
+ row=(await list('?mode=student')).find(item=>item.id===row.id);
+ assert.equal((await command('edit',{body:'One allowed edit.',rating:5})).status,200);
+ row=(await list('?mode=student')).find(item=>item.id===row.id);
+ assert.equal(row.edited,true);
+ assert.equal((await command('edit',{body:'Second edit.',rating:3})).status,403);
+ assert.ok(!(await list('?teacher='+teacher)).some(item=>item.id===row.id));
+ assert.equal((await command('toggle',{active:false})).status,200);
+ row=(await list('?mode=student')).find(item=>item.id===row.id);
+ assert.equal(row.active,false);
+ assert.equal((await command('delete')).status,200);
+ assert.ok(!(await list('?mode=student')).some(item=>item.id===row.id));
+});
+
+test('all sample teachers have varied reviews derived from their roster and the demo panels are populated',async()=>{
+ const state=createState(),url='/api/teacher-reviews';
+ const list=async query=>(await (await call(state,url+query)).json()).reviews;
+ for(const teacher of state.teachers.filter(item=>item.sample&&item.published)){
+  const reviews=await list('?teacher='+teacher.id);
+  const roster=state.workspaces[teacher.id].data.students;
+  assert.equal(reviews.length,3,teacher.id);
+  assert.deepEqual(new Set(reviews.map(row=>row.course.ongoing)),new Set([true,false]));
+  assert.ok(reviews.every(row=>roster.some(student=>student.name===row.studentName)));
+  assert.ok(reviews.every(row=>row.photo?.startsWith('/images/avatar-')));
+  assert.equal(reviews.filter(row=>row.reply).length,1);
+ }
+ const ratings=(await (await call(state,url+'?ratings=1')).json()).ratings;
+ assert.equal(ratings.length,3);
+ assert.equal(new Set(ratings.map(row=>row.rating)).size,3);
+ state.currentAccount='demo-admin';
+ const queue=await list('?mode=admin');
+ assert.equal(new Set(queue.filter(row=>row.status==='pending').map(row=>row.teacherId)).size,3);
+ assert.equal(queue.filter(row=>row.replyStatus==='pending').length,3);
+ state.currentAccount='demo-student';
+ const dashboard=(await (await call(state,url+'?mode=student')).json());
+ assert.ok(dashboard.reviews.some(row=>row.active&&row.status==='approved'));
+ assert.ok(dashboard.reviews.some(row=>!row.active&&row.edited));
+ assert.ok(dashboard.reviews.some(row=>row.status==='pending'));
+ assert.ok(dashboard.courses.length);
+ const first=dashboard.reviews.find(row=>row.active&&row.status==='approved');
+ await call(state,url,'POST',{action:'delete',id:first.id,revision:first.revision});
+ assert.ok(!(await list('?mode=student')).some(row=>row.id===first.id));
+});

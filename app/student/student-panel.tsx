@@ -1,4 +1,5 @@
 'use client';
+import {TeacherReviews} from '@/components/teacher-reviews';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {useCurrentTime} from '@/hooks/use-current-time';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
@@ -28,12 +29,12 @@ import {LearnerSchedule,LearnerSessionCard} from './learner-schedule';
 const views=[
  ['overview','نمای کلی','Overview',LayoutDashboard],['classes','برنامهٔ کلاس‌ها','Class schedule',CalendarDays],['skills','سطح و مهارت‌ها','Level and skills',GraduationCap],
  ['files','فایل‌های آموزشی','Learning materials',FolderOpen],['requests','درخواست تک‌جلسه','Extra class requests',CalendarPlus],['fees','شهریه و پرداخت‌ها','Tuition and payments',Wallet],
- ['booking','پیگیری ثبت‌نام','Enrollment requests',ClipboardList],['conversation','گفت‌وگو با معلم','Teacher conversation',MessageSquare],['profile','پروفایل من','My profile',UserRound],
+ ['booking','پیگیری ثبت‌نام','Enrollment requests',ClipboardList],['conversation','گفت‌وگو با معلم','Teacher conversation',MessageSquare],['reviews','نظرها و امتیازهای من','My reviews',MessageSquare],['profile','پروفایل من','My profile',UserRound],
 ] as const;
 const navGroups=[
  {fa:'یادگیری',en:'Learning',items:['overview','classes','skills','files','conversation']},
  {fa:'درخواست‌ها',en:'Requests',items:['requests','booking']},
- {fa:'حساب',en:'Account',items:['fees','profile']},
+ {fa:'حساب',en:'Account',items:['fees','reviews','profile']},
 ] as const;
 const shortcuts=[
  ['files','فایل‌های آموزشی','Learning materials',FolderOpen],
@@ -211,6 +212,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
      action={<Link className="btn compact" href={viewUrl('booking')}>{t('درخواست‌های کلاس','Class requests')}</Link>}/>}
     {current==='booking'&&<LearnerBookingRequests lang={lang}/>}
     {current==='overview'&&!unlinked&&data&&<LearnerBookingRequests summary lang={lang}/>}
+    {current==='reviews'&&<TeacherReviews lang={lang} mode="student"/>}
     {current==='profile'&&<StudentProfile gender={data?.gender} lang={lang}/>}
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title={t('برنامهٔ کلاس شما فعلاً معلق است','Your class schedule is currently paused')}/>}

@@ -16,7 +16,7 @@ export function switchTheme(button: HTMLElement, dark: boolean, update: () => vo
  });
  void transition.ready.then(()=>{
   root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${radius}px at ${x}px ${y}px)`]},
-   {duration:340,easing:'cubic-bezier(.2,.65,.25,1)',pseudoElement:'::view-transition-new(root)'});
+   {duration:480,easing:'cubic-bezier(.2,.65,.25,1)',pseudoElement:'::view-transition-new(root)'});
  }).catch(()=>{});
  void transition.finished.finally(()=>{delete root.dataset.themeTransition}).catch(()=>{});
 }
