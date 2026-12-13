@@ -3,6 +3,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {CalendarDays, CalendarPlus, Check, ChevronLeft, ChevronRight, Clock3, MapPin, Pencil, Trash2, Video, Wallet} from 'lucide-react';
 import {AmountInput} from './amount-input';
+import {LocalizedIntegerInput} from './number-input';
 import {extraClassDays,extraClassFeeSchema,type ExtraClassDay,type ExtraClassFee,type ExtraClassPricing} from '@/lib/classroom-schemas';
 import {proportionalFee} from '@/lib/session-policy';
 import {formatMoney,type Currency} from '@/lib/model';
@@ -91,7 +92,7 @@ export function ExtraClassSettings({pricing,lang,busy,onSave}:{
         </label>)}
       </fieldset>
       <label className="field extra-rate-duration"><span><Clock3 size={16} aria-hidden="true"/>{t('مدت مبنا (دقیقه)','Base duration (minutes)')}</span>
-       <input type="number" min={15} max={300} step={1} required value={draft.baseDuration} onChange={event=>setDraft({...draft,baseDuration:event.target.value})}/>
+       <LocalizedIntegerInput lang={lang} min={15} max={300} required value={draft.baseDuration} onValueChange={value=>setDraft({...draft,baseDuration:value})}/>
       </label>
       {draft.currency&&<label className="field"><span>{t('مبلغ پایه','Base fee')}</span>
        <AmountInput key={draft.currency} className="class-fee-input" lang={lang} required showValue currency={draft.currency} value={draft.rate}

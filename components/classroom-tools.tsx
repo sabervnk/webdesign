@@ -14,6 +14,7 @@ import {ViewDensity,useViewDensity} from './view-density';
 import {lastClassroomResponse,classroomUpdate} from '@/lib/classroom';
 import {ClassroomConflictNotice} from './classroom-conflict-notice';
 import {AmountInput} from './amount-input';
+import {LocalizedIntegerInput} from './number-input';
 import {ClassDatePicker} from './class-date-picker';
 import {ClassFormatFields,ClassTimeFields} from './class-schedule-fields';
 import type {classroomData,classroomActionSchema} from '@/lib/classroom';
@@ -275,7 +276,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
        <p className="classroom-quote">{t('هزینهٔ توافق‌شده','Agreed fee')} <strong>{formatMoney(item.quote.rate,item.quote.currency,lang)}</strong></p>:
        review.type==='approve'?<>
         <label className="field">{item.status==='pending'?t('مبلغ پایه','Base fee'):t('شهریهٔ جلسه','Class fee')} · {review.currency==='USD'?t('دلار آمریکا','US dollar (USD)'):t('تومان','Toman')}<AmountInput key={item.id} required showValue currency={review.currency} value={review.value} onAmountChange={value=>setReview({...review,value})}/></label>
-        {item.status==='pending'&&<><label className="field">{t('مدت مبنا (دقیقه)','Base duration (minutes)')}<input type="number" min={15} max={300} step={1} required value={review.baseDuration} onChange={event=>setReview({...review,baseDuration:event.target.value})}/></label>
+        {item.status==='pending'&&<><label className="field">{t('مدت مبنا (دقیقه)','Base duration (minutes)')}<LocalizedIntegerInput lang={lang} min={15} max={300} required value={review.baseDuration} onValueChange={value=>setReview({...review,baseDuration:value})}/></label>
          {review.value&&extraClassDurationSchema.safeParse(Number(review.baseDuration)).success&&<p className="classroom-quote">{t('مبلغ این جلسه','Fee for this class')} <strong>{formatMoney(proportionalFee(Number(review.value),Number(review.baseDuration),item.duration,review.currency),review.currency,lang)}</strong></p>}</>}
        </>:
        <>
