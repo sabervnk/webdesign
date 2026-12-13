@@ -11,7 +11,7 @@ export const dynamic='force-dynamic';
 type ReviewRow={
  id:string; teacher_id:string; teacher_name:string; student_account_id:string; student_name:string;
  course:string; rating:number; body:string; created_at:string; edited_at:string|null; active:number;
- status:ReviewStatus; reply:string|null; reply_status:ReviewStatus|null; revision:number;
+ status:ReviewStatus; reply:string|null; reply_status:ReviewStatus|null; reply_locked:number; reply_edited_at:string|null; revision:number;
 };
 const from=`FROM classer_teacher_reviews r JOIN teacher_public_profiles p ON p.id=r.teacher_id`;
 const live=`r.status='approved' AND r.active=1 AND p.published=1 AND ${teachingOwner('p.owner_id')}`;
@@ -24,8 +24,9 @@ function view(row:ReviewRow, mode:'public'|'student'|'teacher'|'admin'):TeacherR
   id:row.id,teacherId:row.teacher_id,teacherName:row.teacher_name,studentName:row.student_name,
   course:JSON.parse(row.course),rating:row.rating,body:row.body,created:row.created_at,edited:!!row.edited_at,
   ...(row.status==='approved'&&row.active?{photo:'/api/teacher-reviews?photo='+encodeURIComponent(row.id)}:{}),
-  ...(row.reply&&(mode==='admin'||mode==='teacher'||row.reply_status==='approved')?{reply:row.reply}:{}),
+  ...(row.reply&&(mode==='admin'||mode==='teacher'||row.reply_status==='approved')?{reply:row.reply,replyEdited:!!row.reply_edited_at}:{}),
   ...(mode==='public'?{}:{status:row.status,active:!!row.active,revision:row.revision}),
+  ...(mode==='student'?{replyLocked:!!row.reply_locked}:{}),
   ...((mode==='admin'||mode==='teacher')&&row.reply_status?{replyStatus:row.reply_status}:{}),
  };
 }
@@ -141,19 +142,19 @@ export async function POST(request:Request){
    saved=command.target==='review'
     ?await db.prepare("UPDATE classer_teacher_reviews SET status=?,revision=revision+1 WHERE id=? AND revision=? AND status='pending'").bind(next,command.id,command.revision).run()
     :await db.prepare("UPDATE classer_teacher_reviews SET reply_status=?,revision=revision+1 WHERE id=? AND revision=? AND status='approved' AND reply_status='pending'").bind(next,command.id,command.revision).run();
-  }else if(command.action==='reply'){
+  }else if(command.action==='reply'||command.action==='editReply'||command.action==='deleteReply'){
    if(user.role!=='teacher')return forbidden();
-   saved=await db.prepare(`UPDATE classer_teacher_reviews SET reply=?,reply_status='pending',revision=revision+1
-    WHERE id=? AND revision=? AND active=1 AND status='approved' AND (reply_status IS NULL OR reply_status='rejected')
-    AND teacher_id IN (SELECT id FROM teacher_public_profiles WHERE owner_id=?)`)
-    .bind(command.body.trim(),command.id,command.revision,user.id).run();
-  }else{
+   const scope=[command.id,command.revision,user.id] as const;
+   const criteria="id=? AND revision=? AND active=1 AND status='approved' AND teacher_id IN (SELECT id FROM teacher_public_profiles WHERE owner_id=?)";
+   if(command.action==='deleteReply')saved=await db.prepare("UPDATE classer_teacher_reviews SET reply=NULL,reply_status=NULL,reply_edited_at=NULL,revision=revision+1 WHERE "+criteria+" AND reply IS NOT NULL").bind(...scope).run();
+   else saved=await db.prepare("UPDATE classer_teacher_reviews SET reply=?,reply_status='pending',reply_locked=1,reply_edited_at=?,revision=revision+1 WHERE "+criteria+(command.action==='reply'?" AND reply IS NULL":" AND reply IS NOT NULL")).bind(command.body.trim(),command.action==='editReply'?time:null,...scope).run();
+ }else{
    if(user.role!=='student')return forbidden();
    const scope=[command.id,command.revision,user.id] as const;
    if(command.action==='delete')saved=await db.prepare('DELETE FROM classer_teacher_reviews WHERE id=? AND revision=? AND student_account_id=?').bind(...scope).run();
    else if(command.action==='toggle')saved=await db.prepare('UPDATE classer_teacher_reviews SET active=?,revision=revision+1 WHERE id=? AND revision=? AND student_account_id=?').bind(Number(command.active),...scope).run();
    else saved=await db.prepare(`UPDATE classer_teacher_reviews SET body=?,rating=?,edited_at=?,status='pending',revision=revision+1
-    WHERE id=? AND revision=? AND student_account_id=? AND edited_at IS NULL`).bind(command.body.trim(),command.rating,time,...scope).run();
+    WHERE id=? AND revision=? AND student_account_id=? AND reply_locked=0`).bind(command.body.trim(),command.rating,time,...scope).run();
   }
   return saved.meta.changes?json({ok:true}):unavailable();
  }catch(error){console.error('Unable to save teacher review',error);return json({error:'ذخیرهٔ نظر انجام نشد. / Could not save the review.'},503)}

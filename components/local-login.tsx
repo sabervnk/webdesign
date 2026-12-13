@@ -16,7 +16,7 @@ type Reply={next?:string;reset?:boolean;error?:string;code?:string;message?:stri
 type Notice={tone:'error'|'warning'|'success'|'info';title:string;detail:string};
 type FieldErrors=Partial<Record<string,string>>;
 const noticeIcon={error:CircleAlert,warning:TriangleAlert,success:CircleCheck,info:Info};
-const captchaSteps:readonly Step[]=['login','signup','request','manual'];
+const captchaSteps:readonly Step[]=['signup','request','manual'];
 
 class AccountRequestError extends Error {
  constructor(message:string, readonly status:number, readonly code?:string){
@@ -30,7 +30,7 @@ function FieldError({name,errors}:{name:string;errors:FieldErrors}){
  </small>;
 }
 
-function validateFields(step:Step,form:HTMLFormElement,values:FormData,captchaReady:boolean){
+function validateFields(step:Step,form:HTMLFormElement,values:FormData,captchaReady:boolean,usesCaptcha:boolean){
  const errors:FieldErrors={};
  const value=(name:string)=>String(values.get(name)??'');
  if(step==='signup'&&value('name').trim().length<2)errors.name='نام و نام خانوادگی را با حداقل ۲ نویسه وارد کنید.';
@@ -47,7 +47,7 @@ function validateFields(step:Step,form:HTMLFormElement,values:FormData,captchaRe
   if(!passwordValid(value('password')))errors.password='رمز عبور باید ۸ تا ۱۲۸ نویسه داشته باشد.';
   else if(isVeryWeakPassword(value('password')))errors.password='این رمز به‌راحتی حدس زده می‌شود. یک رمز قوی‌تر انتخاب کنید.';
  }
- if(captchaSteps.includes(step)&&(!captchaReady||value('captchaAnswer').length!==6))
+ if(usesCaptcha&&(!captchaReady||value('captchaAnswer').length!==6))
   errors.captchaAnswer=captchaReady?'هر ۶ رقم داخل تصویر را وارد کنید.':'برای وارد کردن کد، تصویر امنیتی را دریافت کنید.';
  return errors;
 }
@@ -61,7 +61,8 @@ export default function LocalLogin({initial,forced,allowSitesOwner=true}:{initia
  const now=useCurrentTime(1000);
  const remaining=deadline?Math.max(0,Math.ceil((deadline-now)/1000)):0;
  const NoticeIcon=notice?noticeIcon[notice.tone]:null;
- const usesCaptcha=captchaSteps.includes(step);
+ const [loginCheck,setLoginCheck]=useState(false);
+ const usesCaptcha=captchaSteps.includes(step)||(step==='login'&&loginCheck);
  const fieldA11y=(name:string)=>({
   'aria-invalid':Boolean(errors[name])||undefined,
   'aria-describedby':errors[name]?'auth-error-'+name:undefined,
@@ -91,7 +92,7 @@ export default function LocalLogin({initial,forced,allowSitesOwner=true}:{initia
   if(busy||(step==='request'&&remaining>0))return;
   const formElement=e.currentTarget;
   const values=new FormData(formElement);
-  const validation=validateFields(step,formElement,values,Boolean(captcha.captchaId));
+  const validation=validateFields(step,formElement,values,Boolean(captcha.captchaId),usesCaptcha);
   const invalidContact=step==='signup'&&(!values.get('contactEmailValid')||!values.get('contactPhoneValid'));
   setErrors(validation);
   setNotice(null);
@@ -129,7 +130,11 @@ export default function LocalLogin({initial,forced,allowSitesOwner=true}:{initia
    throw Error('پاسخ سرور کامل نبود. دوباره تلاش کنید.');
   }catch(cause){
    const fallback=step==='signup'?'ساخت حساب انجام نشد':step==='login'?'ورود انجام نشد':'عملیات انجام نشد';
-   if(cause instanceof AccountRequestError&&cause.code==='invalid_captcha'){
+   if(cause instanceof AccountRequestError&&cause.code==='captcha_required'){
+    setLoginCheck(true);
+    setNotice({tone:'warning',title:'بررسی امنیتی لازم است',detail:cause.message});
+   }else if(cause instanceof AccountRequestError&&cause.code==='invalid_captcha'){
+    if(step==='login')setLoginCheck(true);
     setErrors({captchaAnswer:'کد درست نبود یا اعتبارش تمام شد. کد تصویر تازه را وارد کنید.'});
    }else if(cause instanceof AccountRequestError&&cause.status===429){
     setNotice({tone:'warning',title:'تعداد تلاش‌ها بیش از حد مجاز است',detail:'مدتی صبر کنید و دوباره تلاش کنید.'});

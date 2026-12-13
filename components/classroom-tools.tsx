@@ -1,5 +1,6 @@
 'use client';
 import {useCurrentTime} from '@/hooks/use-current-time';
+import {PlainTextEditor} from '@/components/plain-text-editor';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {FileText,CalendarPlus,ChevronDown} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
@@ -185,7 +186,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      </p>
      <ClassTimeFields id="request" hour={draft.hour} minute={draft.minute} dh={draft.dh} dm={draft.dm} lang={lang}
       onStart={(hour,minute)=>setDraft({...draft,hour,minute})} onDuration={(dh,dm)=>setDraft({...draft,dh,dm})}/>
-     <label className="field">{t('توضیح درخواست','Request details')}<textarea value={draft.note} maxLength={1200} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+     <label className="field">{t('توضیح درخواست','Request details')}<PlainTextEditor value={draft.note} maxLength={1200} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
      <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests||!!(pricing&&!quote)}>{draft.revision?t('ذخیره و ارسال تغییرات','Save and send changes'):t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
     </form>}
     {!requestId&&<div className="actions classroom-tabs classroom-request-group" role="group" aria-label={t('وضعیت درخواست‌ها','Request status')}>
@@ -278,7 +279,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
           setReview({...review,proposal});
          }}/>}
         <label className="field">{review.proposal?t('توضیح برای شاگرد (اختیاری)','Message for the student (optional)'):t('دلیل رد درخواست','Reason for declining')}
-         <textarea required={!review.proposal} maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/>
+         <PlainTextEditor required={!review.proposal} maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/>
         </label>
        </>}
       <div className="actions"><button className="btn primary" type="submit" disabled={busy||(review.type==='approve'&&!!item.conflicts?.length)||(!!review.proposal&&!proposalReady)}>{review.proposal?t('ارسال زمان پیشنهادی','Send proposed time'):t('ثبت پاسخ','Save response')}</button><button className="btn" type="button" onClick={()=>setReview(null)}>{t('انصراف','Cancel')}</button></div>

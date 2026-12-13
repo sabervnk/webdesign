@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useState} from 'react';
+import {PlainTextEditor} from '@/components/plain-text-editor';
 import {responseError} from '@/lib/client-json';
 import {studentCanCancelSession} from '@/lib/session-policy';
 import {notifyClassroomUpdate} from '@/hooks/use-classroom-updates';
@@ -41,7 +42,7 @@ export function StudentCancelClass({session,id,request=false,onComplete,lang='fa
     <DialogHeader><DialogTitle>{t('لغو کلاس','Cancel class')}</DialogTitle>
      <DialogDescription>{t('دلیل لغو در پروندهٔ جلسه ثبت می‌شود و معلم می‌تواند آن را ببیند.','The reason is recorded with the class and visible to your teacher.')}</DialogDescription></DialogHeader>
     <form onSubmit={event=>{event.preventDefault();void cancel()}}>
-     <label className="field">{t('دلیل لغو کلاس','Cancellation reason')}<textarea required rows={4} maxLength={1000} dir="auto" value={reason}
+     <label className="field">{t('دلیل لغو کلاس','Cancellation reason')}<PlainTextEditor required rows={4} maxLength={1000} dir="auto" value={reason}
       disabled={busy} onChange={event=>setReason(event.target.value)}/></label>
      {(error||!canCancel)&&<p className="form-error" role="alert">{error||deadline}</p>}
      <div className="actions"><button type="button" className="btn" disabled={busy} onClick={()=>setOpen(false)}>{t('بازگشت','Go back')}</button>

@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef,useState} from 'react';
+import {PlainTextEditor} from '@/components/plain-text-editor';
 import {Check,MessageSquare,Send} from 'lucide-react';
 import {responseError} from '@/lib/client-json';
 import {paymentMessageLimit} from '@/lib/payment-request';
@@ -53,13 +54,12 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
      <span className="payment-compose-heading"><span className="payment-compose-icon"><MessageSquare size={18} aria-hidden="true"/></span>
       <strong dir="auto">{draft.studentName}</strong>{edits[draft.key]?.sent&&<span className="badge"><Check size={14}/>{t('ارسال شد','Sent')}</span>}</span>
      <span className="payment-compose-meta">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US').format(draft.count)} {t('جلسه','classes')} · {draft.total}</span>
-     <textarea className="plain-message-input" aria-label={t("متن تسویه برای ","Payment request for ")+draft.studentName} dir="auto" rows={5}
+     <PlainTextEditor className="plain-message-input" aria-label={t("متن تسویه برای ","Payment request for ")+draft.studentName} dir="auto" rows={5} data-validation-reason={text(draft).trim()&&!isPlainMessage(text(draft),paymentMessageLimit)?"format":undefined}
       disabled={busy||sending||edits[draft.key]?.sent} maxLength={paymentMessageLimit} value={text(draft)}
       onChange={event=>{
        const value=event.target.value;
        setEdits(previous=>({...previous,[draft.key]:{id:previous[draft.key]?.id??crypto.randomUUID(),text:value}}));
       }}/>
-     {text(draft).trim()&&!isPlainMessage(text(draft),paymentMessageLimit)&&<small role="status">{t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کنید.","Use letters, numbers, and basic punctuation.")}</small>}
     </article>)}
    </div>
    <Pagination value={page} lang={lang}/>

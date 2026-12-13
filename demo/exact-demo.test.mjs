@@ -7,6 +7,15 @@ import {createState,handle,today} from './.test/runtime.mjs';
 const storage=new Map(),blobs={get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,v),remove:async k=>storage.delete(k)};
 function call(state,path,method='GET',body){return handle(new Request('https://demo.example'+path,{method,...body!==undefined?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}}),state,blobs)}
 test('original UI modules and original styles are the build inputs',async()=>{const source=await readFile(new URL('./src/application.tsx',import.meta.url),'utf8');for(const p of ['app/public-site','app/workspace','app/admin/panel','app/student/student-panel','components/local-login'])assert.ok(source.includes('../../'+p),p);const metadata=JSON.parse(await readFile(new URL('./dist/demo-version.json',import.meta.url),'utf8'));assert.equal(metadata.ui,'original-components');for(const [path,hash] of Object.entries(metadata.sourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex'),hash,path);const css=await readFile(new URL('./src/ui.css',import.meta.url),'utf8');assert.ok(css.includes("@import '../../app/admin-design.css'"));assert.ok(!source.includes('teacherCard('));});
+test('three failed demo sign-ins require the security check',async()=>{
+ const state=createState(),attempt=body=>call(state,'/api/auth/login','POST',{username:'teacher',...body});
+ for(let index=0;index<2;index++)assert.equal((await attempt({password:'incorrect-password'})).status,401);
+ assert.equal((await (await attempt({password:'incorrect-password'})).json()).code,'captcha_required');
+ assert.equal((await (await attempt({password:'demo1234'})).json()).code,'captcha_required');
+ assert.equal((await (await attempt({password:'demo1234',captchaCode:'999999'})).json()).code,'invalid_captcha');
+ assert.equal((await attempt({password:'demo1234',captchaCode:'123456'})).status,200);
+ assert.equal((await attempt({password:'demo1234'})).status,200);
+});
 test('original login and captcha contract works with local demo credentials',async()=>{const s=createState();const captcha=await(await call(s,'/api/auth/captcha')).json();assert.ok(captcha.image.startsWith('data:image/png;base64,'));const login=await(await call(s,'/api/auth/login','POST',{username:'teacher',password:'demo1234',captchaCode:'123456'})).json();assert.equal(login.next,'/dashboard');const workspace=await(await call(s,'/api/workspace')).json();assert.equal(workspace.data.students.length,5);assert.equal(workspace.ownerId,'sample-sara');assert.ok(workspace.portfolioIdentity.fa.name);const studio=await(await call(s,'/api/studio')).json();assert.equal(studio.profile.id,'sample-sara');assert.ok(studio.articles.length);});
 test('original workspace updates persist, stale versions fail, and price rules are retained',async()=>{const s=createState();s.currentAccount='sample-sara';const initial=await(await call(s,'/api/workspace')).json();const data=structuredClone(initial.data);data.memos.push({id:'test-note',title:'Test',body:'Local note',color:'mint',pinned:false,updatedAt:new Date().toISOString()});let response=await call(s,'/api/workspace','PUT',{data,version:initial.version});assert.equal(response.status,200);assert.equal((await(await call(s,'/api/workspace')).json()).data.memos.at(-1).title,'Test');response=await call(s,'/api/workspace','PUT',{data,version:initial.version});assert.equal(response.status,409);});
 test('public forms and admin inbox use the original request shape without a network service',async()=>{const s=createState();const req={id:crypto.randomUUID(),kind:'contact',name:'Sample User',email:'sample@example.com',message:'A sample contact message only.'};assert.equal((await call(s,'/api/requests','POST',req)).status,200);assert.equal((await call(s,'/api/requests','POST',req)).status,200);assert.equal((await call(s,'/api/requests','POST',{...req,message:'A different message.'})).status,409);s.currentAccount='demo-admin';const inbox=await(await call(s,'/api/admin/requests')).json();assert.equal(inbox.requests[0].name,'Sample User');const overview=await(await call(s,'/api/admin/overview')).json();assert.equal(overview.counts.pending,1);const content=await(await call(s,'/api/admin/content')).json();assert.ok(content.catalogue.length>100);});
@@ -863,7 +872,7 @@ test('teacher classroom activity combines updates, counts, and the workspace ver
  assert.equal((await call(state,'/api/classroom?pending=1&referrals=1&updates=1')).status,403);
 });
 
-test('review demo enforces shared class eligibility, moderation, one edit and visibility',async()=>{
+test('review demo enforces shared class eligibility, moderation, edit locks and visibility',async()=>{
  const s=createState(),url='/api/teacher-reviews',teacher='sample-sara',marker='A student review for moderation';
  const list=async query=>(await (await call(s,url+query)).json()).reviews;
  const send=command=>call(s,url,'POST',command);
@@ -883,6 +892,11 @@ test('review demo enforces shared class eligibility, moderation, one edit and vi
  assert.equal((await send({action:'create',teacherId:'sample-arman',body:marker,rating:3.1})).status,403);
  assert.equal((await send({action:'create',teacherId:teacher,body:marker,rating:3.1})).status,201);
  assert.equal((await send({action:'create',teacherId:teacher,body:marker,rating:3.2})).status,409);
+ let pending=(await list('?mode=student')).find(item=>item.body===marker);
+ assert.equal((await send({action:'edit',id:pending.id,revision:pending.revision,body:marker,rating:4.2})).status,200);
+ pending=(await list('?mode=student')).find(item=>item.body===marker);
+ assert.equal(pending.edited,true);
+ assert.equal(pending.status,'pending');
  s.currentAccount=teacher;
  assert.ok(!(await list('?mode=teacher')).some(item=>item.body===marker));
  assert.equal((await list('?teacher='+teacher)).length,visitorCount);
@@ -900,11 +914,20 @@ test('review demo enforces shared class eligibility, moderation, one edit and vi
  assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,'Thanks for the feedback.');
  s.currentAccount='demo-student';
  row=(await list('?mode=student')).find(item=>item.id===row.id);
- assert.equal((await command('edit',{body:'One allowed edit.',rating:5})).status,200);
+ assert.equal(row.replyLocked,true);
+ assert.equal((await command('edit',{body:'Edited after reply.',rating:5})).status,403);
+ s.currentAccount=teacher;
+ row=(await list('?mode=teacher')).find(item=>item.id===row.id);
+ assert.equal((await command('editReply',{body:'Thank you for sharing your experience.'})).status,200);
+ assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,undefined);
+ row=(await list('?mode=teacher')).find(item=>item.id===row.id);
+ assert.equal(row.replyEdited,true);
+ assert.equal(row.replyStatus,'pending');
+ assert.equal((await command('deleteReply')).status,200);
+ s.currentAccount='demo-student';
  row=(await list('?mode=student')).find(item=>item.id===row.id);
- assert.equal(row.edited,true);
- assert.equal((await command('edit',{body:'Second edit.',rating:3})).status,403);
- assert.ok(!(await list('?teacher='+teacher)).some(item=>item.id===row.id));
+ assert.equal(row.replyLocked,true);
+ assert.equal((await command('edit',{body:'Edited after deletion.',rating:5})).status,403);
  assert.equal((await command('toggle',{active:false})).status,200);
  row=(await list('?mode=student')).find(item=>item.id===row.id);
  assert.equal(row.active,false);

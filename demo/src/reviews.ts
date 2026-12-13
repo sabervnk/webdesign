@@ -79,8 +79,9 @@ function asResponse(row:StoredReview,mode:string,hasPhoto:boolean){
   course:row.course,rating:row.rating,body:row.body,created:row.created,edited:row.edited};
  if(row.active&&row.status==='approved')review.photo=hasPhoto?'/api/teacher-reviews?photo='+encodeURIComponent(row.id):row.samplePhoto;
  if(mode!=='public')Object.assign(review,{status:row.status,active:row.active,revision:row.revision});
- if(mode==='teacher'||mode==='admin')Object.assign(review,{reply:row.reply,replyStatus:row.replyStatus});
- else if(row.replyStatus==='approved')review.reply=row.reply;
+ if(mode==='student')review.replyLocked=!!(row.replyLocked||row.reply);
+ if(mode==='teacher'||mode==='admin')Object.assign(review,{reply:row.reply,replyStatus:row.replyStatus,replyEdited:row.replyEdited});
+ else if(row.replyStatus==='approved'){review.reply=row.reply;review.replyEdited=row.replyEdited;}
  return review;
 }
 
@@ -136,13 +137,13 @@ export async function demoTeacherReviews(request:Request,state:ReviewState,accou
   if(body.target==='review'&&row.status==='pending')row.status=status;
   else if(body.target==='reply'&&row.status==='approved'&&row.replyStatus==='pending')row.replyStatus=status;
   else return forbidden();
- }else if(body.action==='reply'&&owner.role==='teacher'&&row.teacherId===owner.id&&row.status==='approved'&&row.active&&
-  (!row.replyStatus||row.replyStatus==='rejected')){
-  row.reply=body.body.trim();row.replyStatus='pending';
+ }else if((body.action==='reply'||body.action==='editReply'||body.action==='deleteReply')&&owner.role==='teacher'&&row.teacherId===owner.id&&row.status==='approved'&&row.active){
+  if(body.action==='deleteReply'){if(!row.reply)return forbidden();row.replyLocked=true;delete row.reply;delete row.replyStatus;delete row.replyEdited;}
+  else {if((body.action==='editReply')!==!!row.reply)return forbidden();row.reply=body.body.trim();row.replyStatus='pending';row.replyLocked=true;row.replyEdited=body.action==='editReply';}
  }else if(owner.role==='student'&&row.studentId===owner.id){
   if(body.action==='delete')reviews.splice(reviews.indexOf(row),1);
   else if(body.action==='toggle')row.active=body.active;
-  else if(body.action==='edit'&&!row.edited){
+  else if(body.action==='edit'&&!row.reply&&!row.replyLocked){
    row.rating=body.rating;row.body=body.body.trim();row.edited=true;row.status='pending';
   }else return forbidden();
  }else return forbidden();

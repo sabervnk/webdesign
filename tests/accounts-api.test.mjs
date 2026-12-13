@@ -67,7 +67,10 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   const {id}=await ok(await request('/api/admin/accounts','POST',a,admin),201);
   const list=await ok(await request('/api/admin/accounts','GET',undefined,admin));
   assert.equal(list.accounts[0].phone,'+989121234567');assert(!JSON.stringify(list).includes('password_hash'));assert(!JSON.stringify(list).includes(creds.password));
-  const missingCaptcha=await mf.dispatchFetch(origin+'/api/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(creds)});assert.equal(missingCaptcha.status,403);
+  const withoutCheck=body=>mf.dispatchFetch(origin+'/api/auth/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  for(let attempt=0;attempt<2;attempt++)assert.equal((await withoutCheck({...creds,password:'fixture-wrong-password'})).status,401);
+  assert.equal((await (await withoutCheck({...creds,password:'fixture-wrong-password'})).json()).code,'captcha_required');
+  assert.equal((await (await withoutCheck(creds)).json()).code,'captcha_required');
   const login=await request('/api/auth/login','POST',creds);
   assert.equal((await ok(login)).next,'/signin?mode=change');
   const temp=login.headers.get('set-cookie');

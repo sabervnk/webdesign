@@ -68,3 +68,13 @@
 @media(prefers-reduced-motion:reduce){.review-star-burst{display:none}.review-star-fill{transition:none}}
 
 .review-rating-tip{flex-basis:100%;font-size:.79rem;color:var(--muted-foreground)}
+
+.review-composer-rating{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:8px 14px;min-inline-size:0}
+.review-composer-rating .review-rating{display:grid;grid-template-columns:max-content 5.4em max-content;align-items:center;justify-items:start;gap:8px}
+.review-rating-tip{grid-column:1/-1}.review-rating-number bdi{font-variant-numeric:tabular-nums}
+.review-identity{flex:1 1 10rem;min-inline-size:0;overflow-wrap:anywhere}
+.review-card-head>.review-rating{flex:none}
+.review-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+.review-actions .btn{min-block-size:36px;border-radius:10px;padding-inline:12px;font-weight:700}
+.review-edit-tag{display:inline-flex;width:fit-content;border-radius:6px;color:var(--foreground);background:var(--muted);padding:2px 7px}
+@media(max-width:520px){.review-composer-rating{grid-template-columns:minmax(0,1fr)}.review-composer-rating .review-rating{justify-self:start}.review-card-head>.review-rating{margin-inline-start:auto}}

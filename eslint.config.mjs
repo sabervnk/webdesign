@@ -17,6 +17,19 @@ const eslintConfig = defineConfig([
     "worker-configuration.d.ts",
   ]),
   {
+    files: ["app/**/*.tsx", "components/**/*.tsx"],
+    ignores: ["components/ui/**", "components/plain-text-editor.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXOpeningElement[name.name=/^(textarea|Textarea|InputGroupTextarea)$/]",
+          message: "Use PlainTextEditor or RichTextEditor for free-form writing.",
+        },
+      ],
+    },
+  },
+  {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],
     rules: {
       // These files are vendored verbatim from shadcn@4.17.0. Keep the

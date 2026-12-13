@@ -1,5 +1,6 @@
 'use client';
 import {SearchableNativeSelect} from '@/components/searchable-select';
+import {PlainTextEditor} from '@/components/plain-text-editor';
 import {readJson} from '@/lib/client-json';
 import {referralsResponse,referralError} from '@/lib/client-response-schemas';
 import {useState,useEffect,useCallback,useRef} from 'react';
@@ -109,7 +110,7 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
    {!!checked?.conflicts.length&&<p className="form-error" role="status">{t('تداخل با کلاس‌های جاری','Overlaps scheduled classes')} · {checked.conflicts.map(c=>[c.date&&date(c.date),digits(c.time)].filter(Boolean).join(' · ')).join(' / ')}</p>}
   </div>:<div className="wide"><ClassroomProposalFields base={'/api/referrals?id='+x.id} value={draft} today={tehranDay()} maxDays={90} duration={x.schedule.duration}
    calendar={lang==='fa'?'persian':'gregory'} lang={lang} onChange={value=>setDraft({...draft,...value})} onValid={setValidProposal}/></div>}
-  <label className="field wide">{t('توضیح برای شاگرد','Note to the learner')}<textarea maxLength={1000} value={draft.note} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+  <label className="field wide">{t('توضیح برای شاگرد','Note to the learner')}<PlainTextEditor maxLength={1000} value={draft.note} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
   <button className="btn primary" disabled={!!busy||!canPropose}>{t('ارسال پیشنهاد','Send proposal')}</button>
   <button type="button" className="btn" onClick={()=>setDraft(undefined)}>{t('انصراف','Cancel')}</button>
  </form>:<button type="button" className="btn compact" onClick={()=>{setValidProposal(false);setPreview(undefined);setDraft({id:x.id,date:expired?today:proposed!.date,time:proposed?.weekdays?proposed.time:x.proposal?.time??'',note:x.proposalNote??'',weekdays:proposed?.weekdays})}}>{expired?t('پیشنهاد شروع تازه','Propose a new start'):t('پیشنهاد زمان دیگر','Propose another time')}</button>)}

@@ -17,6 +17,6 @@ self.addEventListener('fetch',event=>{
   if(!state.sampleProfilesFilled){fillSampleProfiles(state.teachers,state.workspaces);state.sampleProfilesFilled=true;}
  }if(event.request.method==='GET'&&['/api/student','/api/workspace','/api/classroom'].includes(url.pathname)&&state.currentAccount){
   await seedStudentMaterials(state,blobs);
- }const response=await handle(event.request,state,blobs);if(response.ok||!saved)await write('records','state',state);return response});
+ }const response=await handle(event.request,state,blobs);if(response.ok||!saved||(url.pathname==='/api/auth/login'&&event.request.method==='POST'))await write('records','state',state);return response});
  queue=result.then(()=>{},()=>{});event.respondWith(result.catch(()=>Response.json({error:'فضای ذخیرهٔ مرورگر در دسترس نیست. لطفاً حالت خصوصی یا محدودیت ذخیره‌سازی را بررسی کنید.'},{status:503})));
 });

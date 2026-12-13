@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useState,type PointerEvent} from 'react';
+import {PlainTextEditor} from '@/components/plain-text-editor';
 import Link from 'next/link';
 import {Check,Clock3,MessageSquare,Star} from 'lucide-react';
 import {richPlain} from '@/lib/rich-text';
@@ -36,7 +37,7 @@ export function ReviewStars({value,lang,onChange}:{value:number;lang:Lang;onChan
    onPointerCancel={()=>setPreview(null)} onPointerLeave={()=>setPreview(null)}>
    {[0,1,2,3,4].map(index=>{
     const fraction=Math.min(1,Math.max(0,rating-index));
-    const hidden=fraction===0?100:fraction===1?0:85-fraction*70;
+    const hidden=100-fraction*100;
     const clipPath=rtl?"inset(0 0 0 "+hidden+"%)":"inset(0 "+hidden+"% 0 0)";
     return <span className="review-star" key={index}><Star className="review-star-outline"/><Star className="review-star-fill" style={{clipPath}}/></span>;
    })}
@@ -45,7 +46,7 @@ export function ReviewStars({value,lang,onChange}:{value:number;lang:Lang;onChan
   {onChange&&<input type="range" className="sr-only review-rating-keyboard" min={0} max={5} step={0.1}
    aria-label={t("امتیاز معلم از صفر تا پنج","Teacher rating from zero to five")} value={value}
    aria-valuetext={localizedNumber(value,lang)} onChange={event=>commit(Number(event.target.value))}/>}
-  <span className="review-rating-number"><b>{localizedNumber(rating,lang)}</b><span aria-hidden="true"> / </span><span className="sr-only">{t("از","of")} </span>{localizedNumber(5,lang)}</span>
+  <span className="review-rating-number"><bdi><b>{localizedNumber(rating,lang)}</b><span aria-hidden="true"> / </span><span className="sr-only">{t("از","of")} </span>{localizedNumber(5,lang)}</bdi></span>
   {onChange&&<><button className="text-link review-zero" type="button" onClick={()=>commit(0)}>{t("صفر","Zero")}</button>
    <span className="sr-only" role="status">{celebration>0&&t("امتیاز انتخاب شد ","Rating selected ")+localizedNumber(value,lang)}</span></>}
  </div>;
@@ -78,10 +79,11 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
   </div>
   <div className="review-body" dir="auto">{validReviewText(review.body)?review.body:richPlain(review.body)}</div>
   <div className="review-card-status">
-   {review.edited&&<span>{t('ویرایش شده','Edited')}</span>}
+   {review.edited&&<span className="review-edit-tag">{t('ویرایش شده','Edited')}</span>}
    {(mode==='student'||mode==='admin')&&<span>{statusLabel(review.status,lang)}{review.active===false?' · '+t('غیرفعال','Hidden'):''}</span>}
   </div>
   {review.reply&&<div className="review-reply"><div><MessageSquare size={16}/><strong>{t('پاسخ معلم','Teacher reply')}</strong>
+   {review.replyEdited&&<small className="review-edit-tag">{t('ویرایش شده','Edited')}</small>}
    {review.replyStatus&&<small>{statusLabel(review.replyStatus,lang)}</small>}</div>
    <p className="review-body" dir="auto">{validReviewText(review.reply)?review.reply:richPlain(review.reply)}</p>
   </div>}
@@ -89,19 +91,20 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
  </article>;
 }
 
-function Composer({lang,action,review,courses=[],busy,onSave,onCancel}:{lang:Lang;action:'create'|'edit'|'reply';review?:TeacherReview;courses?:ReviewCourse[];busy:boolean;onSave:(fields:Record<string,unknown>)=>void;onCancel?:()=>void}){
- const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==="edit"?(validReviewText(review?.body)?review.body:richPlain(review?.body??"")):"");
+function Composer({lang,action,review,courses=[],busy,onSave,onCancel}:{lang:Lang;action:'create'|'edit'|'reply'|'editReply';review?:TeacherReview;courses?:ReviewCourse[];busy:boolean;onSave:(fields:Record<string,unknown>)=>void;onCancel?:()=>void}){
+ const replying=action==="reply"||action==="editReply";
+ const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==="edit"?(validReviewText(review?.body)?review.body:richPlain(review?.body??"")):action==="editReply"?richPlain(review?.reply??""):"");
  const [selected,setSelected]=useState(action!=="create");
- const label=action==='reply'?t('پاسخ به نظر','Reply to review'):action==='edit'?t('ویرایش نظر','Edit review'):t("تجربه‌ات با این معلم چطور بود؟","How was your experience with this teacher?");
- return <form className="review-composer" onSubmit={e=>{e.preventDefault();if(busy||!validReviewText(body)||(action==="create"&&(!courses.length||!selected)))return;onSave({action,body,...(action!=='reply'?{rating}:{}),...(action==='create'?{}:{id:review?.id,revision:review?.revision})})}}>
+ const label=action==='editReply'?t('ویرایش پاسخ','Edit reply'):replying?t('پاسخ به نظر','Reply to review'):action==='edit'?t('ویرایش نظر','Edit review'):t("تجربه‌ات با این معلم چطور بود؟","How was your experience with this teacher?");
+ return <form className="review-composer" onSubmit={e=>{e.preventDefault();if(busy||!validReviewText(body)||(action==="create"&&(!courses.length||!selected)))return;onSave({action,body,...(!replying?{rating}:{}),...(action==='create'?{}:{id:review?.id,revision:review?.revision})})}}>
   <h3>{label}</h3>
-  {action!=='reply'&&<div className="review-composer-rating"><strong>{t('امتیاز تو','Your rating')}</strong><ReviewStars value={rating} lang={lang} onChange={next=>{setRating(next);setSelected(true)}}/>{!selected&&<small className="review-rating-tip">{t("برای انتخاب امتیاز کلیک کن.","Click to select a rating.")}</small>}</div>}
-  <label className="review-editor"><span>{action==="reply"?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}</span><textarea value={body} onChange={event=>setBody(event.target.value)} dir="auto" maxLength={reviewTextLimit} rows={5} required disabled={busy} aria-invalid={!!body.trim()&&!validReviewText(body)}/><small><span>{body.trim()&&!validReviewText(body)?t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کن.","Use letters, numbers, and basic punctuation."):""}</span><b>{localizedNumber(body.length,lang)} / {localizedNumber(reviewTextLimit,lang)}</b></small></label>
+  {!replying&&<div className="review-composer-rating"><strong>{t('امتیاز تو','Your rating')}</strong><ReviewStars value={rating} lang={lang} onChange={next=>{setRating(next);setSelected(true)}}/>{!selected&&<small className="review-rating-tip">{t("برای انتخاب امتیاز کلیک کن.","Click to select a rating.")}</small>}</div>}
+  <label className="review-editor"><span>{replying?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}</span><PlainTextEditor value={body} onChange={event=>setBody(event.target.value)} dir="auto" maxLength={reviewTextLimit} rows={5} required disabled={busy} data-validation-reason={body.trim()&&!validReviewText(body)?"format":undefined}/></label>
   <p>{action==='create'?t('پس از تأیید مدیر، نام، عکس پروفایل و مشخصات کلاس همراه نظر نمایش داده می‌شوند.','After approval, your name, profile photo, and class details appear with the review.'):
-   action==='edit'?t('نظر ویرایش‌شده دوباره برای تأیید ارسال می‌شود. امکان ویرایش یک‌بار است.','An edited review returns for approval. You can edit it once.'):
+   action==='edit'?t('نظر ویرایش‌شده دوباره برای تأیید ارسال می‌شود. تا قبل از پاسخ معلم می‌توانید دوباره ویرایش کنید.','An edited review returns for approval. You can edit until the teacher replies.'):
    t('مدیر پاسخ را پیش از انتشار بررسی می‌کند.','An administrator reviews your reply before publication.')}</p>
   <div className="review-actions">{onCancel&&<button type="button" className="btn" onClick={onCancel}>{t('انصراف','Cancel')}</button>}
-   <button type="submit" className="btn primary" disabled={busy||!validReviewText(body)||(action==='create'&&(!courses.length||!selected))}>{t('ارسال برای تأیید','Send for approval')}</button></div>
+   <button type="submit" className="btn primary" data-action="save" disabled={busy||!validReviewText(body)||(action==='create'&&(!courses.length||!selected))}>{t('ارسال برای تأیید','Send for approval')}</button></div>
  </form>;
 }
 
@@ -133,7 +136,7 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
    const result=await response.json().catch(()=>({})) as {error?:string};
    if(!response.ok)throw Error(result.error??t('عملیات انجام نشد.','The action failed.'));
    setCompose('');setPendingDelete(undefined);refresh(current=>current+1);
-   setMessage(command.action==='create'||command.action==='edit'||command.action==='reply'?
+   setMessage(command.action==='create'||command.action==='edit'||command.action==='reply'||command.action==='editReply'?
     t('برای بررسی مدیر ارسال شد.','Sent for moderation.'):t('تغییر ذخیره شد.','Change saved.'));
   }catch(reason){setError(true);setMessage(reason instanceof Error?reason.message:t('ذخیره انجام نشد.','Could not save.'))}
   finally{setBusy(false)}
@@ -143,7 +146,7 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
  const average=reviews.length?reviews.reduce((sum,review)=>sum+review.rating,0)/reviews.length:0;
  return <section className={'teacher-reviews review-mode-'+mode} id="teacher-reviews" aria-label={title}>
   <header className="review-section-head"><div><h2>{title}</h2>
-   {mode==='public'&&reviews.length>0&&<p>{localizedNumber(average,lang)} {t('از ۵','out of 5')} · {localizedNumber(reviews.length,lang)} {t('نظر','reviews')}</p>}</div>
+   {(mode==='public'||mode==='teacher')&&reviews.length>0&&<p>{localizedNumber(average,lang)} {t('از ۵','out of 5')} · {localizedNumber(reviews.length,lang)} {t('نظر','reviews')}</p>}</div>
    {reviews.length>0&&<SearchInput value={search} onChange={event=>setSearch(event.target.value)} aria-label={t('جست‌وجو در نظرات','Search reviews')} placeholder={t('جست‌وجو در نظرات…','Search reviews…')}/>}
   </header>
   {message&&<p role={error?'alert':'status'} className="review-feedback">{message}</p>}
@@ -160,14 +163,17 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
     const send=(action:string,fields:Record<string,unknown>={})=>void write({action,id:review.id,revision:review.revision,...fields});
     return <ReviewCard key={review.id} review={review} lang={lang} mode={mode}>
      {mode==='student'&&<div className="review-actions">
-      {!review.edited&&<button className="btn compact" type="button" disabled={busy} onClick={()=>setCompose(review.id)}>{t('ویرایش','Edit')}</button>}
-      <button className="btn compact" type="button" disabled={busy} onClick={()=>send('toggle',{active:!review.active})}>{review.active?t('غیرفعال‌کردن','Hide'):t('فعال‌کردن','Show')}</button>
-      <button className="btn compact" type="button" disabled={busy} onClick={()=>setPendingDelete(review)}>{t('حذف','Delete')}</button>
+      {!review.replyLocked&&<button className="btn compact" data-action="info" type="button" disabled={busy} onClick={()=>setCompose(review.id)}>{t('ویرایش','Edit')}</button>}
+      <button className="btn compact" data-action={review.active?'warning':'save'} type="button" disabled={busy} onClick={()=>send('toggle',{active:!review.active})}>{review.active?t('غیرفعال‌کردن','Hide'):t('فعال‌کردن','Show')}</button>
+      {review.replyLocked&&<small className="review-locked">{t('پس از پاسخ معلم امکان ویرایش نظر وجود ندارد.','This review is locked after the teacher replies.')}</small>}
+      <button className="btn compact" data-action="danger" type="button" disabled={busy} onClick={()=>setPendingDelete(review)}>{t('حذف','Delete')}</button>
      </div>}
-     {mode==='teacher'&&review.replyStatus!=='approved'&&review.replyStatus!=='pending'&&compose!==review.id&&
-      <button className="btn compact" type="button" onClick={()=>setCompose(review.id)}>{t('پاسخ به نظر','Reply')}</button>}
+     {mode==='teacher'&&compose!==review.id&&<div className="review-actions">
+      <button className="btn compact" data-action={review.reply?'info':'save'} type="button" disabled={busy} onClick={()=>setCompose(review.id)}>{review.reply?t('ویرایش پاسخ','Edit reply'):t('پاسخ به نظر','Reply')}</button>
+      {review.reply&&<button className="btn compact" data-action="danger" type="button" disabled={busy} onClick={()=>setPendingDelete(review)}>{t('حذف پاسخ','Delete reply')}</button>}
+     </div>}
      {compose===review.id&&(mode==='student'||mode==='teacher')&&
-      <Composer lang={lang} action={mode==='student'?'edit':'reply'} review={review} busy={busy} onSave={fields=>void write(fields)} onCancel={()=>setCompose('')}/>}
+      <Composer lang={lang} action={mode==='student'?'edit':review.reply?'editReply':'reply'} review={review} busy={busy} onSave={fields=>void write(fields)} onCancel={()=>setCompose('')}/>}
      {mode==='admin'&&(['review','reply'] as const).map(target=>
       (target==='review'?review.status==='pending':review.status==='approved'&&review.replyStatus==='pending')&&
       <div className="review-actions" key={target}>
@@ -179,10 +185,10 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
   </div>
   <AlertDialog open={!!pendingDelete} onOpenChange={open=>{if(!open)setPendingDelete(undefined)}}>
    <AlertDialogContent dir={lang==='fa'?'rtl':'ltr'}><AlertDialogHeader>
-    <AlertDialogTitle>{t('این نظر حذف شود؟','Delete this review?')}</AlertDialogTitle>
-    <AlertDialogDescription>{t('نظر، امتیاز و پاسخ آن حذف می‌شوند.','The review, rating, and reply will be deleted.')}</AlertDialogDescription>
+    <AlertDialogTitle>{mode==='teacher'?t('پاسخ حذف شود؟','Delete this reply?'):t('این نظر حذف شود؟','Delete this review?')}</AlertDialogTitle>
+    <AlertDialogDescription>{mode==='teacher'?t('پاسخ از پروفایل معلم برداشته می‌شود.','The reply is removed from the teacher profile.'):t('نظر، امتیاز و پاسخ آن حذف می‌شوند.','The review, rating, and reply will be deleted.')}</AlertDialogDescription>
    </AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t('انصراف','Cancel')}</AlertDialogCancel>
-    <AlertDialogAction onClick={e=>{e.preventDefault();if(pendingDelete)void write({action:'delete',id:pendingDelete.id,revision:pendingDelete.revision});}} disabled={busy}>{t('حذف نظر','Delete review')}</AlertDialogAction>
+    <AlertDialogAction onClick={e=>{e.preventDefault();if(pendingDelete)void write({action:mode==='teacher'?'deleteReply':'delete',id:pendingDelete.id,revision:pendingDelete.revision});}} disabled={busy}>{mode==='teacher'?t('حذف پاسخ','Delete reply'):t('حذف نظر','Delete review')}</AlertDialogAction>
    </AlertDialogFooter></AlertDialogContent>
   </AlertDialog>
  </section>;

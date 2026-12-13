@@ -26,6 +26,8 @@ export type TeacherReview = {
  created: string;
  edited?: boolean;
  reply?: string;
+ replyLocked?: boolean;
+ replyEdited?: boolean;
  status?: ReviewStatus;
  replyStatus?: ReviewStatus;
  active?: boolean;
@@ -79,5 +81,7 @@ export const reviewCommand=z.discriminatedUnion('action',[
  z.object({action:z.literal('toggle'),id,revision,active:z.boolean()}),
  z.object({action:z.literal('delete'),id,revision}),
  z.object({action:z.literal('reply'),id,revision,body:text}),
+ z.object({action:z.literal('editReply'),id,revision,body:text}),
+ z.object({action:z.literal('deleteReply'),id,revision}),
  z.object({action:z.literal('moderate'),id,revision,target:z.enum(['review','reply']),approve:z.boolean()}),
 ]);

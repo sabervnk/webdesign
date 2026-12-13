@@ -93,11 +93,18 @@ test('live review API enforces class ownership and moderation through the comple
   row=(await get('?mode=student',linked)).reviews[0];
   assert.equal((await send(linked,'toggle',{active:true})).status,200);
   row=(await get('?mode=student',linked)).reviews[0];
-  assert.equal((await send(linked,'edit',{rating:4,body:'Edited review.'})).status,200);
-  assert.equal((await get('?teacher=profile-teacher-a')).reviews.length,0);
+  assert.equal(row.replyLocked,true);
+  assert.equal((await send(linked,'edit',{rating:4,body:'Edit after reply.'})).status,409);
+  row=(await get('?mode=teacher',teacher)).reviews[0];
+  assert.equal((await send(teacher,'editReply',{body:'An edited reply.'})).status,200);
+  assert.equal((await get('?teacher=profile-teacher-a')).reviews[0].reply,undefined);
+  row=(await get('?mode=teacher',teacher)).reviews[0];
+  assert.equal(row.replyEdited,true);
+  assert.equal(row.replyStatus,'pending');
+  assert.equal((await send(teacher,'deleteReply')).status,200);
   row=(await get('?mode=student',linked)).reviews[0];
-  assert.equal(row.edited,true);
-  assert.equal((await send(linked,'edit',{rating:3,body:'A second edit.'})).status,409);
+  assert.equal(row.replyLocked,true);
+  assert.equal((await send(linked,'edit',{rating:3,body:'Edit after deletion.'})).status,409);
   assert.equal((await send(linked,'delete')).status,200);
   assert.equal((await get('?mode=student',linked)).reviews.length,0);
  }finally{await mf.dispose()}

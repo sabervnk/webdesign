@@ -15,12 +15,10 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
  const [countryQuery,setCountryQuery]=useState('');
  const optionsList=useRef<HTMLUListElement>(null);
  const [number,setNumber]=useState(()=>nationalPhoneInput(phone,inferPhoneCountry(phone)));
- const [mailTouched,setMailTouched]=useState(false);
- const [phoneTouched,setPhoneTouched]=useState(false);
  const validEmail=contactEmailValid(mail);
  const fullPhone=internationalPhone(number,country);
- const showEmail=(submitted||mailTouched)&&!validEmail;
- const showPhone=(submitted||phoneTouched)&&!fullPhone&&(phoneRequired||!!number.trim());
+ const showEmail=submitted&&!validEmail;
+ const showPhone=submitted&&!fullPhone&&(phoneRequired||!!number.trim());
  const options=useMemo(()=>{
   const localNames=new Intl.DisplayNames([lang],{type:'region'});
   const otherNames=new Intl.DisplayNames([lang==='fa'?'en':'fa'],{type:'region'});
@@ -35,7 +33,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
   <div className="field account-contact-field" data-no-translate>
    <label htmlFor={id+'-email'}>{t('ایمیل','Email')}{markRequired&&' *'}</label>
    <input id={id+'-email'} type="email" name="email" dir="ltr" autoComplete="email" required maxLength={200} value={mail}
-    onBlur={()=>setMailTouched(true)} onChange={event=>setMail(event.target.value)}
+    data-validation-reason={mail.trim()&&!validEmail?"email":undefined} onChange={event=>setMail(event.target.value)}
     aria-invalid={showEmail||undefined} aria-describedby={showEmail?id+'-email-error':undefined}/>
    <input type="hidden" name="contactEmailValid" value={validEmail?'yes':''}/>
    {showEmail&&<small className="form-error" id={id+'-email-error'} role="status">{t('نشانی ایمیل را کامل و درست وارد کنید.','Enter a complete, valid email address.')}</small>}
@@ -66,7 +64,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
     </Popover>
     <input id={id+'-phone'} type="tel" dir="ltr" inputMode="tel" autoComplete="tel-national" maxLength={26}
      placeholder={country==='IR'?t('۹۱۲ ۳۴۵ ۶۷۸۹','912 345 6789'):t('شمارهٔ محلی','Local number')} value={number} required={phoneRequired}
-     onBlur={()=>setPhoneTouched(true)} onChange={event=>{
+     data-validation-reason={number.trim()&&!fullPhone?"format":undefined} onChange={event=>{
       const value=event.target.value;
       if(/^(?:\+|00)/.test(value.trim())&&value.length>7){
        const nextCountry=inferPhoneCountry(value);

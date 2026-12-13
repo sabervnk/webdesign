@@ -1,4 +1,5 @@
 import {demoTeacherReviews} from './reviews';
+import {failedLoginThreshold,loginFailureWindow} from '../../lib/login-challenge';
 import {brandingError,brandingKeys,brandPalette,validColor,type BrandColorKey} from '../../lib/site-branding';
 import {z} from 'zod';
 import type {CopyValues} from '../../lib/site-copy';
@@ -84,7 +85,7 @@ export function createState(){
  fillSampleProfiles(teachers,workspaces);
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
  return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
-  studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
+  loginFailures:[] as {username:string;count:number;expires:number}[],studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
   studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
   contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as Inquiry[],messages:[] as DemoMessage[],media:[] as DemoMedia[],videos:{} as Record<string,DemoVideo>,photoOwners:{} as Record<string,string>,values:{} as CopyValues,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
 }
@@ -123,7 +124,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/auth/captcha')return json({id:crypto.randomUUID(),image:'data:image/png;base64,'+bytesBase64(await captchaImage('123456'))});
  if(p.startsWith('/api/auth/')){
   const action=p.split('/').at(-1);
-  if(method==='POST'&&['signup','login','reset','recovery-request'].includes(action??'')&&(b.captchaCode!=='123456'||b.website))
+  if(method==='POST'&&['signup','reset','recovery-request'].includes(action??'')&&(b.captchaCode!=='123456'||b.website))
    return json({code:'invalid_captcha',error:'کد تصویر معتبر نیست.'},403);
   if(action==='signup'&&method==='POST'){
    const form=studentSignupSchema.safeParse(b);
@@ -137,10 +138,24 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    return json({next:'/teachers'},201);
   }
   if(action==='login'){
-   const found=s.accounts.find(x=>x.username===String(b.username).trim()&&x.active);
+   if(b.website)return json({error:'درخواست معتبر نیست.'},403);
+   const username=String(b.username??'').trim().toLowerCase().slice(0,40),time=Date.now();
+   s.loginFailures=(s.loginFailures??[]).filter(failure=>failure.expires>time);
+   let failure=s.loginFailures.find(entry=>entry.username===username);
+   const challenge=()=>json({code:'captcha_required',error:'برای تلاش بعدی بررسی امنیتی را انجام دهید.'},403);
+   if(failure&&failure.count>=failedLoginThreshold){
+    if(!b.captchaCode)return challenge();
+    if(b.captchaCode!=='123456')return json({code:'invalid_captcha',error:'کد تصویر معتبر نیست.'},403);
+   }
+   const found=s.accounts.find(x=>x.username.toLowerCase()===username&&x.active);
    const valid=found&&typeof b.password==='string'&&(s.studentPasswords?.[found.id]?
     await demoPassword(found.id,b.password)===s.studentPasswords[found.id]:b.password==='demo1234');
-   if(!found||!valid)throw new DemoError('نام کاربری یا رمز عبور معتبر نیست. برای ورود به دمو از حساب نمونه استفاده کنید.',401);
+   if(!found||!valid){
+    if(!failure){failure={username,count:0,expires:time+loginFailureWindow};s.loginFailures.push(failure);}
+    failure.count++;
+    return failure.count>=failedLoginThreshold?challenge():json({error:'نام کاربری یا رمز عبور معتبر نیست.'},401);
+   }
+   s.loginFailures=s.loginFailures.filter(entry=>entry.username!==username);
    s.currentAccount=found.id;return json({next:found.role==='admin'?'/admin':found.role==='student'?'/student':'/dashboard'});
   }
   if(action==='logout'){s.currentAccount=null;return json({ok:true})}

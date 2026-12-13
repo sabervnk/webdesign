@@ -1,9 +1,11 @@
 'use client';
 import {readJson} from '@/lib/client-json';
+import {PlainTextEditor} from '@/components/plain-text-editor';
+import {SearchInput} from '@/components/search-input';
 import {threadResponse,sentResponse,editedResponse} from '@/lib/client-response-schemas';
 import {notifyMessageChange,useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
-import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Search} from 'lucide-react';
+import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip} from 'lucide-react';
 import {isPlainMessage} from '@/lib/plain-message';
 import {richPlain} from '@/lib/rich-text';
 import {BlogContent} from './blog-content';
@@ -163,8 +165,7 @@ function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;
   setSaving(true);setError('');
   try{await onSave(text.trim())}catch(e){setError((e as Error).message)}finally{setSaving(false)}
  }}>
-  <textarea className="plain-message-input" dir="auto" value={text} onChange={event=>setText(event.target.value)} maxLength={4000} rows={3} disabled={saving} aria-label={t("متن پیام","Message text")}/>
-  {text.trim()&&!isPlainMessage(text,4000)&&<p className="chat-error" role="status">{t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کنید.","Use letters, numbers, and basic punctuation.")}</p>}
+  <PlainTextEditor className="plain-message-input" dir="auto" value={text} onChange={event=>setText(event.target.value)} maxLength={4000} rows={3} disabled={saving} aria-label={t("متن پیام","Message text")} data-validation-reason={text.trim()&&!isPlainMessage(text,4000)?"format":undefined}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!isPlainMessage(text,4000)||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
    <button type="button" className="btn compact" disabled={saving} onClick={onCancel}>{t('انصراف','Cancel')}</button></div>
@@ -183,8 +184,7 @@ function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;la
   try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}
  }
  return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}>
-  <textarea className="plain-message-input" dir="auto" value={text} onChange={event=>update(event.target.value)} maxLength={4000} rows={3} disabled={sending} aria-label={t("متن پیام","Message text")} placeholder={t("پیامتان را بنویسید…","Write a message…")}/>
-  {text.trim()&&!isPlainMessage(text,4000)&&<p className="chat-error" role="status">{t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کنید.","Use letters, numbers, and basic punctuation.")}</p>}
+  <PlainTextEditor className="plain-message-input" dir="auto" value={text} onChange={event=>update(event.target.value)} maxLength={4000} rows={3} disabled={sending} aria-label={t("متن پیام","Message text")} data-validation-reason={text.trim()&&!isPlainMessage(text,4000)?"format":undefined} placeholder={t("پیامتان را بنویسید…","Write a message…")}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="direct-composer-actions">
    {onAttach?<button className="btn" type="button" disabled={sending} onClick={onAttach}><Paperclip size={16}/>{t('ارسال فایل','Attach files')}</button>:
@@ -209,7 +209,7 @@ export function TeacherMessenger({students,initialStudentId,legacy=[],teacherId,
  return <div className="direct-messaging-layout" dir={lang==='fa'?'rtl':'ltr'}>
   {!initialStudentId&&<aside className="direct-conversations" aria-label={t('فهرست گفتگوها','Conversations')}>
    <div className="chat-list-header"><h3>{t('زبان‌آموزان','Students')}</h3>
-    <label className="chat-search"><Search size={16} aria-hidden="true"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)}
+    <label className="chat-search"><SearchInput value={query} onChange={e=>setQuery(e.target.value)}
      aria-label={t('جست‌وجوی نام شاگرد','Search students by name')} placeholder={t('جست‌وجوی نام شاگرد','Search students by name')}/></label></div>
    <div className="chat-student-list">
     {visible.map(s=><button type="button" key={s.id} aria-pressed={active===s.id} className={active===s.id?'active':''} onClick={()=>setSelected(s.id)}>

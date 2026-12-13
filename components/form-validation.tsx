@@ -13,6 +13,8 @@ function validationAnchor(field:Field) {
  return id?document.querySelector<HTMLElement>('[data-validation-anchor="'+CSS.escape(id)+'"]')??field:field;
 }
 function reasonFor(field:Field):ValidationReason{
+ const reason=field.dataset.validationReason as ValidationReason|undefined;
+ if(reason)return reason;
  const v=field.validity;
  if(v.valueMissing)return 'required';
  if(v.typeMismatch)return field.type==='email'?'email':'url';
@@ -36,6 +38,9 @@ export function FormValidation({copy}:{copy:CopyValues}){
   const topLayer=typeof message.showPopover==='function';
   if(topLayer)message.setAttribute('popover','manual');
   let frame=0,first:Field|undefined;
+  let successTimer=0,feedback:HTMLDivElement|undefined;
+  const edited=new WeakSet<Field>();
+  const accepted=new WeakMap<Field,string>();
   let active:{field:Field;ariaInvalid:string|null}|undefined;
 
   function clear(){
@@ -91,6 +96,30 @@ export function FormValidation({copy}:{copy:CopyValues}){
    }
    update();
   }
+  function clearSuccess(){window.clearTimeout(successTimer);feedback?.remove();feedback=undefined;}
+  function celebrate(field:Field){
+   const anchor=validationAnchor(field),rect=anchor.getBoundingClientRect();
+   if(!rect.width||!rect.height)return;
+   clearSuccess();
+   const en=document.documentElement.lang.startsWith("en");
+   const labels=field.type==="tel"?["شمارهٔ تلفن درست وارد شد","Phone number looks good"]:field.type==="email"?["نشانی ایمیل درست وارد شد","Email address looks good"]:field.type==="url"?["نشانی وب درست وارد شد","Web address looks good"]:["درست وارد شد","Looks good"];
+   feedback=document.createElement("div");feedback.className="classer-validation-celebration";feedback.dir=en?"ltr":"rtl";
+   feedback.setAttribute("data-no-translate","");
+   Object.assign(feedback.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",borderRadius:getComputedStyle(anchor as HTMLElement).borderRadius});
+   const status=document.createElement("span");status.setAttribute("role","status");status.className="classer-validation-success";
+   if(rect.bottom+42>window.innerHeight)status.dataset.above="";
+   feedback.appendChild(status);document.body.appendChild(feedback);status.textContent="✓ "+labels[en?1:0];
+   for(let index=0;index<4;index++)feedback.appendChild(document.createElement("i"));
+   successTimer=window.setTimeout(clearSuccess,2600);
+  }
+  function onBlur(event:FocusEvent){
+   const field=event.target;
+   if(!isField(field)||(!field.form&&!field.closest(".field")&&!field.hasAttribute("data-validation-reason"))||!edited.has(field)||!field.value.trim()||field.disabled||!field.willValidate||["checkbox","radio","range","file","color","search"].includes(field.type))return;
+   if(!field.validity.valid||field.dataset.validationReason){clearSuccess();show(field);return;}
+   if(active?.field===field)clear();
+   if(accepted.get(field)===field.value)return;
+   accepted.set(field,field.value);celebrate(field);
+  }
   function onInvalid(event:Event){
    const field=event.target;
    if(!isField(field))return;
@@ -106,14 +135,15 @@ export function FormValidation({copy}:{copy:CopyValues}){
    });
   }
   function onChange(event:Event){
+   const target=event.target;
+   if(isField(target)){edited.add(target);if(accepted.get(target)!==target.value)accepted.delete(target);}
    const field=active?.field;
    if(!field)return;
-   const target=event.target;
    if(target!==field&&!(field.type==='radio'&&isField(target)&&field.form===target.form&&field.name===target.name))return;
-   if(field.validity.valid)clear();else update();
+   clear();
   }
-  function onFocus(event:FocusEvent){if(active&&event.target!==validationAnchor(active.field))clear();}
-  function onReset(event:Event){if(active?.field.form===event.target)clear();}
+  function onFocus(event:FocusEvent){if(active&&event.target===validationAnchor(active.field))clear();}
+  function onReset(event:Event){if(active?.field.form===event.target)clear();clearSuccess();}
   function onKey(event:KeyboardEvent){
    if(event.key!=='Escape'||!active)return;
    event.preventDefault();event.stopPropagation();clear();
@@ -129,6 +159,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
   document.addEventListener('input',onChange);
   document.addEventListener('change',onChange);
   document.addEventListener('focusin',onFocus);
+  document.addEventListener('focusout',onBlur);
   document.addEventListener('reset',onReset);
   document.addEventListener('keydown',onKey,true);
   window.addEventListener('scroll',position,true);
@@ -140,6 +171,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
    document.removeEventListener('input',onChange);
    document.removeEventListener('change',onChange);
    document.removeEventListener('focusin',onFocus);
+   document.removeEventListener('focusout',onBlur);
    document.removeEventListener('reset',onReset);
    document.removeEventListener('keydown',onKey,true);
    window.removeEventListener('scroll',position,true);
@@ -148,7 +180,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
    window.visualViewport?.removeEventListener('scroll',position);
    observer.disconnect();
    cancelAnimationFrame(frame);
-   clear();
+   clear();clearSuccess();
   };
  },[copy]);
  return null;

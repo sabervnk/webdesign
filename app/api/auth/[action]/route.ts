@@ -1,4 +1,5 @@
 import {studentSignupPrefix,studentSignupSchema} from '@/lib/student-signup';
+import {failedLoginThreshold,loginFailureWindow} from '@/lib/login-challenge';
 import {captchaLimit,consumeCaptcha} from '@/lib/captcha-policy';
 import {getRecoveryMailConfig} from '@platform/recovery-config';
 import {createEmailRecovery,RecoveryRateLimit} from '@/lib/server/email-recovery';
@@ -9,6 +10,7 @@ import {json,payload,validOrigin,landing} from '@/lib/server/access';
 import {accountSession,allowAttempt,digest,expiredCookie,hashPassword,issueSession,passwordValid,sessionToken,usernameValid,verifyPassword,type AccountRow} from '@/lib/server/accounts';
 export const dynamic='force-dynamic';
 const denied=()=>json({error:'نام کاربری، رمز عبور یا کد بازیابی معتبر نیست. / Invalid credentials or recovery code.'},401);
+const requireLoginCheck=()=>json({code:'captcha_required',error:'برای تلاش بعدی بررسی امنیتی را انجام دهید. / Complete the security check before your next attempt.'},403);
 const badPassword=()=>json({error:'رمز عبور باید ۸ تا ۱۲۸ نویسه باشد. / Password must be 8 to 128 characters.'},400);
 const weakPassword=()=>json({error:'رمز خیلی ضعیف است. رمز قوی‌تری انتخاب کنید. / Choose a stronger password.'},400);
 function withCookie(body:unknown,cookie:string){return Response.json(body,{headers:{'Set-Cookie':cookie,'Cache-Control':'private, no-store'}})}
@@ -23,7 +25,7 @@ export async function POST(r:Request,{params}:{params:Promise<{action:string}>})
    return withCookie({next:'/signin'},expiredCookie());
   }
   const b=await payload(r,2500);
-  if(['login','reset','recovery-request','signup'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({code:'invalid_captcha',error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
+  if(['login','reset','recovery-request','signup'].includes(action)){if(!await captchaLimit(db,'auth-gate:'+(r.headers.get('cf-connecting-ip')??'unknown'),100,900))return json({error:'Too many requests.'},429);if(b.website||(action!=='login'&&!await consumeCaptcha(db,r,b.captchaId,b.captchaCode)))return json({code:'invalid_captcha',error:'کد تصویر امنیتی معتبر نیست یا منقضی شده؛ تصویر تازه بگیرید. / Invalid or expired security image.'},403)}
   const password=typeof b.password==='string'?b.password:'';
   if(action==='signup'){
    const input=studentSignupSchema.safeParse(b);
@@ -82,7 +84,7 @@ export async function POST(r:Request,{params}:{params:Promise<{action:string}>})
   }
   if(action!=='login'&&action!=='reset')return json({},404);
   const username=typeof b.username==='string'?b.username.trim().toLowerCase():'';
-  if(!usernameValid(username))return denied();
+  if(action!=='login'&&!usernameValid(username))return denied();
   if(!await allowAttempt(r,username))return json({error:'تلاش‌های زیادی انجام شد. کمی بعد دوباره امتحان کنید. / Too many attempts. Try later.'},429);
   if(action==='reset'){
    const code=typeof b.code==='string'?b.code.trim().toLowerCase():'';
@@ -97,11 +99,20 @@ export async function POST(r:Request,{params}:{params:Promise<{action:string}>})
    if(!updated.meta.changes)return denied();
    return withCookie({next:'/signin',reset:true},expiredCookie());
   }
-  if(!passwordValid(password))return denied();
+  const loginKey=await digest('login-failure:'+(r.headers.get('cf-connecting-ip')??'local')+'|'+username.slice(0,40));
+  const now=Date.now(),stored=await db.prepare('SELECT count FROM classer_security_limits WHERE id=? AND expires>?').bind(loginKey,now).first<{count:number}>();
+  if((stored?.count??0)>=failedLoginThreshold){
+   if(!b.captchaId||!b.captchaCode)return requireLoginCheck();
+   if(!await consumeCaptcha(db,r,b.captchaId,b.captchaCode))return json({code:'invalid_captcha',error:'کد تصویر معتبر نیست. / Invalid security code.'},403);
+  }
   const a=await db.prepare('SELECT * FROM classer_accounts WHERE username=?').bind(username).first<AccountRow>();
   const dummy='0'.repeat(64)+':'+ '0'.repeat(64);
-  const ok=await verifyPassword(password,a?.password_hash??dummy);
-  if(!a||!a.active||!ok)return denied();
+  const ok=passwordValid(password)&&await verifyPassword(password,a?.password_hash??dummy);
+  if(!a||!a.active||!ok){
+   const failure=await db.prepare('INSERT INTO classer_security_limits (id,count,expires) VALUES (?,1,?) ON CONFLICT(id) DO UPDATE SET count=CASE WHEN expires>? THEN count+1 ELSE 1 END,expires=CASE WHEN expires>? THEN expires ELSE excluded.expires END RETURNING count').bind(loginKey,now+loginFailureWindow,now,now).first<{count:number}>();
+   return (failure?.count??0)>=failedLoginThreshold?requireLoginCheck():denied();
+  }
+  await db.prepare('DELETE FROM classer_security_limits WHERE id=?').bind(loginKey).run();
   return withCookie({next:landing({role:a.role,mustChange:!!a.must_change})},await issueSession(a));
  }catch(e){console.error('Classer sign-in operation failed',e);return json({error:'عملیات ورود در دسترس نیست. / Sign-in is temporarily unavailable.'},503)}
 }
