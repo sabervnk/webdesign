@@ -4,7 +4,8 @@ import {threadResponse,sentResponse,editedResponse} from '@/lib/client-response-
 import {notifyMessageChange,useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Search} from 'lucide-react';
-import {RichTextEditor} from './rich-text-editor';
+import {isPlainMessage} from '@/lib/plain-message';
+import {richPlain} from '@/lib/rich-text';
 import {BlogContent} from './blog-content';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
@@ -125,7 +126,7 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
    {data&&!data.messages.length&&<div className="chat-empty"><MessageSquare size={30}/><strong>{t('گفتگو از اینجا شروع می‌شود','Start your conversation here')}</strong></div>}
    {data?.messages.map(m=><article className={'direct-bubble '+(m.sender===data.role?'mine':'theirs')} key={m.id}>
     <small className="direct-sender">{m.sender==='teacher'?data.teacherName:data.studentName}</small>
-    {editing===m.id?<MessageEditor initial={m.text} lang={lang} onSave={text=>edit(m.id,text)} onCancel={()=>setEditing(undefined)}/>:m.text&&<BlogContent content={m.text}/>}
+    {editing===m.id?<MessageEditor initial={m.text} lang={lang} onSave={text=>edit(m.id,text)} onCancel={()=>setEditing(undefined)}/>:m.text&&<p className="chat-plain-text" dir="auto">{isPlainMessage(m.text,4000)?m.text:richPlain(m.text)}</p>}
     {m.attachments.map(file=>{
      const key=m.id+':'+file.id;
      const fileUrl='/api/classroom?'+new URLSearchParams({file:file.id,...(data.role==='student'?{}:{student:data.studentId}),...(data.role==='admin'?{owner:data.teacherId}:{})});
@@ -154,17 +155,18 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
 }
 
 function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;onSave:(text:string)=>Promise<void>;onCancel:()=>void}){
- const [text,setText]=useState(initial),[saving,setSaving]=useState(false),[error,setError]=useState('');
+ const [text,setText]=useState(()=>isPlainMessage(initial,4000)?initial:richPlain(initial)),[saving,setSaving]=useState(false),[error,setError]=useState('');
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  return <form className="chat-inline-editor" onSubmit={async event=>{
   event.preventDefault();
-  if(saving||!text.trim()||text.trim()===initial)return;
+  if(saving||!isPlainMessage(text,4000)||text.trim()===initial)return;
   setSaving(true);setError('');
   try{await onSave(text.trim())}catch(e){setError((e as Error).message)}finally{setSaving(false)}
  }}>
-  <RichTextEditor lang={lang} value={text} onChange={setText} maxLength={4000} compact disabled={saving} label={t('متن پیام','Message text')}/>
+  <textarea className="plain-message-input" dir="auto" value={text} onChange={event=>setText(event.target.value)} maxLength={4000} rows={3} disabled={saving} aria-label={t("متن پیام","Message text")}/>
+  {text.trim()&&!isPlainMessage(text,4000)&&<p className="chat-error" role="status">{t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کنید.","Use letters, numbers, and basic punctuation.")}</p>}
   {error&&<p className="chat-error" role="alert">{error}</p>}
-  <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!text.trim()||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
+  <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!isPlainMessage(text,4000)||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
    <button type="button" className="btn compact" disabled={saving} onClick={onCancel}>{t('انصراف','Cancel')}</button></div>
  </form>;
 }
@@ -175,18 +177,19 @@ function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;la
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  function update(value:string){setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
  async function submit(e:React.FormEvent){
-  e.preventDefault();if(sending||!text.trim())return;
+  e.preventDefault();if(sending||!isPlainMessage(text,4000))return;
   const value=text.trim();if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};
   setSending(true);setError('');
   try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}
  }
  return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}>
-  <RichTextEditor lang={lang} value={text} onChange={update} maxLength={4000} compact disabled={sending} placeholder={t('پیامتان را بنویسید…','Write a message…')}/>
+  <textarea className="plain-message-input" dir="auto" value={text} onChange={event=>update(event.target.value)} maxLength={4000} rows={3} disabled={sending} aria-label={t("متن پیام","Message text")} placeholder={t("پیامتان را بنویسید…","Write a message…")}/>
+  {text.trim()&&!isPlainMessage(text,4000)&&<p className="chat-error" role="status">{t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کنید.","Use letters, numbers, and basic punctuation.")}</p>}
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="direct-composer-actions">
    {onAttach?<button className="btn" type="button" disabled={sending} onClick={onAttach}><Paperclip size={16}/>{t('ارسال فایل','Attach files')}</button>:
     <small>{t('Ctrl + Enter برای ارسال','Ctrl + Enter to send')}</small>}
-   <button className="btn primary" type="submit" disabled={sending||!text.trim()} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button>
+   <button className="btn primary" type="submit" disabled={sending||!isPlainMessage(text,4000)} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button>
   </div>
  </form>;
 }

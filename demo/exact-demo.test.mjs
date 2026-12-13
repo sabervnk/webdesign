@@ -484,10 +484,10 @@ test('chat reuses files, marks only the opened thread read, and allows author ed
  const snapshot=await (await call(state,'/api/messages?studentId=elena')).json();
  assert.equal(snapshot.messages.filter(message=>message.id===sent.id).length,1);
  state.currentAccount=pupil.id;
- assert.equal((await msg({action:'edit',id,text:'سلام استاد 😊'})).status,200);
+ assert.equal((await msg({action:'edit',id,text:'سلام استاد ۲.'})).status,200);
  const mine=await (await call(state,'/api/messages')).json();
  assert.ok(mine.messages.find(message=>message.id===id).editedAt);
- assert.equal(mine.messages.find(message=>message.id===id).text,'سلام استاد 😊');
+ assert.equal(mine.messages.find(message=>message.id===id).text,'سلام استاد ۲.');
  const attachment=mine.messages.find(message=>message.id===sent.id).attachments[0];
  assert.equal(attachment.name,'practice.mp3');
  assert.equal(await (await call(state,'/api/classroom?file='+attachment.id)).text(),'ID3chat-test');
@@ -868,14 +868,21 @@ test('review demo enforces shared class eligibility, moderation, one edit and vi
  const list=async query=>(await (await call(s,url+query)).json()).reviews;
  const send=command=>call(s,url,'POST',command);
  const published=await list('?teacher='+teacher);
- const visitorCount=published.length;
+ let visitorCount=published.length;
  assert.deepEqual(new Set(published.map(row=>row.course.ongoing)),new Set([true,false]));
- assert.equal((await send({action:'create',teacherId:teacher,courseId:'course',body:marker,rating:0})).status,403);
+ assert.equal((await send({action:'create',teacherId:teacher,body:marker,rating:3.1})).status,403);
  s.currentAccount='demo-student';
+ for(const prior of await list('?mode=student')){
+  if(prior.teacherId===teacher){
+   assert.equal((await send({action:'delete',id:prior.id,revision:prior.revision})).status,200);
+   if(prior.status==='approved'&&prior.active)visitorCount--;
+  }
+ }
  const {courses}=await (await call(s,url+'?mode=student&teacher='+teacher)).json();
  assert.ok(courses.length);
- assert.equal((await send({action:'create',teacherId:'sample-arman',courseId:courses[0].id,body:marker,rating:0})).status,403);
- assert.equal((await send({action:'create',teacherId:teacher,courseId:courses[0].id,body:marker,rating:0})).status,201);
+ assert.equal((await send({action:'create',teacherId:'sample-arman',body:marker,rating:3.1})).status,403);
+ assert.equal((await send({action:'create',teacherId:teacher,body:marker,rating:3.1})).status,201);
+ assert.equal((await send({action:'create',teacherId:teacher,body:marker,rating:3.2})).status,409);
  s.currentAccount=teacher;
  assert.ok(!(await list('?mode=teacher')).some(item=>item.body===marker));
  assert.equal((await list('?teacher='+teacher)).length,visitorCount);

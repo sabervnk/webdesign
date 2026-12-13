@@ -4,7 +4,7 @@ import {readFile,readdir} from 'node:fs/promises';
 import test from 'node:test';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {sampleWorkspace} from '../lib/model.ts';
-import {reviewCourses} from '../lib/teacher-reviews.ts';
+import {reviewCourses,reviewSummary,reviewCommand} from '../lib/teacher-reviews.ts';
 
 test('reviews use completed class records and follow the course lifecycle',()=>{
  const w=sampleWorkspace('2026-11-10'),student=w.students[0];
@@ -18,6 +18,15 @@ test('reviews use completed class records and follow the course lifecycle',()=>{
  assert.equal(ended.format,'mixed');
  assert.equal(ended.minutes,90);
  assert.equal(ended.ongoing,false);
+ w.sessions.push({...first,id:'second-course',seriesId:'second',date:'2026-11-22'});
+ assert.equal(reviewSummary(w,student,'2026-11-23').sessions,3);
+});
+
+test('reviews accept two thousand characters of plain Persian text and tenths',()=>{
+ const input={action:'create',teacherId:'teacher',rating:3.1,body:'ی'.repeat(2000)};
+ assert.equal(reviewCommand.safeParse(input).success,true);
+ assert.equal(reviewCommand.safeParse({...input,body:'ی'.repeat(2001)}).success,false);
+ assert.equal(reviewCommand.safeParse({...input,body:'متن **پررنگ**'}).success,false);
 });
 
 test('live review API enforces class ownership and moderation through the complete lifecycle',async()=>{
@@ -59,8 +68,10 @@ test('live review API enforces class ownership and moderation through the comple
   };
   const post=(headers,body)=>mf.dispatchFetch(origin+'/api/teacher-reviews',{method:'POST',
    headers:{...headers,Origin:origin,'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const create={action:'create',teacherId:'profile-teacher-a',courseId:id,rating:0,body:'**Review** for this lesson.'};
+  const create={action:'create',teacherId:'profile-teacher-a',rating:3.1,body:'My review for this teacher.'};
   assert.equal((await post(other,create)).status,403);
+  assert.equal((await post(linked,{...create,rating:3.15})).status,400);
+  assert.equal((await post(linked,{...create,body:'a'.repeat(2001)})).status,400);
   assert.equal((await post(linked,create)).status,201);
   assert.equal((await post(linked,create)).status,409);
   assert.equal((await get('?mode=teacher',teacher)).reviews.length,0);
@@ -68,7 +79,7 @@ test('live review API enforces class ownership and moderation through the comple
   let row=(await get('?mode=admin',admin)).reviews[0];
   const send=(identity,action,fields={})=>post(identity,{action,id:row.id,revision:row.revision,...fields});
   assert.equal((await send(admin,'moderate',{target:'review',approve:true})).status,200);
-  assert.equal((await get('?ratings=1')).ratings[0].rating,0);
+  assert.equal((await get('?ratings=1')).ratings[0].rating,3.1);
   row=(await get('?mode=teacher',teacher)).reviews[0];
   assert.equal((await send(teacher,'reply',{body:'A moderated reply.'})).status,200);
   assert.equal((await get('?teacher=profile-teacher-a')).reviews[0].reply,undefined);

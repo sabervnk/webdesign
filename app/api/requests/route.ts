@@ -1,3 +1,4 @@
+import {plainMessageError} from '@/lib/plain-message';
 import {bookableSlot} from '@/lib/booking-request';
 import {tehranDay,proportionalFee} from '@/lib/session-policy';
 import {contactEmailValid,inferPhoneCountry,internationalPhone} from '@/lib/country-contact';
@@ -16,6 +17,7 @@ export async function POST(r:Request){
   const savedContact=account?await database().prepare("SELECT name,email,phone,teacher_id FROM classer_accounts WHERE id=? AND role='student' AND active=1").bind(account.id).first<{name:string;email:string;phone:string;teacher_id:string|null}>():null;
   if(account&&(!savedContact||!contactEmailValid(savedContact.email)||!internationalPhone(savedContact.phone,inferPhoneCountry(savedContact.phone))))return json({error:'ابتدا اطلاعات تماس حساب را کامل کنید. / Complete your account contact details first.'},400);
   const parsed=inquirySchema.safeParse({...submitted,...savedContact});
+  if(!parsed.success&&parsed.error.issues.some(issue=>issue.path[0]==='message'))return json({error:plainMessageError},400);
   if(!parsed.success)return json({error:'نام، ایمیل، شماره تماس و متن پیام را کامل و معتبر وارد کنید. / Enter a valid name, email, phone and message.'},400);
   const {website,...input}=parsed.data;
   if(website)return json({error:'درخواست معتبر نیست. / Invalid request.'},400);

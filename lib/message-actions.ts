@@ -1,14 +1,15 @@
 import {z} from 'zod';
+import {isPlainMessage,plainMessageError} from './plain-message.ts';
 import {updateLibrary} from './class-library.ts';
 import type {Workspace} from './model.ts';
 
 const scope={studentId:z.string().max(80).optional(),teacherId:z.string().max(160).optional()};
 const id=z.string().uuid();
-const text=z.string().trim().min(1).max(4000);
+const text=z.string().trim().min(1).max(4000).refine(value=>isPlainMessage(value,4000),plainMessageError);
 export const messageAction=z.discriminatedUnion('action',[
  z.object({...scope,action:z.literal('read'),throughId:id}).strict(),
  z.object({...scope,action:z.literal('edit'),id,text}).strict(),
- z.object({...scope,action:z.literal('send'),id,text:z.string().trim().max(4000).optional(),libraryIds:z.array(id).min(1).max(50).optional()}).strict(),
+ z.object({...scope,action:z.literal('send'),id,text:z.union([text,z.literal("")]).optional(),libraryIds:z.array(id).min(1).max(50).optional()}).strict(),
 ]);
 
 export function shareMessageFiles(workspace:Workspace,studentId:string,libraryIds:string[],at:string){

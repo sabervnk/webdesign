@@ -3,11 +3,10 @@
 import {useEffect,useState,type PointerEvent} from 'react';
 import Link from 'next/link';
 import {Check,Clock3,MessageSquare,Star} from 'lucide-react';
-import {BlogContent} from './blog-content';
+import {richPlain} from '@/lib/rich-text';
+import {reviewTextLimit} from '@/lib/plain-message';
 import {ProfileAvatar} from './profile-avatar';
-import {RichTextEditor} from './rich-text-editor';
 import {SearchInput} from './search-input';
-import {SearchableSelect} from './searchable-select';
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from './ui/alert-dialog';
 import {validReviewText,type ReviewCourse,type TeacherReview} from '@/lib/teacher-reviews';
 import {languages} from '@/lib/teaching-languages';
@@ -21,34 +20,39 @@ const api='/api/teacher-reviews';
 const localizedNumber=(number:number,lang:Lang)=>new Intl.NumberFormat(lang,{maximumFractionDigits:1}).format(number);
 
 export function ReviewStars({value,lang,onChange}:{value:number;lang:Lang;onChange?:(rating:number)=>void}){
- const [preview,setPreview]=useState<number|null>(null);
- const t=tr(lang),n=preview??value;
+ const [preview,setPreview]=useState<number|null>(null),[celebration,celebrate]=useState(0);
+ const t=tr(lang),rating=preview??value,rtl=lang==="fa";
  function pointer(event:PointerEvent<HTMLDivElement>){
   const box=event.currentTarget.getBoundingClientRect();
-  const x=lang==='fa'?box.right-event.clientX:event.clientX-box.left;
-  return Math.min(5,Math.max(0,Math.ceil(x/box.width*5)));
+  const offset=rtl?box.right-event.clientX:event.clientX-box.left;
+  return Math.round(Math.min(1,Math.max(0,offset/box.width))*50)/10;
  }
- return <div className="review-rating" dir={lang==='fa'?'rtl':'ltr'}>
+ function commit(next:number){onChange?.(next);setPreview(null);celebrate(previous=>previous+1);}
+ return <div className="review-rating" dir={rtl?"rtl":"ltr"}>
   <div className="review-stars" aria-hidden="true" data-editable={!!onChange}
-   onPointerDown={onChange?e=>{e.currentTarget.setPointerCapture(e.pointerId);setPreview(pointer(e));}:undefined}
-   onPointerMove={onChange?e=>setPreview(pointer(e)):undefined}
-   onPointerUp={onChange?e=>{onChange(pointer(e));setPreview(null);}:undefined}
+   onPointerDown={onChange?event=>{if(event.button!==0)return;event.currentTarget.setPointerCapture(event.pointerId);setPreview(pointer(event));}:undefined}
+   onPointerMove={onChange?event=>setPreview(pointer(event)):undefined}
+   onPointerUp={onChange?event=>{if(event.button===0&&event.currentTarget.hasPointerCapture(event.pointerId))commit(pointer(event));}:undefined}
    onPointerCancel={()=>setPreview(null)} onPointerLeave={()=>setPreview(null)}>
-   {[1,2,3,4,5].map(star=><Star key={star} size={onChange?29:17} data-filled={star<=n}/>)}
+   {[0,1,2,3,4].map(index=>{
+    const fraction=Math.min(1,Math.max(0,rating-index));
+    const hidden=fraction===0?100:fraction===1?0:85-fraction*70;
+    const clipPath=rtl?"inset(0 0 0 "+hidden+"%)":"inset(0 "+hidden+"% 0 0)";
+    return <span className="review-star" key={index}><Star className="review-star-outline"/><Star className="review-star-fill" style={{clipPath}}/></span>;
+   })}
+   {onChange&&celebration>0&&<span className="review-star-burst" key={celebration}><i/><i/><i/><i/><i/><i/></span>}
   </div>
-  {onChange?<input type="range" className="sr-only review-rating-keyboard" min={0} max={5} step={1}
-   aria-label={t('امتیاز معلم از صفر تا پنج','Teacher rating from zero to five')} value={value}
-   onChange={e=>onChange(Number(e.target.value))}/>:null}
-  <span className="review-rating-number" aria-live={onChange?'polite':undefined}>
-   <b>{localizedNumber(n,lang)}</b><span aria-hidden="true"> / </span>{onChange?localizedNumber(5,lang):<><span className="sr-only">{t('از','of')} </span>{localizedNumber(5,lang)}</>}
-  </span>
-  {onChange&&<button className="text-link review-zero" type="button" onClick={()=>onChange(0)}>{t('صفر','Zero')}</button>}
+  {onChange&&<input type="range" className="sr-only review-rating-keyboard" min={0} max={5} step={0.1}
+   aria-label={t("امتیاز معلم از صفر تا پنج","Teacher rating from zero to five")} value={value}
+   aria-valuetext={localizedNumber(value,lang)} onChange={event=>commit(Number(event.target.value))}/>}
+  <span className="review-rating-number"><b>{localizedNumber(rating,lang)}</b><span aria-hidden="true"> / </span><span className="sr-only">{t("از","of")} </span>{localizedNumber(5,lang)}</span>
+  {onChange&&<><button className="text-link review-zero" type="button" onClick={()=>commit(0)}>{t("صفر","Zero")}</button>
+   <span className="sr-only" role="status">{celebration>0&&t("امتیاز انتخاب شد ","Rating selected ")+localizedNumber(value,lang)}</span></>}
  </div>;
 }
-
 function courseTitle(course:ReviewCourse,lang:Lang){
  const t=tr(lang),name=course.language?languages[course.language]?.[lang==='fa'?0:1]:undefined;
- return [name??t('کلاس زبان','Language class'),course.level].filter(Boolean).join(' · ');
+ return name?(lang==="fa"?"کلاس "+name:name+" class"):t("کلاس زبان","Language class");
 }
 function statusLabel(status:string|undefined,lang:Lang){
  const t=tr(lang);
@@ -68,38 +72,36 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
   <div className="review-metadata">
    <span className="review-course-tag" data-ongoing={c.ongoing}>{c.ongoing?<Clock3 size={13}/>:<Check size={13}/>}
     {c.ongoing?t('در حال آموزش','Currently learning'):t('دوره تمام شده','Course completed')}</span>
-   <span>{courseTitle(c,lang)}</span><span>{format}</span>
-   <span>{localizedNumber(c.sessions,lang)} {t('جلسه','sessions')} · {duration}</span>
+   <strong>{courseTitle(c,lang)}</strong>{c.level&&<span dir="auto">{c.level}</span>}<span>{format}</span>
+   <span>{localizedNumber(c.sessions,lang)} {t('جلسه','sessions')}</span>{duration&&<span>{duration}</span>}
    <span>{displayDate(c.start,lang,{day:'numeric',month:'short'})}{c.start!==c.end?' – '+displayDate(c.end,lang,{day:'numeric',month:'short'}):''}</span>
   </div>
-  <div className="review-body" dir="auto"><BlogContent content={review.body}/></div>
+  <div className="review-body" dir="auto">{validReviewText(review.body)?review.body:richPlain(review.body)}</div>
   <div className="review-card-status">
    {review.edited&&<span>{t('ویرایش شده','Edited')}</span>}
    {(mode==='student'||mode==='admin')&&<span>{statusLabel(review.status,lang)}{review.active===false?' · '+t('غیرفعال','Hidden'):''}</span>}
   </div>
   {review.reply&&<div className="review-reply"><div><MessageSquare size={16}/><strong>{t('پاسخ معلم','Teacher reply')}</strong>
    {review.replyStatus&&<small>{statusLabel(review.replyStatus,lang)}</small>}</div>
-   <BlogContent content={review.reply}/>
+   <p className="review-body" dir="auto">{validReviewText(review.reply)?review.reply:richPlain(review.reply)}</p>
   </div>}
   {children}
  </article>;
 }
 
 function Composer({lang,action,review,courses=[],busy,onSave,onCancel}:{lang:Lang;action:'create'|'edit'|'reply';review?:TeacherReview;courses?:ReviewCourse[];busy:boolean;onSave:(fields:Record<string,unknown>)=>void;onCancel?:()=>void}){
- const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==='edit'?review?.body??'':''),
-  [course,setCourse]=useState(courses[0]?.id??'');
- const label=action==='reply'?t('پاسخ به نظر','Reply to review'):action==='edit'?t('ویرایش نظر','Edit review'):t('نظرت دربارهٔ این کلاس چیست؟','How was this class?');
- return <form className="review-composer" onSubmit={e=>{e.preventDefault();onSave({action,body,...(action!=='reply'?{rating}:{}),...(action==='create'?{courseId:course}:{id:review?.id,revision:review?.revision})})}}>
+ const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==="edit"?(validReviewText(review?.body)?review.body:richPlain(review?.body??"")):"");
+ const [selected,setSelected]=useState(action!=="create");
+ const label=action==='reply'?t('پاسخ به نظر','Reply to review'):action==='edit'?t('ویرایش نظر','Edit review'):t("تجربه‌ات با این معلم چطور بود؟","How was your experience with this teacher?");
+ return <form className="review-composer" onSubmit={e=>{e.preventDefault();if(busy||!validReviewText(body)||(action==="create"&&(!courses.length||!selected)))return;onSave({action,body,...(action!=='reply'?{rating}:{}),...(action==='create'?{}:{id:review?.id,revision:review?.revision})})}}>
   <h3>{label}</h3>
-  {action==='create'&&courses.length>1&&<SearchableSelect options={courses.map(c=>({value:c.id,label:courseTitle(c,lang)+' · '+displayDate(c.start,lang,{day:'numeric',month:'short',year:'numeric'})}))}
-   value={course} onValueChange={setCourse} dir={lang==='fa'?'rtl':'ltr'} label={t('انتخاب کلاس','Select class')}/>}
-  {action!=='reply'&&<div className="review-composer-rating"><strong>{t('امتیاز تو','Your rating')}</strong><ReviewStars value={rating} lang={lang} onChange={setRating}/></div>}
-  <RichTextEditor value={body} onChange={setBody} lang={lang} label={label} maxLength={4000} compact required disabled={busy}/>
+  {action!=='reply'&&<div className="review-composer-rating"><strong>{t('امتیاز تو','Your rating')}</strong><ReviewStars value={rating} lang={lang} onChange={next=>{setRating(next);setSelected(true)}}/>{!selected&&<small className="review-rating-tip">{t("برای انتخاب امتیاز کلیک کن.","Click to select a rating.")}</small>}</div>}
+  <label className="review-editor"><span>{action==="reply"?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}</span><textarea value={body} onChange={event=>setBody(event.target.value)} dir="auto" maxLength={reviewTextLimit} rows={5} required disabled={busy} aria-invalid={!!body.trim()&&!validReviewText(body)}/><small><span>{body.trim()&&!validReviewText(body)?t("از حروف، اعداد و نشانه‌های نگارشی ساده استفاده کن.","Use letters, numbers, and basic punctuation."):""}</span><b>{localizedNumber(body.length,lang)} / {localizedNumber(reviewTextLimit,lang)}</b></small></label>
   <p>{action==='create'?t('پس از تأیید مدیر، نام، عکس پروفایل و مشخصات کلاس همراه نظر نمایش داده می‌شوند.','After approval, your name, profile photo, and class details appear with the review.'):
    action==='edit'?t('نظر ویرایش‌شده دوباره برای تأیید ارسال می‌شود. امکان ویرایش یک‌بار است.','An edited review returns for approval. You can edit it once.'):
    t('مدیر پاسخ را پیش از انتشار بررسی می‌کند.','An administrator reviews your reply before publication.')}</p>
   <div className="review-actions">{onCancel&&<button type="button" className="btn" onClick={onCancel}>{t('انصراف','Cancel')}</button>}
-   <button type="submit" className="btn primary" disabled={busy||!validReviewText(body)||(action==='create'&&!course)}>{t('ارسال برای تأیید','Send for approval')}</button></div>
+   <button type="submit" className="btn primary" disabled={busy||!validReviewText(body)||(action==='create'&&(!courses.length||!selected))}>{t('ارسال برای تأیید','Send for approval')}</button></div>
  </form>;
 }
 

@@ -2,7 +2,7 @@ import {database} from '@/db/storage';
 import {identity,json,payload,validOrigin} from '@/lib/server/access';
 import {avatarResponse} from '@/lib/server/avatar';
 import {teachingOwner} from '@/lib/server/teacher-roles';
-import {reviewCourses,reviewCommand,type ReviewCourse,type ReviewStatus,type TeacherReview} from '@/lib/teacher-reviews';
+import {reviewCourses,reviewSummary,reviewCommand,type ReviewCourse,type ReviewStatus,type TeacherReview} from '@/lib/teacher-reviews';
 import {tehranDay} from '@/lib/session-policy';
 import type {Workspace} from '@/lib/model';
 
@@ -39,7 +39,7 @@ async function studentCourses(accountId:string, teacherId?:string){
  if(!row?.profile_id||!row.published||(teacherId&&teacherId!==row.profile_id))return null;
  const workspace:Workspace=JSON.parse(row.data),student=workspace.students.find(item=>item.id===row.student_id);
  if(workspace.demo||!student)return null;
- return {row,student,courses:reviewCourses(workspace,student,tehranDay())};
+ return {row,student,course:reviewSummary(workspace,student,tehranDay())};
 }
 
 async function currentCourses(ownerId:string, reviews:ReviewRow[]){
@@ -52,7 +52,10 @@ async function currentCourses(ownerId:string, reviews:ReviewRow[]){
  const result=new Map<string,ReviewCourse>();
  for(const accountId of new Set(reviews.map(review=>review.student_account_id))){
   const student=workspace.students.find(item=>item.id===byAccount.get(accountId));
-  if(student)for(const course of reviewCourses(workspace,student,tehranDay()))result.set(accountId+'|'+course.id,course);
+  if(!student)continue;
+  const today=tehranDay(),summary=reviewSummary(workspace,student,today);
+  if(summary)result.set(accountId+'|'+summary.id,summary);
+  for(const course of reviewCourses(workspace,student,today))result.set(accountId+'|'+course.id,course);
  }
  return result;
 }
@@ -91,7 +94,7 @@ export async function GET(request:Request){
     studentCourses(user.id,teacherId??undefined),
    ]);
    const reviews=rows.results.map(row=>view(row,'student'));
-   const courses=linked?.courses.filter(course=>!reviews.some(review=>review.teacherId===linked.row.profile_id&&review.course.id===course.id))??[];
+   const courses=linked?.course&&!reviews.some(review=>review.teacherId===linked.row.profile_id)?[linked.course]:[];
    return json({reviews,courses,teacherId:linked?.row.profile_id??null});
   }
   if(mode==='teacher'&&user.role==='teacher'){
@@ -121,13 +124,14 @@ export async function POST(request:Request){
   if(command.action==='create'){
    if(user.role!=='student')return forbidden();
    const linked=await studentCourses(user.id,command.teacherId);
-   const course=linked?.courses.find(item=>item.id===command.courseId);
+   const course=linked?.course;
    if(!linked||!course)return forbidden();
    const saved=await db.prepare(`INSERT OR IGNORE INTO classer_teacher_reviews
     (id,student_account_id,teacher_id,course_id,student_name,course,rating,body,created_at)
-    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM classer_accounts WHERE id=? AND role='student' AND active=1 AND teacher_id=? AND student_id=?)`)
+    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM classer_accounts WHERE id=? AND role='student' AND active=1 AND teacher_id=? AND student_id=?)
+    AND NOT EXISTS (SELECT 1 FROM classer_teacher_reviews WHERE student_account_id=? AND teacher_id=?)`)
     .bind(crypto.randomUUID(),user.id,command.teacherId,course.id,linked.student.name,JSON.stringify(course),command.rating,command.body.trim(),time,
-     user.id,linked.row.teacher_id,linked.student.id).run();
+     user.id,linked.row.teacher_id,linked.student.id,user.id,command.teacherId).run();
    return saved.meta.changes?json({ok:true},201):unavailable();
   }
   let saved;

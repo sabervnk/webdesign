@@ -87,7 +87,9 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   const teacherHeaders={'oai-authenticated-user-id':'legacy-teacher','oai-authenticated-user-email':'legacy@example.com'};
   assert.equal((await request('/api/messages?studentId=daniel','GET',undefined,cookie)).status,403);
   assert.equal((await request('/api/messages','POST',{action:'send',id:idMessage,text:'Forged sender',studentId:'elena',teacherId:'legacy-teacher',sender:'teacher'},cookie)).status,400);
-  const send={action:'send',id:idMessage,studentId:'elena',text:'**Hello learner**'};await ok(await request('/api/messages','POST',send,teacherHeaders),201);
+  const send={action:'send',id:idMessage,studentId:'elena',text:'Hello learner.'};
+  await ok(await request('/api/messages','POST',{...send,text:'**Formatted text**'},teacherHeaders),400);
+  await ok(await request('/api/messages','POST',send,teacherHeaders),201);
   await ok(await request('/api/messages','POST',send,teacherHeaders));assert.equal((await request('/api/messages','POST',{...send,text:'Different retry'},teacherHeaders)).status,409);
   const incoming=await ok(await request('/api/messages','GET',undefined,cookie));assert.equal(incoming.messages.length,1);assert.equal(incoming.messages[0].sender,'teacher');assert.equal(incoming.messages[0].text,send.text);
   await ok(await request('/api/messages','POST',{action:'read',throughId:idMessage},cookie));
@@ -101,9 +103,9 @@ test('owner provisions restricted accounts; recovery revokes sessions and site c
   const unread=await ok(await request('/api/messages?unread=1','GET',undefined,teacherHeaders));
   assert.deepEqual(unread,{messages:1,threads:1});
   assert.equal((await request('/api/messages','POST',{action:'edit',id:idMessage,text:'Changed by the wrong sender'},cookie)).status,404);
-  await ok(await request('/api/messages','POST',{action:'edit',id:idMessage,studentId:'elena',text:'Updated message 😊'},teacherHeaders));
+  await ok(await request('/api/messages','POST',{action:'edit',id:idMessage,studentId:'elena',text:'Updated message 2.'},teacherHeaders));
   const edited=await ok(await request('/api/messages','GET',undefined,cookie));
-  assert.equal(edited.messages.find(message=>message.id===idMessage).text,'Updated message 😊');
+  assert.equal(edited.messages.find(message=>message.id===idMessage).text,'Updated message 2.');
   assert.ok(edited.messages.find(message=>message.id===idMessage).editedAt);
   const added=await mf.dispatchFetch(origin+'/api/classroom?library=1&upload=1',{method:'POST',headers:{
    ...teacherHeaders,Origin:origin,'X-File-Name':'practice.mp3','Content-Type':'application/octet-stream','Content-Length':'11',

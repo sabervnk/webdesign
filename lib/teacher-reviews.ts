@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import type {Student, Workspace} from './model.ts';
-import {richDelta} from './rich-text.ts';
+import {isPlainMessage,reviewTextLimit} from './plain-message.ts';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export type ReviewCourse = {
@@ -54,19 +54,27 @@ export function reviewCourses(workspace: Workspace, student: Student, today: str
  }).sort((a,b)=>b.end.localeCompare(a.end));
 }
 
-export function validReviewText(value: unknown): value is string {
- if (typeof value !== 'string' || value.length > 4000) return false;
- const ops = richDelta(value).ops;
- return ops.every(op => typeof op.insert === 'string') &&
-  ops.map(op => op.insert).join('').trim().length > 0;
+export function reviewSummary(workspace: Workspace, student: Student, today: string): ReviewCourse | undefined {
+ const courses = reviewCourses(workspace,student,today);
+ const latest = courses[0];
+ if (!latest) return;
+ return {...latest,id:"teacher-overview",start:courses.reduce((start,course)=>course.start<start?course.start:start,latest.start),
+  format:courses.every(course=>course.format===latest.format)?latest.format:"mixed",
+  minutes:courses.reduce((sum,course)=>sum+course.minutes,0),sessions:courses.reduce((sum,course)=>sum+course.sessions,0),
+  ongoing:courses.some(course=>course.ongoing)||(!student.suspended&&workspace.sessions.some(session=>
+   session.studentId===student.id&&session.status==="scheduled"&&!session.suspended&&!session.courseEnded&&session.date>=today))};
 }
 
-const rating=z.number().int().min(0).max(5);
+export function validReviewText(value: unknown): value is string {
+ return isPlainMessage(value,reviewTextLimit);
+}
+
+const rating=z.number().min(0).max(5).refine(value=>Math.abs(value*10-Math.round(value*10))<1e-8).transform(value=>Math.round(value*10)/10);
 const text=z.string().refine(validReviewText);
 const id=z.string().min(1).max(100);
 const revision=z.number().int().positive();
 export const reviewCommand=z.discriminatedUnion('action',[
- z.object({action:z.literal('create'),teacherId:id,courseId:id,rating,body:text}),
+ z.object({action:z.literal('create'),teacherId:id,rating,body:text}),
  z.object({action:z.literal('edit'),id,revision,rating,body:text}),
  z.object({action:z.literal('toggle'),id,revision,active:z.boolean()}),
  z.object({action:z.literal('delete'),id,revision}),

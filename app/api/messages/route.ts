@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {plainMessageError} from '@/lib/plain-message';
 import {database} from '@/db/storage';
 import {json,payload,validOrigin} from '@/lib/server/access';
 import {messageScope} from '@/lib/server/messages';
@@ -64,7 +65,7 @@ export async function POST(r:Request){
  if(!validOrigin(r))return json({},403);
  try{
   const input=messageAction.safeParse(await payload(r,24000));
-  if(!input.success)return json({error:'Invalid message.'},400);
+  if(!input.success)return json({error:plainMessageError},400);
   const b=input.data,scope=await messageScope(r,b.studentId,b.teacherId),db=database(),{u,teacherId,studentId}=scope;
   if(!studentId)return json({},400);
   const now=new Date().toISOString();

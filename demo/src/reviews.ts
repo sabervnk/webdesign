@@ -1,4 +1,4 @@
-import {reviewCourses,reviewCommand,type TeacherReview} from '@/lib/teacher-reviews';
+import {reviewSummary,reviewCommand,type TeacherReview} from '@/lib/teacher-reviews';
 import {tehranDay} from '@/lib/session-policy';
 import type {BlobStore,DemoState} from './runtime';
 
@@ -27,47 +27,49 @@ const sampleReplies=[
 ];
 const choose=<T,>(items:readonly T[])=>items[Math.floor(Math.random()*items.length)];
 
+const teacherFeedback:Record<string,readonly string[]>={
+ 'sample-sara':['گفت‌وگو دربارهٔ موقعیت‌های سفر کمک کرد در فرودگاه سؤال‌هایم را راحت‌تر بپرسم. هنوز روی درک جواب‌های سریع تمرین می‌کنیم.','بعد از هر مکالمه چند جمله از حرف‌های خودم را اصلاح می‌کردیم. این روش خیلی بیشتر از حفظ کردن قواعد به من کمک کرد.','تمرین تماس تلفنی کاربردی بود. برای بعضی فایل‌های شنیداری به فرصت بیشتری برای مرور نیاز داشتم.'],
+ 'sample-arman':['جای فعل را با ساختن جمله دربارهٔ برنامهٔ روزم تمرین کردیم. حالا موقع صحبت کمتر وسط جمله مکث می‌کنم.','توضیح تفاوت حالت‌های دستوری روشن بود. اگر برای تکلیف‌ها دو نمونهٔ حل‌شده داشتیم، مرور در خانه آسان‌تر می‌شد.','کارت‌های واژگان برای مرور مفید بودند. سرعت بخش شنیداری بعضی روزها برای سطح من زیاد بود.'],
+ 'sample-leila':['گفت‌وگوهای کوتاه از سفارش در کافه شروع شد. کم‌کم تلفظ و پرسیدن سؤال برایم راحت‌تر شد.','بازخورد دقیق دربارهٔ تلفظ واکه‌ها باعث شد تفاوتشان را بشنوم. فایل‌های کوتاه تمرین را چند بار در هفته گوش می‌دادم.','تمرین خواندن متن‌های کوتاه را دوست داشتم. اگر جلسه‌ها کمی بیشتر برای مکالمه وقت داشتند، از کلاس استفادهٔ بیشتری می‌کردم.'],
+};
 function seedReviews(state:ReviewState):StoredReview[]{
  const reviews=state.teacherReviews??(state.teacherReviews=[]);
- if(state.teacherReviewSeedVersion===2)return reviews;
+ if(state.teacherReviewSeedVersion===3)return reviews;
+ // Replace the original untouched fixtures once and keep all learner-written reviews.
+ for(let index=reviews.length-1;index>=0;index--){
+  const row=reviews[index];
+  if(row.revision===1&&(row.id.startsWith("demo-review:")||row.studentId.startsWith("demo-review-author-")))reviews.splice(index,1);
+ }
  const today=tehranDay(),now=Date.now();
  for(const [teacherIndex,teacher] of state.teachers.filter(item=>item.sample&&item.published).entries()){
   const workplace=state.workspaces[teacher.id]?.data;
   if(!workplace)continue;
-  const baseline=[5,4,3][teacherIndex%3];
-  const add=(student:typeof workplace.students[number],course:TeacherReview['course'],index:number,extra?:'hidden'|'pending')=>{
+  const marks=[[4.9,4.7,4.1,4.4,3.1],[4.6,3.9,3.2,4.2,2.8],[5,4.9,4.4,4.2,3.3]][teacherIndex%3];
+  const add=(student:typeof workplace.students[number],course:TeacherReview['course'],index:number)=>{
    const linkedAccount=state.accounts.find(account=>account.role==='student'&&account.teacher_id===teacher.id&&account.student_id===student.id);
    const id=['demo-review',teacher.id,student.id,course.id].join(':');
-   if(reviews.some(row=>row.id===id||(row.teacherId===teacher.id&&row.course.id===course.id&&
+   if(reviews.some(row=>row.id===id||(row.teacherId===teacher.id&&
     (row.studentId===linkedAccount?.id||row.studentName===student.name))))return;
    const author=linkedAccount?.id??'sample-learner:'+teacher.id+':'+student.id;
-   const rating=index===0?baseline:Math.max(2,baseline-Math.floor(Math.random()*2));
-   const status=extra==='pending'||index===3?'pending':index===4?'rejected':'approved';
+   const rating=marks[index];
+   const status=index===3?'pending':index===4?'rejected':'approved';
    const format=student.gender==='male'?'man':student.gender==='female'?'woman':'neutral';
-   const reply=status==='approved'&&!extra&&(index===0||index===2)?choose(sampleReplies):undefined;
+   const reply=status==='approved'&&(index===0||index===2)?choose(sampleReplies):undefined;
    const courseEnd=Date.parse(course.end+'T12:00:00Z');
    const recent=now-(index+Math.random())*86400000;
    reviews.push({
     id,studentId:author,teacherId:teacher.id,teacherName:teacher.name,studentName:student.name,
-    course,rating,revision:1,body:choose(sampleFeedback[rating]),created:new Date(Math.min(now,Math.max(courseEnd,recent))).toISOString(),
-    status,active:extra!=='hidden',edited:extra==='hidden',samplePhoto:'/images/avatar-'+format+'.webp',
+    course,rating,revision:1,body:teacherFeedback[teacher.id]?.[index]??choose(sampleFeedback[Math.min(5,Math.round(rating))]),created:new Date(Math.min(now,Math.max(courseEnd,recent))).toISOString(),
+    status,active:true,samplePhoto:'/images/avatar-'+format+'.webp',
     ...(reply?{reply,replyStatus:index===2?'pending':'approved'}:{}),
    });
   };
   for(const [index,student] of workplace.students.slice(0,5).entries()){
-   const courses=reviewCourses(workplace,student,today);
-   const first=courses.find(course=>course.ongoing===((index%2)===0))??courses[0];
-   if(!first)continue;
-   const hasUpcoming=workplace.sessions.some(session=>session.studentId===student.id&&session.status==='scheduled'&&!session.suspended&&session.date>=today);
-   add(student,{...first,ongoing:first.ongoing||(index%2===0&&hasUpcoming)},index);
-   if(index===0&&state.accounts.some(account=>account.id==='demo-student'&&account.teacher_id===teacher.id)){
-    const remaining=courses.filter(course=>course.id!==first.id);
-    if(remaining.length>=2)add(student,remaining[0],index,'hidden');
-    if(remaining.length>=3)add(student,remaining[1],index,'pending');
-   }
+   const course=reviewSummary(workplace,student,today);
+   if(course)add(student,course,index);
   }
  }
- state.teacherReviewSeedVersion=2;
+ state.teacherReviewSeedVersion=3;
  return reviews.sort((a,b)=>b.created.localeCompare(a.created));
 }
 function asResponse(row:StoredReview,mode:string,hasPhoto:boolean){
@@ -87,7 +89,7 @@ export async function demoTeacherReviews(request:Request,state:ReviewState,accou
  const owner=account&&!account.must_change?account:null;
  const teacher=state.teachers.find(item=>item.id===owner?.teacher_id&&item.published);
  const workspace=teacher&&state.workspaces[teacher.id]?.data,user=workspace?.students.find(student=>student.id===owner?.student_id);
- const courses=workspace&&user?reviewCourses(workspace,user,tehranDay()):[];
+ const course=workspace&&user?reviewSummary(workspace,user,tehranDay()):undefined;
  const rows=(values:StoredReview[])=>values.map(review=>asResponse(review,mode,!!state.studentAvatars?.[review.studentId]));
  if(request.method==='GET'){
   const photo=url.searchParams.get('photo');
@@ -109,7 +111,7 @@ export async function demoTeacherReviews(request:Request,state:ReviewState,accou
    Number(b.status==='pending'||b.replyStatus==='pending')-Number(a.status==='pending'||a.replyStatus==='pending')))});
   if(mode==='teacher'&&owner?.role==='teacher')return respond({reviews:rows(reviews.filter(row=>row.status==='approved'&&row.active&&row.teacherId===owner.id))});
   if(mode==='student'&&owner?.role==='student')return respond({reviews:rows(reviews.filter(row=>row.studentId===owner.id)),
-   courses:teacher&&(!teacherId||teacherId===teacher.id)?courses.filter(course=>!reviews.some(row=>row.studentId===owner.id&&row.teacherId===teacher.id&&row.course.id===course.id)):[],
+   courses:course&&teacher&&(!teacherId||teacherId===teacher.id)&&!reviews.some(row=>row.studentId===owner.id&&row.teacherId===teacher.id)?[course]:[],
    teacherId:teacher?.id??null});
   return forbidden();
  }
@@ -119,9 +121,8 @@ export async function demoTeacherReviews(request:Request,state:ReviewState,accou
  const body=parsed.data;
  if(body.action==='create'){
   if(owner.role!=='student'||!teacher||!user||teacher.id!==body.teacherId)return forbidden();
-  const course=courses.find(item=>item.id===body.courseId);
   if(!course)return respond({error:'کلاس، متن و امتیاز را بررسی کنید.'},400);
-  if(reviews.some(row=>row.studentId===owner.id&&row.teacherId===teacher.id&&row.course.id===course.id))return respond({error:'برای این کلاس قبلاً نظر ثبت شده است.'},409);
+  if(reviews.some(row=>row.studentId===owner.id&&row.teacherId===teacher.id))return respond({error:'برای این معلم قبلاً نظر ثبت شده است.'},409);
   reviews.unshift({id:crypto.randomUUID(),studentId:owner.id,teacherId:teacher.id,teacherName:teacher.name,studentName:user.name,course,
    rating:body.rating,body:body.body.trim(),active:true,status:'pending',created:new Date().toISOString(),revision:1});
   return respond({ok:true},201);

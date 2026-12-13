@@ -1,5 +1,6 @@
 import {bookingSlotSchema,type BookingSlot} from './booking-request.ts';
 import {z} from 'zod';
+import {isPlainMessage,plainMessageError} from './plain-message.ts';
 import {validMoney,type Currency} from './model.ts';
 import {languageCodes,contentLanguageCodes,englishVarieties} from './teaching-languages.ts';
 export {languageCodes,contentLanguageCodes,languages} from './teaching-languages.ts';
@@ -43,7 +44,7 @@ export const articleSchema=z.object({title:z.string().trim().min(3).max(180),exc
 type ParsedArticle=z.infer<typeof articleSchema>;
 export type ArticleInput=Omit<ParsedArticle,'coverImage'|'coverAlt'|'tags'|'mediaIds'>&Partial<Pick<ParsedArticle,'coverImage'|'coverAlt'|'tags'|'mediaIds'>>;
 export type Article=ArticleInput&{id:string,teacherId:string,createdAt:string,updatedAt:string,version:number,readingMinutes?:number,sample?:boolean};
-export const inquirySchema=z.object({id:z.string().uuid(),kind:z.enum(['class','contact']),teacherId:z.string().max(100).default(''),teacherVersion:z.number().int().positive().optional(),offerId:z.string().max(100).default(''),name:z.string().trim().min(2).max(100),email:z.string().trim().email().max(200),phone:z.string().trim().max(30).default('').transform(v=>v.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?1776:1632))).replace(/[\s()-]/g,'')),language:z.string().max(10).default(''),format:z.enum(['online','in-person','']).default(''),message:z.string().trim().min(5).max(4000),website:z.string().max(100).default(''),schedule:bookingSlotSchema.optional()}).superRefine((p,c)=>{if(p.kind==='class'&&!/^\+?\d{8,15}$/.test(p.phone))c.addIssue({code:'custom',path:['phone'],message:'شماره تماس معتبر برای درخواست کلاس الزامی است. / A valid phone number is required.'})});
+export const inquirySchema=z.object({id:z.string().uuid(),kind:z.enum(['class','contact']),teacherId:z.string().max(100).default(''),teacherVersion:z.number().int().positive().optional(),offerId:z.string().max(100).default(''),name:z.string().trim().min(2).max(100),email:z.string().trim().email().max(200),phone:z.string().trim().max(30).default('').transform(v=>v.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)-(d>='۰'?1776:1632))).replace(/[\s()-]/g,'')),language:z.string().max(10).default(''),format:z.enum(['online','in-person','']).default(''),message:z.string().trim().min(5).max(4000).refine(value=>isPlainMessage(value,4000),plainMessageError),website:z.string().max(100).default(''),schedule:bookingSlotSchema.optional()}).superRefine((p,c)=>{if(p.kind==='class'&&!/^\+?\d{8,15}$/.test(p.phone))c.addIssue({code:'custom',path:['phone'],message:'شماره تماس معتبر برای درخواست کلاس الزامی است. / A valid phone number is required.'})});
 export function sameInquiry(saved:Record<string,unknown>,draft:object){
  return Object.entries(draft).every(([key,value])=>JSON.stringify(key==='offerId'?(saved[key]??''):saved[key])===JSON.stringify(value));
 }
@@ -83,11 +84,12 @@ export function offerFor(p:PublicProfileInput,language:string,format:string,id?:
  return id?rows.find(o=>o.id===id):rows.length===1?rows[0]:undefined;
 }
 export function matchesTeacher(t:Teacher,filters:OfferFilters&{query?:string,city?:string}){
- const q=(filters.query||'').trim().toLowerCase();
- return (t.directoryOnly?(!q||t.name.toLowerCase().includes(q))&&(!filters.language||filters.language==='all')&&(!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city:(!q||(t.name+' '+t.headline+' '+portfolioItems(t,'specialties').join(' ')).toLowerCase().includes(q))&&
+ const searchKey=(text:string)=>text.normalize('NFKD').toLowerCase().replace(/\p{M}/gu,'').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c\u200d]+/g,'');
+ const q=searchKey(filters.query??'');
+ return (t.directoryOnly?(!q||searchKey(t.name).includes(q))&&(!filters.language||filters.language==='all')&&(!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city:(!q||searchKey(t.name+' '+t.headline+' '+portfolioItems(t,'specialties').join(' ')).includes(q))&&
   (classOffers(t,filters).length>0||
    ((!filters.format||filters.format==='all')&&(!filters.currency||filters.currency==='all')&&!filters.city&&
-    (!filters.language||filters.language==='all'||teachingLanguages(t).some(language=>language===filters.language))))&&(!filters.city||t.city.toLowerCase().includes(filters.city.toLowerCase())));
+    (!filters.language||filters.language==='all'||teachingLanguages(t).some(language=>language===filters.language))))&&(!filters.city||searchKey(t.city).includes(searchKey(filters.city))));
 }
 const localeKey=(locale:string)=>locale.toLowerCase().split(/[-_]/)[0] as ContentLocale;
 export function localizeTeacher<T extends PublicProfileInput>(p:T,locale:string):T{

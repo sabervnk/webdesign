@@ -56,8 +56,7 @@ export function SearchableSelect({options,value,onValueChange,onSearch,id,label,
   <Combobox.Portal container={container}>
    <Combobox.Positioner align="start" positionMethod="fixed" sideOffset={6} className="searchable-select-positioner"
     dir={dir??(english?'ltr':'rtl')}>
-    <Combobox.Popup className="searchable-select-popup" aria-label={label??searchLabel}
-     onKeyDown={event=>{if(event.key==='Enter')event.preventDefault()}}>
+    <Combobox.Popup className="searchable-select-popup" aria-label={label??searchLabel}>
      <Combobox.Input placeholder={searchLabel+'…'} aria-label={searchLabel} autoComplete="off"
       dir="auto" className="searchable-select-query" data-no-translate/>
      <Combobox.Empty className="searchable-select-empty">{english?'No matching options':'گزینه‌ای پیدا نشد'}</Combobox.Empty>
