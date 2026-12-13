@@ -27,7 +27,7 @@ await writeFile(demoHtmlPath, homeHtml);
 // Recover visitors following the old permanent redirect using a normal static response.
 await writeFile(path.join(root, 'dist', 'classer-internal.html'), homeHtml);
 // Serve fixed routes as Pages static assets. Dynamic routes use the native SPA fallback.
-for (const route of ['teachers', 'blog', 'contact', 'signin', 'dashboard', 'students', 'schedule', 'class-materials', 'finance', 'messages', 'studio', 'journal', 'admin', 'student']) {
+for (const route of ['teachers', 'blog', 'contact', 'signin', 'dashboard', 'students', 'schedule', 'class-materials', 'finance', 'messages', 'reviews', 'studio', 'journal', 'admin', 'student']) {
   await writeFile(path.join(root, 'dist', route + '.html'), addSourceNote(true));
 }
 await build({...common,plugins:[guard],build:{...common.build,emptyOutDir:false,lib:{entry:path.join(root,'src/worker.ts'),formats:['es'],fileName:()=> 'demo-worker.js'},rollupOptions:{output:{inlineDynamicImports:true}}}});

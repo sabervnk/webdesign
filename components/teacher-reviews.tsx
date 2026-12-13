@@ -152,7 +152,7 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
   {message&&<p role={error?'alert':'status'} className="review-feedback">{message}</p>}
   {mode==='public'&&!!options?.courses?.length&&teacherId&&<Composer key={teacherId+'-'+revision} lang={lang} action="create"
    courses={options.courses} busy={busy} onSave={fields=>void write({...fields,teacherId})}/>}
-  {mode==='public'&&data?.canManage&&<Link className="btn" href="/studio?tab=reviews">{t('مدیریت نظرات در پنل معلم','Manage reviews in teacher panel')}</Link>}
+  {mode==='public'&&data?.canManage&&<Link className="btn" href="/reviews">{t('مدیریت نظرات در پنل معلم','Manage reviews in teacher panel')}</Link>}
   {mode==='student'&&data?.teacherId&&!!data.courses?.length&&<Link className="btn" href={'/teachers/'+encodeURIComponent(data.teacherId)+'#teacher-reviews'}>{t('ثبت نظر در پروفایل معلم','Review your teacher')}</Link>}
   {loadingError?<p role="alert">{t('دریافت نظرات ممکن نشد.','Could not load reviews.')} <button type="button" className="text-link" onClick={()=>refresh(value=>value+1)}>{t('تلاش دوباره','Retry')}</button></p>:
    !data?<p role="status">{t('در حال دریافت نظرات…','Loading reviews…')}</p>:

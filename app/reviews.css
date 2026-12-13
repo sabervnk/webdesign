@@ -79,6 +79,7 @@
 .review-edit-tag{display:inline-flex;width:fit-content;border-radius:6px;color:var(--foreground);background:var(--muted);padding:2px 7px}
 @media(max-width:520px){.review-composer-rating{grid-template-columns:minmax(0,1fr)}.review-composer-rating .review-rating{justify-self:start}.review-card-head>.review-rating{margin-inline-start:auto}}
 
-.review-studio-layout>.panel{align-self:stretch;inline-size:100%;max-inline-size:none}
-.review-studio-layout .teacher-reviews{margin-block:0}
+.teacher-reviews-page{max-inline-size:1120px;margin-inline:auto}
+.teacher-reviews-page>.panel{align-self:stretch;inline-size:100%;max-inline-size:none}
+.teacher-reviews-page .teacher-reviews{margin-block:0}
 .review-editor .plain-message-input{font-weight:400}
