@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {editCourse} from '../lib/class-course-edit.ts';
 import {classIsPaused} from '../lib/class-suspension.ts';
 import {paymentRequestText} from '../lib/payment-request.ts';
+import {isPlainMessage} from '../lib/plain-message.ts';
 import {sampleWorkspace, validateWorkspace, workspaceSchema} from '../lib/model.ts';
 
 function schedule(){
@@ -55,4 +56,5 @@ test('active payment templates insert each recipient’s details and inactive te
  assert.equal(paymentRequestText('en',values,{text:'{student}: {total} for {count} ({sessions})',enabled:true}),'Sara: 100 for 2 (Monday and Wednesday)');
  assert.equal(paymentRequestText('en',values,{text:'Custom',enabled:false}),paymentRequestText('en',values));
  assert.match(paymentRequestText('fa',values),/سلام Sara/);
+ assert.ok(isPlainMessage(paymentRequestText('fa',{student:'سارا',count:'۲',total:'۱۲۳٬۰۰۰ تومان',sessions:'۱۴۰۵/۰۹/۲۲ ۱۵:۳۰'}),4000));
 });

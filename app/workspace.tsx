@@ -506,7 +506,7 @@ function Finance({w,save,busy,studentId}:{w:Workspace,save:Save,busy:boolean,stu
   const list=labels.slice(0,50).join(lang==='fa'?'، ':', ')+(labels.length>50?' …':'');
   const total=formatTotals(items,lang);
   return {key:JSON.stringify([id,items.map(s=>s.id).sort(),total,lang]),studentId:id,studentName,total,count:items.length,
-   text:paymentRequestText(lang,{student:studentName,count:n(items.length),total,sessions:list})};
+   text:paymentRequestText(lang,{student:studentName,count:n(items.length),total:total.replaceAll(" + ",lang==="fa"?" و ":" and "),sessions:list})};
  });
  function chooseRecipient(id:string,checked:boolean){
   setRecipientIds(checked?[...recipientIds,id]:recipientIds.filter(item=>item!==id));
