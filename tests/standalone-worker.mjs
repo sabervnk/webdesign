@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 import {test} from 'node:test';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {authCaptcha} from './fixtures/captcha.mjs';
+import {sampleWorkspace} from '../lib/model.ts';
 import {hashPassword} from '../lib/server/password.ts';
 
 const durableObject = {className:'ClasserFiles',useSQLite:true};
@@ -52,6 +53,51 @@ test('standalone Worker uses local accounts and checks the configured origin',as
    assert.equal(overview.status,200);
    assert.equal((await overview.json()).superAdmin,superAdmin);
   }
+
+  const now=new Date(Date.now()-60_000);
+  const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+  const [date,time]=clock.format(now).split(' ');
+  const workspace=sampleWorkspace(date);
+  const [learner,other]=workspace.students;
+  const session={...workspace.sessions[0],id:'fixture-online',date,time,duration:60,studentId:learner.id,type:'online',status:'scheduled'};
+  workspace.demo=false;
+  workspace.sessions=[session];
+  const teacher='fixture-teacher';
+  const writeWorkspace=()=>db.prepare('INSERT INTO teacher_workspaces(owner_id,data,version,updated_at) VALUES(?,?,1,?) ON CONFLICT(owner_id) DO UPDATE SET data=excluded.data')
+   .bind(teacher,JSON.stringify(workspace),now.toISOString()).run();
+  await writeWorkspace();
+  async function loginCookie(id,role,studentId=null){
+   await db.prepare('INSERT INTO classer_accounts(id,username,name,email,role,password_hash,active,must_change,teacher_id,student_id,created_at) VALUES(?,?,?,?,?,?,1,0,?,?,?)')
+    .bind(id,id,id,id+'@example.com',role,hash,studentId?teacher:null,studentId,now.toISOString()).run();
+   const token=randomBytes(32).toString('hex');
+   await db.prepare('INSERT INTO classer_sessions VALUES(?,?,0,?)').bind(createHash('sha256').update(token).digest('hex'),id,Date.now()+3600_000).run();
+   return '__Host-classer_session='+token;
+  }
+  const teacherCookie=await loginCookie(teacher,'teacher');
+  const learnerCookie=await loginCookie('fixture-learner','student',learner.id);
+  const otherCookie=await loginCookie('fixture-other','student',other.id);
+  const online=origin+'/api/classroom/online?session='+session.id;
+  const get=cookie=>mf.dispatchFetch(online,{headers:cookie?{cookie}:{}});
+  const put=(cookie,url,requestOrigin=origin)=>mf.dispatchFetch(online,{method:'PUT',headers:{cookie,Origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify({url})});
+  assert.equal((await get()).status,403);
+  assert.equal((await put(learnerCookie,'abc-defg-hij')).status,403);
+  assert.equal((await put(teacherCookie,'abc-defg-hij','https://other.example')).status,403);
+  assert.equal((await put(teacherCookie,'https://meet.google.com.example/abc-defg-hij')).status,400);
+  assert.equal((await put(teacherCookie,'https://meet.google.com/abc-defg-hij?authuser=1')).status,200);
+  assert.equal((await get(otherCookie)).status,404);
+  const meeting=await get(learnerCookie);
+  assert.match(meeting.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await meeting.json(),{url:'https://meet.google.com/abc-defg-hij'});
+  const dashboard=await mf.dispatchFetch(origin+'/api/student',{headers:{cookie:learnerCookie}});
+  assert.doesNotMatch(await dashboard.text(),/meet\.google\.com/);
+  session.date='2099-01-01';
+  await writeWorkspace();
+  assert.equal((await get(learnerCookie)).status,403);
+  session.date='2000-01-01';
+  await writeWorkspace();
+  assert.equal((await get(learnerCookie)).status,403);
+  assert.equal((await put(teacherCookie,null)).status,200);
+  assert.deepEqual(await (await get(teacherCookie)).json(),{url:null});
 
   const namespace=await mf.getDurableObjectNamespace('CLASSER_FILES');
   const file=namespace.get(namespace.idFromName('fixture/test.bin'));

@@ -1,3 +1,5 @@
+import {classIsPaused} from '../../lib/class-suspension';
+import {normalizeMeetLink,onlineClassAvailable,onlineClassInProgress} from '../../lib/online-class';
 import {demoTeacherReviews} from './reviews';
 import {failedLoginThreshold,loginFailureWindow} from '../../lib/login-challenge';
 import {brandingError,brandingKeys,brandPalette,validColor,type BrandColorKey} from '../../lib/site-branding';
@@ -84,7 +86,7 @@ export function createState(){
  }));
  fillSampleProfiles(teachers,workspaces);
  const accounts:DemoAccount[]=[{id:'demo-admin',username:'admin',name:'مدیر نمونه',email:'admin@example.com',phone:'+989120000009',role:'admin',active:1,teacher_id:null,student_id:null,must_change:0},...teachers.map((t,i)=>({id:t.id,username:['teacher','arman','leila'][i],name:t.name,email:['teacher','arman','leila'][i]+'@example.com',phone:'+98912000000'+i,role:'teacher' as const,active:1,teacher_id:null,student_id:null,must_change:0})),{id:'demo-student',username:'student',name:workspaces[teachers[0].id].data.students[0].name,email:'elena@example.com',phone:'+989120000008',role:'student',active:1,teacher_id:teachers[0].id,student_id:'elena',must_change:0}];
- return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,
+ return {schema:1,sampleProfilesFilled:true,studentMaterialsSeeded:false,classroomSettings:{...defaultClassroomSettings},currentAccount:null as string|null,accounts,onlineClassLinks:{} as Record<string,string>,
   loginFailures:[] as {username:string;count:number;expires:number}[],studentPasswords:{} as Record<string,string>,studentAvatars:{} as Record<string,number>,
   studentContactDrafts:{} as Record<string,{challenge:string;field:'email'|'phone';value:string;expires:number;attempts:number}>,
   contactChanges:[] as StudentContactNotice[],workspaces,teachers,articles:clone(sampleArticles),requests:[] as Inquiry[],messages:[] as DemoMessage[],media:[] as DemoMedia[],videos:{} as Record<string,DemoVideo>,photoOwners:{} as Record<string,string>,values:{} as CopyValues,copyVersion:1,categories:['learning','conversation','exams','culture'],policies:Object.fromEntries(teachers.map(t=>[t.id,{percent:20,students:{},sessions:{},version:1}]))};
@@ -235,6 +237,27 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
  if(p==='/api/catalogue')return json(publicData(s));
  if(p==='/api/translate'){const texts=b.texts||b.chunks||[];return json({translations:Object.fromEntries(texts.map((text:string)=>[text,(dictionary as Record<string,string>)[text.trim()]||text]))})}
  const settings=s.classroomSettings??defaultClassroomSettings;
+ if(p==='/api/classroom/online'){
+  if(!a||a.role==='admin'||a.must_change)return json({},403);
+  if(method!=='GET'&&method!=='PUT')return json({},405);
+  if(method==='PUT'&&a.role!=='teacher')return json({},403);
+  const ownerId=a.role==='teacher'?a.id:a.teacher_id;
+  const workspace=ownerId?s.workspaces[ownerId]?.data:undefined;
+  const session=workspace?.sessions.find(item=>item.id===url.searchParams.get('session'));
+  const student=workspace?.students.find(item=>item.id===session?.studentId);
+  if(!ownerId||!session||!student||a.role==='student'&&a.student_id!==student.id||!onlineClassAvailable(session)||classIsPaused(session,student))return json({},404);
+  const links=s.onlineClassLinks??={};
+  const key=JSON.stringify([ownerId,session.id,session.studentId]);
+  if(method==='GET'){
+   if(a.role==='student'&&!onlineClassInProgress(session,Date.now()))return json({},403);
+   return json({url:normalizeMeetLink(links[key])});
+  }
+  const link=normalizeMeetLink(b.url);
+  if(b.url!==null&&!link)return json({},400);
+  if(link)links[key]=link;
+  else delete links[key];
+  return json({url:link});
+ }
  if(p==='/api/classroom/settings'){
   if(a?.role!=='admin')throw new DemoError('دسترسی ندارید.',403);
   if(method==='GET')return json(settings);

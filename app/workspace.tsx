@@ -1,4 +1,6 @@
 'use client';
+import {TeacherOnlineClass} from '@/components/online-class';
+import {onlineClassAvailable} from '@/lib/online-class';
 import {HoldConfirmButton} from '@/components/hold-confirm-button';
 import {switchTheme} from '@/lib/interface-motion';
 import {useCurrentTime} from '@/hooks/use-current-time';
@@ -153,6 +155,7 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
     <span>{t('زمان جلسه گذشته؛ وضعیت و یادداشت را بررسی کنید.','Class ended — review status and notes.')}</span></div>}
    {s.status!=='scheduled'&&<Status session={s}/>}
    <div className="session-row-actions">
+    {!paused&&onlineClassAvailable(s)&&<TeacherOnlineClass session={s} lang={lang} now={now??0}/>}
     {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌ها','Files')}</button>}
     <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15} aria-hidden="true"/></button>
    </div>
