@@ -958,6 +958,7 @@ test('all sample teachers have varied reviews derived from their roster and the 
  const dashboard=(await (await call(state,url+'?mode=student')).json());
  assert.ok(dashboard.reviews.some(row=>row.active&&row.status==='approved'));
  assert.equal(dashboard.reviews.length,1);
+ assert.equal(dashboard.reviews[0].replyLocked,false);
  assert.equal(dashboard.courses.length,0);
  const first=dashboard.reviews.find(row=>row.active&&row.status==='approved');
  await call(state,url,'POST',{action:'delete',id:first.id,revision:first.revision});

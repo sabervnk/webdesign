@@ -219,7 +219,9 @@ export default function TeacherWorkspace(){
  useEffect(()=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='fa'?'rtl':'ltr'},[lang]);
  const [filterPath,setFilterPath]=useState(path);
  if(filterPath!==path){setFilterPath(path);setSearch('');setLevel('all')}
- const pageTitle=(studentId?w.students.find(s=>s.id===studentId)?.name||t('پرونده','Profile'):labels[route]?t(labels[route][0],labels[route][1]):brand)+' | '+brand;
+ const searchParams=useSearchParams();
+ const namedRoute=route==='studio'&&searchParams.get('tab')==='reviews'?'reviews':route;
+ const pageTitle=(studentId?w.students.find(s=>s.id===studentId)?.name||t('پرونده','Profile'):labels[namedRoute]?t(labels[namedRoute][0],labels[namedRoute][1]):brand)+' | '+brand;
  useEffect(()=>{document.title=pageTitle},[pageTitle]);
  async function save(next:Workspace,message?:string,requireContact=false){if(busy||!loaded)return false;setBusy(true);try{validateWorkspace(next,w);const r=await fetch('/api/workspace',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({patch:workspacePatch(w,next),version,requireContact})});const j=await r.json() as {data:Workspace;version:number;error?:string};if(!r.ok)throw Error(j.error);setW(j.data);setVersion(j.version);if(message)toast.success(message);return true}catch(e){toast.error((e as Error).message,{duration:6500});return false}finally{setBusy(false)}}
  const addStudent=()=>setModal({type:'student'});const addSession=(student?:Student)=>{if(!w.students.length){toast(t('ابتدا یک زبان‌آموز اضافه کنید.','Add a student first.'));addStudent();return}if(student?.suspended||!w.students.some(s=>!s.suspended)){toast.error(t('برای ثبت کلاس، ابتدا یک زبان‌آموز را فعال کنید.','Reactivate a student before scheduling a class.'));return}setModal({type:'session',student})};
@@ -270,7 +272,7 @@ export default function TeacherWorkspace(){
   const timer=window.setTimeout(()=>void load(),0);
   return ()=>window.clearTimeout(timer);
  },[route,busy,activity,version]);
- const highlightedRequest=useSearchParams().get('request')??undefined;
+ const highlightedRequest=searchParams.get('request')??undefined;
  const [rosterDensity,setRosterDensity]=useViewDensity('roster');
  const pendingRequests=activity.count??(w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length;
  const tehranTime=now?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now):'00:00';
@@ -278,7 +280,7 @@ export default function TeacherWorkspace(){
   (s.date>today||(s.date===today&&s.time>=tehranTime))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]:undefined;
  const scheduledWeekStart=weekStart(selectedDay),scheduledWeekEnd=addDays(scheduledWeekStart,7);
  const scheduledWeekMinutes=route==='schedule'?w.sessions.reduce((total,s)=>s.date>=scheduledWeekStart&&s.date<scheduledWeekEnd&&s.status!=='cancelled'&&!pausedClass(s)?total+s.duration:total,0):0;
- const heading=student?student.name:(labels[route]?t(labels[route][0],labels[route][1]):t('صفحه پیدا نشد','Page not found'));
+ const heading=student?student.name:(labels[namedRoute]?t(labels[namedRoute][0],labels[namedRoute][1]):t('صفحه پیدا نشد','Page not found'));
  return <LocaleContext.Provider value={{now,today,lang,t,n,date}}><SidebarProvider style={{'--sidebar-width':'244px'} as React.CSSProperties} dir={lang==='fa'?'rtl':'ltr'}><SidebarNav route={route} w={w} lang={lang} isAdmin={isAdmin} account={account} unread={unread.threads} requests={Math.max(pendingRequests,requestUpdates.length)+pendingReferrals}/><div className="workspace teacher-workspace" data-page={route}>{busy&&<div className="loading-bar" role="status" aria-label={t('در حال ذخیره','Saving')}/>}
  <header className="topbar"><div className="crumb"><SidebarTrigger className="mobile-menu" aria-label={t('باز کردن منو','Open menu')}/><nav className="workspace-crumb-links" aria-label={t('مسیر صفحه','Breadcrumb')}>
   <Link href="/dashboard">{t('فضای کار معلم','Teacher workspace')}</Link>

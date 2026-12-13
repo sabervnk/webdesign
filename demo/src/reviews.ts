@@ -34,7 +34,7 @@ const teacherFeedback:Record<string,readonly string[]>={
 };
 function seedReviews(state:ReviewState):StoredReview[]{
  const reviews=state.teacherReviews??(state.teacherReviews=[]);
- if(state.teacherReviewSeedVersion===3)return reviews;
+ if(state.teacherReviewSeedVersion===4)return reviews;
  // Replace the original untouched fixtures once and keep all learner-written reviews.
  for(let index=reviews.length-1;index>=0;index--){
   const row=reviews[index];
@@ -54,7 +54,7 @@ function seedReviews(state:ReviewState):StoredReview[]{
    const rating=marks[index];
    const status=index===3?'pending':index===4?'rejected':'approved';
    const format=student.gender==='male'?'man':student.gender==='female'?'woman':'neutral';
-   const reply=status==='approved'&&(index===0||index===2)?choose(sampleReplies):undefined;
+   const reply=status==='approved'&&(index===1||index===2)?choose(sampleReplies):undefined;
    const courseEnd=Date.parse(course.end+'T12:00:00Z');
    const recent=now-(index+Math.random())*86400000;
    reviews.push({
@@ -71,7 +71,7 @@ function seedReviews(state:ReviewState):StoredReview[]{
    add(student,{...course,language:teacher.languages[0]??course.language,ongoing:index===1?false:course.ongoing},index);
   }
  }
- state.teacherReviewSeedVersion=3;
+ state.teacherReviewSeedVersion=4;
  return reviews.sort((a,b)=>b.created.localeCompare(a.created));
 }
 function asResponse(row:StoredReview,mode:string,hasPhoto:boolean){

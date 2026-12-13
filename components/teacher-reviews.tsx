@@ -37,7 +37,7 @@ export function ReviewStars({value,lang,onChange}:{value:number;lang:Lang;onChan
    onPointerCancel={()=>setPreview(null)} onPointerLeave={()=>setPreview(null)}>
    {[0,1,2,3,4].map(index=>{
     const fraction=Math.min(1,Math.max(0,rating-index));
-    const hidden=100-fraction*100;
+    const hidden=fraction===0?100:fraction===1?0:85-fraction*70;
     const clipPath=rtl?"inset(0 0 0 "+hidden+"%)":"inset(0 "+hidden+"% 0 0)";
     return <span className="review-star" key={index}><Star className="review-star-outline"/><Star className="review-star-fill" style={{clipPath}}/></span>;
    })}
@@ -145,7 +145,7 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
   mode==='admin'?t('تأیید نظرها و پاسخ‌ها','Moderate reviews and replies'):t('نظر زبان‌آموزان','Learner reviews');
  const average=reviews.length?reviews.reduce((sum,review)=>sum+review.rating,0)/reviews.length:0;
  return <section className={'teacher-reviews review-mode-'+mode} id="teacher-reviews" aria-label={title}>
-  <header className="review-section-head"><div><h2>{title}</h2>
+  <header className="review-section-head"><div>{mode!=="teacher"&&<h2>{title}</h2>}
    {(mode==='public'||mode==='teacher')&&reviews.length>0&&<p>{localizedNumber(average,lang)} {t('از ۵','out of 5')} · {localizedNumber(reviews.length,lang)} {t('نظر','reviews')}</p>}</div>
    {reviews.length>0&&<SearchInput value={search} onChange={event=>setSearch(event.target.value)} aria-label={t('جست‌وجو در نظرات','Search reviews')} placeholder={t('جست‌وجو در نظرات…','Search reviews…')}/>}
   </header>
