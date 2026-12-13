@@ -41,6 +41,7 @@ function DemoNavigation(){
   <span>نسخهٔ نمایشی · تغییرات فقط در این مرورگر ذخیره می‌شوند.</span>
   <nav className="classer-demo-actions" aria-label="بخش‌های نسخهٔ نمایشی">
    <Link href="/">خانهٔ دمو</Link>
+   <a href="https://classer-teacher-reviews.classer-bh0.pages.dev/teachers/sample-sara#teacher-reviews">پیش‌نمایش نظرات معلم‌ها</a>
    {demoRoles.map(([role,label])=><button key={role} type="button" disabled={busy} onClick={()=>void open('/__classer_demo__/role',role)}>{label}</button>)}
    <button type="button" disabled={busy} onClick={async()=>{if(await confirmAction('demoReset',{danger:true}))void open('/__classer_demo__/reset')}}>بازنشانی دمو</button>
    <a href={location.origin===classerProductionUrl?classerSitesUrl:classerProductionUrl}>سایت اصلی</a>
