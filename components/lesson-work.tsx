@@ -9,7 +9,7 @@ import {displayDate} from '@/lib/date-display';
 import type {Lesson,Plan,Template} from '@/demo/src/lessons';
 import './lesson-work.css';
 
-type Props={session:string;teacher?:boolean;lang:'fa'|'en';online?:boolean;label?:string};
+type Props={session:string;teacher?:boolean;lang:'fa'|'en';online?:boolean;label?:string;triggerClassName?:string};
 type ResponseData=Lesson&{templates:Template[]};
 const enabled=process.env.NEXT_PUBLIC_HOSTING_TARGET==='demo';
 const labels={goal:['هدف جلسه','Lesson goal'],venue:['نشانی کلاس حضوری','Class address'],summary:['خلاصهٔ مشترک جلسه','Shared class summary'],practice:['تمرین تا جلسهٔ بعد','Practice before next class'],feedback:['بازخورد معلم','Teacher feedback']} as const;
@@ -66,7 +66,7 @@ export function LessonWork(props:Props){
  const [open,setOpen]=useState(false);
  if(!enabled)return null;
  const fa=props.lang==='fa',title=props.label||(props.teacher?(fa?'برنامه و بازخورد جلسه':'Lesson plan and feedback'):(fa?'تمرین و خلاصهٔ جلسه':'Practice and class summary'));
- return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild><button type="button" className="btn compact">{title}</button></DialogTrigger><DialogContent className="lesson-dialog" dir={fa?'rtl':'ltr'} onInteractOutside={e=>e.preventDefault()}><DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{fa?'فضای مشترک معلم و شاگرد همین جلسه':'Shared with the learner and teacher of this session'}</DialogDescription></DialogHeader>{open&&<LessonForm {...props}/>}</DialogContent></Dialog>
+ return <Dialog open={open} onOpenChange={setOpen}><DialogTrigger asChild><button type="button" className={props.triggerClassName??"btn compact"}>{title}</button></DialogTrigger><DialogContent className="lesson-dialog" dir={fa?'rtl':'ltr'} onInteractOutside={e=>e.preventDefault()}><DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{fa?'فضای مشترک معلم و شاگرد همین جلسه':'Shared with the learner and teacher of this session'}</DialogDescription></DialogHeader>{open&&<LessonForm {...props}/>}</DialogContent></Dialog>
 }
 type Item=Pick<Plan,'goal'|'practice'|'skill'|'due'|'feedback'>&{student:string;name:string;session:string;date:string;attempts:number;reviewedAttempts:number};
 export function LessonQueue({lang,teacher=false,history=false}:{lang:'fa'|'en';teacher?:boolean;history?:boolean}){

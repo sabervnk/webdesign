@@ -323,7 +323,7 @@ export default function TeacherWorkspace(){
   </div>
   <div className="actions">
    {nextSession&&onlineClassAvailable(nextSession)&&<TeacherJoinClass key={nextSession.id} session={nextSession.id} lang={lang}/>}
-   {nextSession&&<LessonWork key={nextSession.id} session={nextSession.id} teacher lang={lang} online={nextSession.type==='online'} label={t('آماده‌سازی جلسه','Prepare lesson')}/>}
+   {nextSession&&<LessonWork key={nextSession.id} session={nextSession.id} teacher lang={lang} online={nextSession.type==='online'} label={t('آماده‌سازی جلسه','Prepare lesson')} triggerClassName="btn teacher-next-details"/>}
    {nextSession&&<button type="button" className="btn teacher-next-details" onClick={()=>editSession(nextSession)}>{t('جزئیات جلسه','Class details')}</button>}
    <Link className="btn teacher-next-calendar" href="/schedule">{t('تقویم کلاس‌ها','Class calendar')}<ChevronLeft aria-hidden="true"/></Link>
   </div>
