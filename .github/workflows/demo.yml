@@ -3,6 +3,8 @@ on:
   push:
     paths:
       - 'demo/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'app/**'
       - 'components/**'
       - 'lib/**'
@@ -11,6 +13,8 @@ on:
   pull_request:
     paths:
       - 'demo/**'
+      - 'package.json'
+      - 'package-lock.json'
       - 'app/**'
       - 'components/**'
       - 'lib/**'
@@ -23,6 +27,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --prefix demo
+      - name: Check demo dependencies for moderate or higher advisories
+        working-directory: demo
+        run: npm audit --audit-level=moderate
       - run: node demo/build.mjs --test
       - run: node --test demo/exact-demo.test.mjs
       - name: Verify the demo in Chromium

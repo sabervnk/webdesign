@@ -361,6 +361,14 @@ try{
    await editor.press('Control+a');
    await payment.getByRole('button',{name:'پررنگ‌کردن متن انتخاب‌شده',exact:true}).click();
    await editor.locator('strong').waitFor();
+   await editor.press('Control+a');
+   const copied=await editor.evaluate(element=>{
+    const clipboardData=new DataTransfer();
+    element.dispatchEvent(new ClipboardEvent('copy',{bubbles:true,cancelable:true,clipboardData}));
+    return {text:clipboardData.getData('text/plain'),html:clipboardData.getData('text/html')};
+   });
+   assert.equal(copied.text.trim(),'Sample balanced payment.');
+   assert.match(copied.html,/<strong>Sample balanced payment\.<\/strong>/);
    await page.getByRole('button',{name:'ارسال درخواست تسویه',exact:true}).click();
    const sent=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/messages'&&request.method()==='POST');
    await page.getByRole('button',{name:'تأیید و ارسال',exact:true}).click();
