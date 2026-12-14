@@ -1,10 +1,11 @@
 'use client';
 
 import {useEffect,useState,type PointerEvent} from 'react';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
+import {BlogContent} from '@/components/blog-content';
+import {isFormattedReview,reviewEditorText,reviewPayload} from '@/lib/chat-text';
 import Link from 'next/link';
 import {Check,Clock3,MessageSquare,Star} from 'lucide-react';
-import {richPlain} from '@/lib/rich-text';
 import {reviewTextLimit} from '@/lib/plain-message';
 import {ProfileAvatar} from './profile-avatar';
 import {SearchInput} from './search-input';
@@ -59,6 +60,10 @@ function statusLabel(status:string|undefined,lang:Lang){
  const t=tr(lang);
  return status==='approved'?t('تأیید شده','Approved'):status==='rejected'?t('رد شده','Rejected'):t('در انتظار تأیید','Awaiting approval');
 }
+function ReviewWriting({value}:{value:string}){
+ const text=reviewEditorText(value);
+ return <div className="review-body" dir="auto">{isFormattedReview(value)&&validReviewText(value)?<BlogContent content={text}/>:text}</div>;
+}
 function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;mode:Mode;children?:React.ReactNode}){
  const t=tr(lang),c=review.course;
  const format=c.format==='online'?t('آنلاین','Online'):c.format==='in-person'?t('حضوری','In person'):t('آنلاین و حضوری','Online and in person');
@@ -77,7 +82,7 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
    <span>{localizedNumber(c.sessions,lang)} {t('جلسه','sessions')}</span>{duration&&<span>{duration}</span>}
    <span>{displayDate(c.start,lang,{day:'numeric',month:'short'})}{c.start!==c.end?' – '+displayDate(c.end,lang,{day:'numeric',month:'short'}):''}</span>
   </div>
-  <div className="review-body" dir="auto">{validReviewText(review.body)?review.body:richPlain(review.body)}</div>
+  <ReviewWriting value={review.body}/>
   <div className="review-card-status">
    {review.edited&&<span className="review-edit-tag">{t('ویرایش شده','Edited')}</span>}
    {(mode==='student'||mode==='admin')&&<span>{statusLabel(review.status,lang)}{review.active===false?' · '+t('غیرفعال','Hidden'):''}</span>}
@@ -85,7 +90,7 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
   {review.reply&&<div className="review-reply"><div><MessageSquare size={16}/><strong>{t('پاسخ معلم','Teacher reply')}</strong>
    {review.replyEdited&&<small className="review-edit-tag">{t('ویرایش شده','Edited')}</small>}
    {review.replyStatus&&<small>{statusLabel(review.replyStatus,lang)}</small>}</div>
-   <p className="review-body" dir="auto">{validReviewText(review.reply)?review.reply:richPlain(review.reply)}</p>
+   <ReviewWriting value={review.reply}/>
   </div>}
   {children}
  </article>;
@@ -93,18 +98,22 @@ function ReviewCard({review,lang,mode,children}:{review:TeacherReview;lang:Lang;
 
 function Composer({lang,action,review,courses=[],busy,onSave,onCancel}:{lang:Lang;action:'create'|'edit'|'reply'|'editReply';review?:TeacherReview;courses?:ReviewCourse[];busy:boolean;onSave:(fields:Record<string,unknown>)=>void;onCancel?:()=>void}){
  const replying=action==="reply"||action==="editReply";
- const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==="edit"?(validReviewText(review?.body)?review.body:richPlain(review?.body??"")):action==="editReply"?richPlain(review?.reply??""):"");
+ const t=tr(lang),[rating,setRating]=useState(review?.rating??0),[body,setBody]=useState(action==="edit"?reviewEditorText(review?.body??""):action==="editReply"?reviewEditorText(review?.reply??""):"");
+ const payload=reviewPayload(body.trim(),reviewTextLimit);
  const [selected,setSelected]=useState(action!=="create");
  const label=action==='editReply'?t('ویرایش پاسخ','Edit reply'):replying?t('پاسخ به نظر','Reply to review'):action==='edit'?t('ویرایش نظر','Edit review'):t("تجربه‌ات با این معلم چطور بود؟","How was your experience with this teacher?");
- return <form className="review-composer" onSubmit={e=>{e.preventDefault();if(busy||!validReviewText(body)||(action==="create"&&(!courses.length||!selected)))return;onSave({action,body,...(!replying?{rating}:{}),...(action==='create'?{}:{id:review?.id,revision:review?.revision})})}}>
+ return <form className="review-composer" onSubmit={e=>{e.preventDefault();if(busy||!validReviewText(payload)||(action==="create"&&(!courses.length||!selected)))return;onSave({action,body:payload,...(!replying?{rating}:{}),...(action==='create'?{}:{id:review?.id,revision:review?.revision})})}}>
   <h3>{label}</h3>
   {!replying&&<div className="review-composer-rating"><strong>{t('امتیاز تو','Your rating')}</strong><ReviewStars value={rating} lang={lang} onChange={next=>{setRating(next);setSelected(true)}}/>{!selected&&<small className="review-rating-tip">{t("برای انتخاب امتیاز کلیک کن.","Click to select a rating.")}</small>}</div>}
-  <label className="review-editor"><span>{replying?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}</span><PlainTextEditor value={body} onChange={event=>setBody(event.target.value)} dir="auto" maxLength={reviewTextLimit} rows={5} required disabled={busy} data-validation-reason={body.trim()&&!validReviewText(body)?"format":undefined}/></label>
+  <div className="review-editor"><span>{replying?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}</span>
+   <RichTextEditor compact value={body} onChange={setBody} lang={lang} maxLength={reviewTextLimit} required disabled={busy}
+    label={replying?t("متن پاسخ","Reply text"):t("متن نظر","Review text")}/>
+  </div>
   <p>{action==='create'?t('پس از تأیید مدیر، نام، عکس پروفایل و مشخصات کلاس همراه نظر نمایش داده می‌شوند.','After approval, your name, profile photo, and class details appear with the review.'):
    action==='edit'?t('نظر ویرایش‌شده دوباره برای تأیید ارسال می‌شود. تا قبل از پاسخ معلم می‌توانید دوباره ویرایش کنید.','An edited review returns for approval. You can edit until the teacher replies.'):
    t('مدیر پاسخ را پیش از انتشار بررسی می‌کند.','An administrator reviews your reply before publication.')}</p>
   <div className="review-actions">{onCancel&&<button type="button" className="btn" onClick={onCancel}>{t('انصراف','Cancel')}</button>}
-   <button type="submit" className="btn primary" data-action="save" disabled={busy||!validReviewText(body)||(action==='create'&&(!courses.length||!selected))}>{t('ارسال برای تأیید','Send for approval')}</button></div>
+   <button type="submit" className="btn primary" data-action="save" disabled={busy||!validReviewText(payload)||(action==='create'&&(!courses.length||!selected))}>{t('ارسال برای تأیید','Send for approval')}</button></div>
  </form>;
 }
 
@@ -126,7 +135,7 @@ export function TeacherReviews({lang,mode,teacherId}:{lang:Lang;mode:Mode;teache
  },[mode,teacherId,revision]);
  const reviews=data?.reviews??emptyReviews;
  const query=search.trim().toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک');
- const visible=reviews.filter(review=>[review.studentName,review.teacherName,review.body,review.reply,courseTitle(review.course,lang)]
+ const visible=reviews.filter(review=>[review.studentName,review.teacherName,reviewEditorText(review.body),review.reply&&reviewEditorText(review.reply),courseTitle(review.course,lang)]
   .some(part=>part?.toLocaleLowerCase().replace(/[يى]/g,'ی').replace(/ك/g,'ک').includes(query)));
  const write=async(command:Record<string,unknown>)=>{
   if(busy)return;

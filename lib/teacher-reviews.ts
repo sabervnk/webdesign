@@ -1,6 +1,7 @@
 import {z} from 'zod';
 import type {Student, Workspace} from './model.ts';
-import {isPlainMessage,reviewTextLimit} from './plain-message.ts';
+import {reviewTextLimit} from './plain-message.ts';
+import {validReviewWriting} from './chat-text.ts';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export type ReviewCourse = {
@@ -68,7 +69,7 @@ export function reviewSummary(workspace: Workspace, student: Student, today: str
 }
 
 export function validReviewText(value: unknown): value is string {
- return isPlainMessage(value,reviewTextLimit);
+ return typeof value==='string'&&validReviewWriting(value,reviewTextLimit);
 }
 
 const rating=z.number().min(0).max(5).refine(value=>Math.abs(value*10-Math.round(value*10))<1e-8).transform(value=>Math.round(value*10)/10);

@@ -83,3 +83,7 @@
 .teacher-reviews-page>.panel{align-self:stretch;inline-size:100%;max-inline-size:none}
 .teacher-reviews-page .teacher-reviews{margin-block:0}
 .review-editor .plain-message-input{font-weight:400}
+
+.review-body .blog-rich-content{white-space:normal;font-size:inherit;line-height:inherit}
+.review-body .blog-rich-content>:first-child{margin-block-start:0}
+.review-body .blog-rich-content>:last-child{margin-block-end:0}

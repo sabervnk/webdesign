@@ -1,7 +1,7 @@
 'use client';
 import {useLayoutEffect,useEffectEvent,useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Bold,Italic,Link2,Smile} from 'lucide-react';
+import {Bold,Italic,Link2,Redo2,Smile,Undo2} from 'lucide-react';
 import type QuillType from 'quill';
 import type {Delta} from 'quill';
 import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
@@ -116,6 +116,10 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
      onClick={()=>formatSelection(format)}><Icon size={16} aria-hidden="true"/></button>)}
   </div>}</div>
   {ready&&emojiHost&&createPortal(<>
+   <button type="button" className="editor-emoji-toggle" disabled={disabled} aria-label={t('واگرد','Undo')} title={t('واگرد','Undo')}
+    onPointerDown={event=>event.preventDefault()} onClick={()=>quill.current?.history.undo()}><Undo2 size={16} aria-hidden="true"/></button>
+   <button type="button" className="editor-emoji-toggle" disabled={disabled} aria-label={t('انجام دوباره','Redo')} title={t('انجام دوباره','Redo')}
+    onPointerDown={event=>event.preventDefault()} onClick={()=>quill.current?.history.redo()}><Redo2 size={16} aria-hidden="true"/></button>
    <button type="button" className="editor-emoji-toggle" ref={emojiButton} disabled={disabled}
     aria-label={t('ایموجی','Emoji')} title={t('ایموجی','Emoji')} aria-controls={emojiId} aria-expanded={emojiOpen}
     onPointerDown={event=>{if(quill.current?.hasFocus())event.preventDefault()}}

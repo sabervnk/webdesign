@@ -873,7 +873,7 @@ test('teacher classroom activity combines updates, counts, and the workspace ver
 });
 
 test('review demo enforces shared class eligibility, moderation, edit locks and visibility',async()=>{
- const s=createState(),url='/api/teacher-reviews',teacher='sample-sara',marker='A student review for moderation';
+ const s=createState(),url='/api/teacher-reviews',teacher='sample-sara',marker='review-rich-v1\n**A student review for moderation**';
  const list=async query=>(await (await call(s,url+query)).json()).reviews;
  const send=command=>call(s,url,'POST',command);
  const published=await list('?teacher='+teacher);
@@ -906,12 +906,12 @@ test('review demo enforces shared class eligibility, moderation, edit locks and 
  assert.equal((await command('moderate',{target:'review',approve:true})).status,200);
  s.currentAccount=teacher;
  row=(await list('?mode=teacher')).find(item=>item.body===marker);
- assert.equal((await command('reply',{body:'Thanks for the feedback.'})).status,200);
+ assert.equal((await command('reply',{body:'review-rich-v1\n*Thanks for the feedback.*'})).status,200);
  assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,undefined);
  s.currentAccount='demo-admin';
  row=(await list('?mode=admin')).find(item=>item.id===row.id);
  assert.equal((await command('moderate',{target:'reply',approve:true})).status,200);
- assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,'Thanks for the feedback.');
+ assert.equal((await list('?teacher='+teacher)).find(item=>item.id===row.id).reply,'review-rich-v1\n*Thanks for the feedback.*');
  s.currentAccount='demo-student';
  row=(await list('?mode=student')).find(item=>item.id===row.id);
  assert.equal(row.replyLocked,true);
