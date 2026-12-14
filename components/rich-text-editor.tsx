@@ -19,7 +19,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
  const install=useEffectEvent(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
- import('quill').then(({default:Quill,Delta})=>{if(!alive)return;
+ Promise.all([import('quill'),import('dompurify')]).then(([{default:Quill,Delta},{default:purifier}])=>{if(!alive)return;
  if(!Quill.imports['formats/lessonImage']){
  const Block=Quill.import('blots/block/embed') as typeof import('quill/blots/block')['BlockEmbed'];
  class LessonImage extends Block{static blotName='lessonImage';static tagName='IMG';static create(v:MediaValue){const node=super.create() as HTMLImageElement;node.src=safeLink(v?.src)??'';node.alt=v?.caption??'';return node}static value(node:HTMLImageElement){return {src:node.getAttribute('src')??'',caption:node.alt}}}
@@ -30,6 +30,10 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  wrapper.replaceChildren();const editor=document.createElement('div');wrapper.appendChild(editor);
  const toolbar=[['bold','italic'],[{header:[2,false]}],[{list:'ordered'},{list:'bullet'}],['blockquote','link'],['clean'],...(media.current?[['lessonImage','lessonVideo']]:[])];
  const q=new Quill(editor,{theme:'snow',bounds:wrapper,readOnly:disabled,placeholder:placeholder??t('اینجا بنویسید…','Write here…'),formats:['bold','italic','header','list','blockquote','link','lessonImage','lessonVideo'],modules:{toolbar:{container:toolbar,handlers:{lessonImage:()=>media.current?.(),lessonVideo:()=>media.current?.()}},history:{userOnly:true}}});
+ // Quill also exports HTML when copying or cutting. Sanitize before it leaves the editor.
+ const exportHtml=q.getSemanticHTML.bind(q);
+ q.getSemanticHTML=(index?:number|{index:number;length:number},length?:number)=>purifier.sanitize(
+  typeof index==='object'?exportHtml(index):exportHtml(index,length),{USE_PROFILES:{html:true},FORBID_ATTR:['style']});
  quill.current=q;q.root.dir='auto';q.root.setAttribute('aria-label',label??t('ویرایشگر متن','Text editor'));q.root.setAttribute('aria-required',String(required));if(id)q.root.id=id;
  q.setContents(new Delta(richDelta(latest.current).ops),'silent');last.current=latest.current;
  q.on('text-change',(_delta,_old,source)=>{if(source!=='user')return;const next=richStorage(q.getContents());if(next.length>maxLength){q.setContents(new Delta(richDelta(last.current).ops),'silent');setError(t('متن از حد مجاز طولانی‌تر است.','Text exceeds the allowed length.'));return}last.current=next;setError('');change.current(next)});

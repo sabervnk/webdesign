@@ -1,8 +1,8 @@
 import vinext from "vinext";
 import { defineConfig } from "vite";
-import hostingConfig from "./.openai/hosting.json";
-import { sites } from "./build/sites-vite-plugin";
-import { cloudflareWorkerConfig } from "./build/cloudflare-worker-config";
+import hostingConfig from "./.openai/hosting.json" with { type: "json" };
+import { sites } from "./build/sites-vite-plugin.ts";
+import { cloudflareWorkerConfig } from "./build/cloudflare-worker-config.ts";
 
 const CLASSER_DATABASE_ID =
   "d9eb9908-f023-482b-a6e2-3e0d288fe6f8";
