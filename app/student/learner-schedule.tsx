@@ -1,4 +1,6 @@
 'use client';
+import {BlogContent} from '@/components/blog-content';
+
 import {LessonWork} from '@/components/lesson-work';
 
 import {LearnerOnlineClass} from '@/components/online-class';
@@ -50,7 +52,7 @@ export function LearnerSessionCard({session,calendar,showDate=false,onChange,lan
    <span className="learner-session-hours"><bdi dir="ltr">{localTime(session.time,lang)} – {localTime(endTime(session),lang)}</bdi></span>
    <span>{t('مدت','Duration')} {digits.format(session.duration)} {t('دقیقه','min')}</span>
   </div>
-  {session.goal&&<strong dir="auto">{session.goal}</strong>}
+  {session.goal&&<BlogContent content={session.goal} allowMedia={false}/>}
   {onlineClassAvailable(session)&&<LearnerOnlineClass url={session.meetUrl} lang={lang}/>}
   {!online&&session.venue&&<a className="btn compact" href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(session.venue)} target="_blank" rel="noopener noreferrer"><MapPin size={15}/>{session.venue} · {t('نمایش روی نقشه','View map')}</a>}
   <footer>
@@ -59,7 +61,7 @@ export function LearnerSessionCard({session,calendar,showDate=false,onChange,lan
    <Link className="btn compact" href={'/student?view=files&session='+encodeURIComponent(session.id)}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌های جلسه','Session files')}</Link>
   </footer>
   {session.status!=='cancelled'&&<LessonWork session={session.id} lang={lang} online={online}/>}
-  {session.cancellationNote&&<p className="small muted" dir="auto">{t('دلیل لغو','Cancellation reason')} · {session.cancellationNote}</p>}
+  {session.cancellationNote&&<div className="small muted">{t('دلیل لغو','Cancellation reason')}<BlogContent content={session.cancellationNote} allowMedia={false}/></div>}
   {onChange&&<StudentCancelClass session={session} id={session.id} onComplete={onChange} lang={lang}/>}
  </article>;
 }

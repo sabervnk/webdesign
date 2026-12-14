@@ -1,6 +1,8 @@
 'use client';
+import {BlogContent} from '@/components/blog-content';
+
 import {useCurrentTime} from '@/hooks/use-current-time';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
 import {FileText,CalendarPlus,ChevronDown} from 'lucide-react';
 import {ClassroomProposalFields,type ProposalTime} from './classroom-proposal-fields';
@@ -190,7 +192,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      </p>
      <ClassTimeFields id="request" hour={draft.hour} minute={draft.minute} dh={draft.dh} dm={draft.dm} lang={lang}
       onStart={(hour,minute)=>setDraft({...draft,hour,minute})} onDuration={(dh,dm)=>setDraft({...draft,dh,dm})}/>
-     <label className="field">{t('توضیح درخواست','Request details')}<PlainTextEditor value={draft.note} maxLength={1200} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+     <label className="field">{t('توضیح درخواست','Request details')}<RichTextEditor compact lang={lang} label={t("توضیح درخواست","Request details")} value={draft.note} maxLength={1200} onChange={note=>setDraft({...draft,note})}/></label>
      <div className="actions"><button type="submit" className="btn primary" disabled={busy||!data.settings.requests||!!(pricing&&!baseRate)}>{draft.revision?t('ذخیره و ارسال تغییرات','Save and send changes'):t('ارسال برای معلم','Send to teacher')}</button><button type="button" className="btn" onClick={()=>setDraft(null)}>{t('انصراف','Cancel')}</button></div>
     </form>}
     {!requestId&&<div className="actions classroom-tabs classroom-request-group" role="group" aria-label={t('وضعیت درخواست‌ها','Request status')}>
@@ -223,7 +225,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
      </button>:!requestId&&<header><strong>{date(schedule.date)} · <bdi>{schedule.time}</bdi></strong><span className="badge">{status}{item.hidden?' · '+t('پنهان','Hidden'):''}</span></header>}
      <div className="classroom-request-details" id={'request-details-'+item.id} hidden={!isExpanded}>
      {!requestId&&<><p>{schedule.duration} {t('دقیقه','minutes')} · {schedule.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</p>
-     {item.note&&<p dir="auto">{item.note}</p>}</>}
+     {item.note&&<BlogContent content={item.note} allowMedia={false}/>}</>}
      {update&&<div className="actions"><span className="badge request-update-badge">{t('به‌روزرسانی جدید','New update')}</span>
       <button type="button" className="btn compact" disabled={busy} onClick={()=>void act({action:'markRequestSeen',id:item.id,revision:update.revision})}>{t('خوانده شد','Mark as read')}</button></div>}
      {requestId&&accepted&&<p className="classroom-proposed-time">{t('شاگرد زمان پیشنهادی را پذیرفته است. برای ثبت کلاس تأیید نهایی کنید.','The student has accepted the proposed slot. Confirm to schedule the class.')}</p>}
@@ -234,14 +236,14 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
       <span>{date(proposal.date)} · <bdi dir="ltr">{proposal.time}</bdi></span>
       {lastResponse?.quote&&<span>{t('هزینهٔ زمان پیشنهادی','Proposed fee')} · {formatMoney(lastResponse.quote.rate,lastResponse.quote.currency,lang)}</span>}
      </div>}
-     {item.status==='rejected'&&lastResponse?.note&&<p className="status-help" dir="auto">{t('پاسخ معلم','Teacher response')} · {lastResponse.note}</p>}
+     {item.status==='rejected'&&lastResponse?.note&&<div className="status-help"><strong>{t('پاسخ معلم','Teacher response')}</strong><BlogContent content={lastResponse.note} allowMedia={false}/></div>}
      {session?<p>{t('شهریهٔ جلسه','Class fee')} · {formatMoney(session.rate,session.currency,lang)}</p>:item.status==='approved'&&approvedFee&&<p>{t('شهریهٔ تأییدشده','Approved fee')} · {formatMoney(approvedFee.rate,approvedFee.currency,lang)}</p>}
      <details><summary>{t('تاریخچه','History')}</summary><ul>{item.events.map((event,i)=><li key={i}>
       {event.proposal?t('پیشنهاد زمان','Time proposed'):actions[event.action]?t(...actions[event.action]):event.action} · {date(event.at)}
       {event.proposal&&<p>{date(event.proposal.date)} · <bdi dir="ltr">{event.proposal.time}</bdi></p>}
-      {['rejected','responseEdited','cancelled'].includes(event.action)&&event.note&&<p dir="auto">{event.note}</p>}
+      {['rejected','responseEdited','cancelled'].includes(event.action)&&event.note&&<BlogContent content={event.note} allowMedia={false}/>}
       {(event.fee??event.quote)&&<p>{formatMoney((event.fee??event.quote)!.rate,(event.fee??event.quote)!.currency,lang)}</p>}
-      {['requested','resubmitted','requestEdited'].includes(event.action)&&(()=>{try{const old=event.schedule??JSON.parse(event.note);return <><p>{date(old.date)} · <bdi>{old.time}</bdi> · {old.duration} {t('دقیقه','min')}</p>{old.note&&<p dir="auto">{old.note}</p>}</>}catch{return null}})()}
+      {['requested','resubmitted','requestEdited'].includes(event.action)&&(()=>{try{const old=event.schedule??JSON.parse(event.note);return <><p>{date(old.date)} · <bdi>{old.time}</bdi> · {old.duration} {t('دقیقه','min')}</p>{old.note&&<BlogContent content={old.note} allowMedia={false}/>}</>}catch{return null}})()}
      </li>)}</ul></details>
      <div className="actions">
       {role==='student'&&!accepted&&['pending','rejected'].includes(item.status)&&<button type="button" className="btn compact" disabled={data.paused||busy||!data.settings.requests} onClick={()=>edit(item)}>{item.status==='pending'?t('ویرایش درخواست','Edit request'):t('ویرایش و ارسال دوباره','Edit and resubmit')}</button>}
@@ -287,7 +289,7 @@ export function ClassroomTools({role,owner,student,lang='fa',onChange,trackSessi
           setReview({...review,proposal});
          }}/>}
         <label className="field">{review.proposal?t('توضیح برای شاگرد (اختیاری)','Message for the student (optional)'):t('دلیل رد درخواست','Reason for declining')}
-         <PlainTextEditor required={!review.proposal} maxLength={2000} value={review.value} onChange={event=>setReview({...review,value:event.target.value})}/>
+         <RichTextEditor compact lang={lang} label={t("پاسخ معلم","Teacher response")} required={!review.proposal} maxLength={2000} value={review.value} onChange={value=>setReview({...review,value})}/>
         </label>
        </>}
       <div className="actions"><button className="btn primary" type="submit" disabled={busy||(review.type==='approve'&&!!item.conflicts?.length)||(!!review.proposal&&!proposalReady)}>{review.proposal?t('ارسال زمان پیشنهادی','Send proposed time'):t('ثبت پاسخ','Save response')}</button><button className="btn" type="button" onClick={()=>setReview(null)}>{t('انصراف','Cancel')}</button></div>

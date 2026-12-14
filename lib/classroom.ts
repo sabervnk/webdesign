@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {isPlainMessage,plainMessageError} from './plain-message.ts';
+import {validRichWriting} from './chat-text.ts';
+import {plainMessageError} from './plain-message.ts';
 import {classroomScheduleSchema as schedule,classroomProposalSchema,extraClassFee,extraClassQuoteSchema,extraClassDurationSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
 import {changeSessionStatus,studentCanCancelSession,sessionEndTimestamp,tehranDay,proportionalFee} from './session-policy.ts';
@@ -9,13 +10,13 @@ import {classroomConflictLookup,classroomRequestDays,type ClassroomConflict} fro
 import {timeNumber,validMoney,validateWorkspace,type Session,type Workspace} from './model.ts';
 
 export const classroomActionSchema=z.discriminatedUnion('action',[
- z.object({action:z.literal('request'),id:z.string().uuid(),schedule:schedule.refine(value=>!value.note||isPlainMessage(value.note,1200),plainMessageError),quote:extraClassQuoteSchema.optional(),revision:z.string().optional()}),
+ z.object({action:z.literal('request'),id:z.string().uuid(),schedule:schedule.refine(value=>!value.note||validRichWriting(value.note,1200),plainMessageError),quote:extraClassQuoteSchema.optional(),revision:z.string().optional()}),
  z.object({action:z.literal('cancel'),id:z.string().uuid()}),
  z.object({action:z.literal('acceptProposal'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
  z.object({action:z.literal('markRequestSeen'),id:z.string().uuid(),revision:z.string().max(80)}).strict(),
- z.object({action:z.enum(['cancelSession','cancelScheduledClass']),id:z.string().min(1).max(80),reason:z.string().trim().min(1).max(1000).refine(value=>isPlainMessage(value,1000),plainMessageError)}).strict(),
+ z.object({action:z.enum(['cancelSession','cancelScheduledClass']),id:z.string().min(1).max(80),reason:z.string().trim().min(1).max(1000).refine(value=>validRichWriting(value,1000),plainMessageError)}).strict(),
  z.object({action:z.literal('approve'),id:z.string().uuid(),rate:z.number().min(0).max(100000000),baseDuration:extraClassDurationSchema.optional(),revision:z.string()}),
- z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000).refine(value=>!value||isPlainMessage(value,2000),plainMessageError),revision:z.string(),proposal:classroomProposalSchema.optional()}),
+ z.object({action:z.literal('reject'),id:z.string().uuid(),reason:z.string().trim().max(2000).refine(value=>!value||validRichWriting(value,2000),plainMessageError),revision:z.string(),proposal:classroomProposalSchema.optional()}),
  z.object({action:z.literal('requestVisibility'),id:z.string().uuid(),hidden:z.boolean()}),
  z.object({action:z.literal('removeRequest'),id:z.string().uuid()}),
  z.object({action:z.literal('fileVisibility'),id:z.string().uuid(),hidden:z.boolean()}),

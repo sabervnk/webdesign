@@ -1,7 +1,7 @@
 'use client';
 import {useLayoutEffect,useEffectEvent,useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
-import {Bold,Italic,Link2,Redo2,Smile,Undo2} from 'lucide-react';
+import {Bold,Italic,Link2,Maximize2,Minimize2,Redo2,Smile,Undo2} from 'lucide-react';
 import type QuillType from 'quill';
 import type {Delta} from 'quill';
 import {richDelta,richStorage,type MediaValue} from '@/lib/rich-text';
@@ -16,6 +16,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const textRange=useRef<{index:number;length:number}|null>(null);
  const [toolbarPosition,setToolbarPosition]=useState<{left:number;top:number}|null>(null);
  const emojiId=useId();
+ const [expanded,setExpanded]=useState(false);
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
  const install=useEffectEvent(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
@@ -34,7 +35,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const exportHtml=q.getSemanticHTML.bind(q);
  q.getSemanticHTML=(index?:number|{index:number;length:number},length?:number)=>purifier.sanitize(
   typeof index==='object'?exportHtml(index):exportHtml(index,length),{USE_PROFILES:{html:true},FORBID_ATTR:['style']});
- quill.current=q;q.root.dir='auto';q.root.setAttribute('aria-label',label??t('ویرایشگر متن','Text editor'));q.root.setAttribute('aria-required',String(required));if(id)q.root.id=id;
+ quill.current=q;q.root.dir='auto';q.root.setAttribute('role','textbox');q.root.setAttribute('aria-multiline','true');q.root.setAttribute('aria-label',label??t('ویرایشگر متن','Text editor'));q.root.setAttribute('aria-required',String(required));if(id)q.root.id=id;
  q.setContents(new Delta(richDelta(latest.current).ops),'silent');last.current=latest.current;
  q.on('text-change',(_delta,_old,source)=>{if(source!=='user')return;const next=richStorage(q.getContents());if(next.length>maxLength){q.setContents(new Delta(richDelta(last.current).ops),'silent');setError(t('متن از حد مجاز طولانی‌تر است.','Text exceeds the allowed length.'));return}last.current=next;setError('');change.current(next)});
  for(const button of wrapper.querySelectorAll('button')){button.type='button';const key=button.className.replace('ql-','');const names:Record<string,string>={bold:'پررنگ',italic:'مورب',header:'عنوان',list:'فهرست',blockquote:'نقل قول',link:'پیوند',clean:'پاک‌کردن قالب',lessonImage:'افزودن عکس',lessonVideo:'افزودن ویدئو'};const name=lang==='fa'?(names[key]??key):key;button.setAttribute('aria-label',name);button.title=name}
@@ -102,7 +103,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
    setToolbarPosition(null);
   }else q.formatText(range.index,range.length,format,!q.getFormat(range.index,range.length)[format],'user');
  }
- return <div className={'standard-rich-editor'+(compact?' compact':'')} aria-busy={!ready}>
+ return <div className={'standard-rich-editor'+(compact?' compact':'')} aria-busy={!ready} data-expanded={expanded||undefined}>
   {!ready&&!error&&<div className="editor-loading">{t('آماده‌سازی ویرایشگر…','Loading editor…')}</div>}
   <div className="motion-editor" data-editor-ready={ready||undefined}><div ref={host}/>
   {ready&&!disabled&&toolbarPosition&&<div ref={floatingToolbar} className="motion-selection-toolbar"
@@ -116,6 +117,11 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
      onClick={()=>formatSelection(format)}><Icon size={16} aria-hidden="true"/></button>)}
   </div>}</div>
   {ready&&emojiHost&&createPortal(<>
+   <button type="button" className="editor-emoji-toggle" aria-expanded={expanded} aria-label={expanded?t('جمع‌کردن ویرایشگر','Collapse editor'):t('بزرگ‌کردن ویرایشگر','Expand editor')}
+    title={expanded?t('جمع‌کردن ویرایشگر','Collapse editor'):t('بزرگ‌کردن ویرایشگر','Expand editor')}
+    onPointerDown={event=>event.preventDefault()} onClick={()=>setExpanded(value=>!value)}>
+    {expanded?<Minimize2 size={16} aria-hidden="true"/>:<Maximize2 size={16} aria-hidden="true"/>}
+   </button>
    <button type="button" className="editor-emoji-toggle" disabled={disabled} aria-label={t('واگرد','Undo')} title={t('واگرد','Undo')}
     onPointerDown={event=>event.preventDefault()} onClick={()=>quill.current?.history.undo()}><Undo2 size={16} aria-hidden="true"/></button>
    <button type="button" className="editor-emoji-toggle" disabled={disabled} aria-label={t('انجام دوباره','Redo')} title={t('انجام دوباره','Redo')}

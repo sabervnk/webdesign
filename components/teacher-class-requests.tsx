@@ -1,4 +1,6 @@
 'use client';
+import {BlogContent} from '@/components/blog-content';
+
 
 import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
@@ -110,7 +112,7 @@ export function TeacherClassRequests({workspace,today,enabled,lang,onRefresh,hig
       <span><Clock size={16} aria-hidden="true"/><bdi dir="ltr">{item.time}–{endTime(item)}</bdi></span>
       <span>{number.format(item.duration)} {t('دقیقه','min')} · {item.type==='online'?t('آنلاین','Online'):t('حضوری','In person')}</span>
      </div>
-     </div>{item.note&&(density==='regular'||expanded)&&<p className="class-request-note" dir="auto">{item.note}</p>}
+     </div>{item.note&&(density==='regular'||expanded)&&<div className="class-request-note"><BlogContent content={item.note} allowMedia={false}/></div>}
      {!expanded&&<ClassroomConflictNotice conflicts={item.conflicts} lang={lang}/>}
      <div id={'review-'+item.id} hidden={!expanded}>
       {expanded&&<>

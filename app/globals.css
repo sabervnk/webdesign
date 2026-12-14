@@ -508,3 +508,5 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .graphic-memo-board .memo-composer{padding:14px;gap:9px;margin-block:12px 18px}
 .graphic-memo-board .memo-composer .standard-rich-editor .ql-editor{min-height:96px}
 .graphic-memo-board .memo-board-empty{padding:14px 10px}
+
+.standard-rich-editor[data-expanded=true] .motion-editor .ql-editor{min-height:min(360px,55dvh);max-height:65dvh}

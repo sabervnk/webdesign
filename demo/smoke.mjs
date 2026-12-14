@@ -356,11 +356,13 @@ try{
    await page.locator('.finance-student-options label').filter({hasText:'النا کیم'}).locator('input').check();
    const payment=page.locator('.payment-compose-card');
    const paymentText=payment.getByRole('textbox',{name:/متن تسویه/});
-   await paymentText.fill('Sample balanced payment.');
+   await paymentText.fill('');
+   await payment.locator('button.ql-bold').click();
+   await paymentText.pressSequentially('Sample balanced payment.');
    await page.getByRole('button',{name:'ارسال درخواست تسویه',exact:true}).click();
    const sent=page.waitForRequest(request=>new URL(request.url()).pathname==='/api/messages'&&request.method()==='POST');
    await page.getByRole('button',{name:'تأیید و ارسال',exact:true}).click();
-   assert.equal((await sent).postDataJSON().text,'Sample balanced payment.');
+   assert.equal((await sent).postDataJSON().text,'chat-rich-v1\n**Sample balanced payment.**');
    await payment.getByText('ارسال شد',{exact:true}).waitFor();
    await page.goto(origin+'/journal');
    await page.getByRole('button',{name:/افزودن نوشته/}).click();
@@ -415,6 +417,10 @@ try{
    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
    assert.equal(await paletteColor('--primary'),'#87364c');
    await page.goto(origin+'/contact');
+   const contactEditor=page.locator('.inquiry-form .standard-rich-editor');
+   await contactEditor.locator('button.ql-bold').waitFor();
+   await contactEditor.getByRole('button',{name:/^(بزرگ‌کردن ویرایشگر|Expand editor)$/}).click();
+   assert.equal(await contactEditor.getAttribute('data-expanded'),'true');
    const country=page.locator('.account-phone-country');
    const flag=country.locator('.phone-country-flag');
    await flag.waitFor();

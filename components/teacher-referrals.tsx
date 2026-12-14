@@ -1,6 +1,6 @@
 'use client';
 import {SearchableNativeSelect} from '@/components/searchable-select';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
 import {readJson} from '@/lib/client-json';
 import {referralsResponse,referralError} from '@/lib/client-response-schemas';
 import {useState,useEffect,useCallback,useRef} from 'react';
@@ -93,7 +93,7 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
   return <article key={x.id}><header><strong dir="auto">{x.name}</strong><span className="badge">{x.confirmedSlot?t('کلاس ثبت شد','Class scheduled'):x.convertedStudentId?t('اضافه شده','Added'):x.status==='closed'?t('بسته‌شده','Closed'):t('تأیید مدیر','Approved')}</span>
    {density==='list'&&<button className="btn compact" type="button" aria-expanded={expanded===x.id} aria-controls={'referral-'+x.id}
     onClick={()=>setExpanded(expanded===x.id?'':x.id)}>{expanded===x.id?t('بستن جزئیات','Close details'):t('جزئیات','Details')}</button>}</header>
-   <div id={'referral-'+x.id} hidden={density==='list'&&expanded!==x.id}><p><bdi>{x.email}</bdi> · <bdi>{x.phone}</bdi></p><BlogContent content={x.message}/><p>{x.offerTitle} · {formatMoney(x.rate,x.currency,lang)} / {digits(String(x.duration))} {t('دقیقه','min')}</p><small>{t('سهم معلم','Teacher share')}: {digits(String(100-x.commissionPercent))}{t('٪','%')} · {t('سهم مدیر','Admin share')}: {digits(String(x.commissionPercent))}{t('٪','%')}</small>{x.schedule&&<div className="booking-timing">
+   <div id={'referral-'+x.id} hidden={density==='list'&&expanded!==x.id}><p><bdi>{x.email}</bdi> · <bdi>{x.phone}</bdi></p><BlogContent content={x.message} allowMedia={false}/><p>{x.offerTitle} · {formatMoney(x.rate,x.currency,lang)} / {digits(String(x.duration))} {t('دقیقه','min')}</p><small>{t('سهم معلم','Teacher share')}: {digits(String(100-x.commissionPercent))}{t('٪','%')} · {t('سهم مدیر','Admin share')}: {digits(String(x.commissionPercent))}{t('٪','%')}</small>{x.schedule&&<div className="booking-timing">
  <strong>{t('زمان درخواستی · تهران','Requested time · Tehran')}</strong>
  <p>{describeBooking(x.schedule,lang)}</p>
  {x.proposal&&<p>{t('پیشنهاد به شاگرد','Proposed to learner')}: {describeBooking(x.proposal,lang)} · {x.proposalAccepted===true?t('پذیرفته شد','Accepted'):x.proposalAccepted===false?t('رد شد','Declined'):t('منتظر پاسخ','Waiting for reply')}</p>}
@@ -110,7 +110,7 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
    {!!checked?.conflicts.length&&<p className="form-error" role="status">{t('تداخل با کلاس‌های جاری','Overlaps scheduled classes')} · {checked.conflicts.map(c=>[c.date&&date(c.date),digits(c.time)].filter(Boolean).join(' · ')).join(' / ')}</p>}
   </div>:<div className="wide"><ClassroomProposalFields base={'/api/referrals?id='+x.id} value={draft} today={tehranDay()} maxDays={90} duration={x.schedule.duration}
    calendar={lang==='fa'?'persian':'gregory'} lang={lang} onChange={value=>setDraft({...draft,...value})} onValid={setValidProposal}/></div>}
-  <label className="field wide">{t('توضیح برای شاگرد','Note to the learner')}<PlainTextEditor maxLength={1000} value={draft.note} onChange={event=>setDraft({...draft,note:event.target.value})}/></label>
+  <label className="field wide">{t('توضیح برای شاگرد','Note to the learner')}<RichTextEditor compact lang={lang} label={t("توضیح برای شاگرد","Note to the learner")} maxLength={1000} value={draft.note} onChange={note=>setDraft({...draft,note})}/></label>
   <button className="btn primary" disabled={!!busy||!canPropose}>{t('ارسال پیشنهاد','Send proposal')}</button>
   <button type="button" className="btn" onClick={()=>setDraft(undefined)}>{t('انصراف','Cancel')}</button>
  </form>:<button type="button" className="btn compact" onClick={()=>{setValidProposal(false);setPreview(undefined);setDraft({id:x.id,date:expired?today:proposed!.date,time:proposed?.weekdays?proposed.time:x.proposal?.time??'',note:x.proposalNote??'',weekdays:proposed?.weekdays})}}>{expired?t('پیشنهاد شروع تازه','Propose a new start'):t('پیشنهاد زمان دیگر','Propose another time')}</button>)}

@@ -1,7 +1,7 @@
 'use client';
 import {NearestTime} from '@/components/published-times';
 import {ReviewStars,TeacherReviews} from '@/components/teacher-reviews';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
 import {ViewDensity,useViewDensity} from '@/components/view-density';
 import {NativeImage} from '@/components/native-image';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';
@@ -13,7 +13,7 @@ import {tehranDay,proportionalFee} from '@/lib/session-policy';
 import {ProfileAvatar} from '@/components/profile-avatar';
 import {SearchInput} from '@/components/search-input';
 import {displayDate as formatSiteDate} from '@/lib/date-display';
-import {isPlainMessage} from '@/lib/plain-message';
+import {validRichWriting} from '@/lib/chat-text';
 import {BlogContent} from '@/components/blog-content';
 import {categoryLabel} from '@/lib/blog';
 import {useSiteText,useCopyValue} from '@/components/site-copy-provider';
@@ -319,4 +319,4 @@ function InquiryForm({teacher,savedDraft:saved,onDraft,initialOffer,demoRequests
   {frequency==='weekly'?t('اولین جلسهٔ پیشنهادی','Suggested first session'):t('تاریخ پیشنهادی جلسه','Suggested session date')} · {formatSiteDate(firstDate,lang,{weekday:'long',day:'numeric',month:'long'})}
  </p>}
  </>}
- </fieldset></>}<div className="field wide"><span>{teacher?t('هدف یادگیری و توضیحات *','Learning goals & details *'):t('پیام شما *','Your message *')}</span><PlainTextEditor className="plain-message-input" dir="auto" value={form.message} onChange={e=>set("message",e.target.value)} maxLength={4000} rows={5} required aria-label={t("متن پیام","Message")} data-validation-reason={form.message.trim()&&!isPlainMessage(form.message,4000)?"format":undefined}/></div></div><label className="request-honeypot" aria-hidden="true">Website<input value={form.website} onChange={e=>set('website',e.target.value)} tabIndex={-1} autoComplete="off"/></label>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary pub-full-btn" disabled={busy||!isPlainMessage(form.message.trim(),4000)||teacher?.sample&&!demoRequests} data-action="save">{busy?<LoaderCircle className="animate-spin"/>:<Send/>}{busy?t('در حال ارسال…','Sending…'):t('ارسال به مدیریت','Send to administrator')}</button><p className="inquiry-privacy">{t('با ارسال فرم، اطلاعات تماس و متن پیام شما برای پیگیری این درخواست در اختیار مدیریت قرار می‌گیرد.','By submitting, you share your message and contact details with the administrator to follow up on this request.')}</p></form>}
+ </fieldset></>}<div className="field wide"><span>{teacher?t('هدف یادگیری و توضیحات *','Learning goals & details *'):t('پیام شما *','Your message *')}</span><RichTextEditor compact lang={lang} value={form.message} onChange={value=>set("message",value)} maxLength={4000} required label={t("متن پیام","Message")}/></div></div><label className="request-honeypot" aria-hidden="true">Website<input value={form.website} onChange={e=>set('website',e.target.value)} tabIndex={-1} autoComplete="off"/></label>{error&&<div className="form-error" role="alert">{error}</div>}<button className="btn primary pub-full-btn" disabled={busy||!validRichWriting(form.message.trim(),4000)||teacher?.sample&&!demoRequests} data-action="save">{busy?<LoaderCircle className="animate-spin"/>:<Send/>}{busy?t('در حال ارسال…','Sending…'):t('ارسال به مدیریت','Send to administrator')}</button><p className="inquiry-privacy">{t('با ارسال فرم، اطلاعات تماس و متن پیام شما برای پیگیری این درخواست در اختیار مدیریت قرار می‌گیرد.','By submitting, you share your message and contact details with the administrator to follow up on this request.')}</p></form>}

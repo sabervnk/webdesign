@@ -1,5 +1,5 @@
 export const reviewTextLimit = 2000;
-export const plainMessageError = "متن پیام را با حروف، اعداد و نشانه‌های نگارشی ساده بنویسید. / Use letters, numbers, and basic punctuation.";
+export const plainMessageError = "متن یا قالب نوشته معتبر نیست. / Invalid text or formatting.";
 
 // Require written content and allow ordinary punctuation, line breaks, and the Persian half-space.
 export function isPlainMessage(value: unknown, maxLength: number): value is string {

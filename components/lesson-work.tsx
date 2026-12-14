@@ -1,7 +1,9 @@
 'use client';
 import {useEffect,useState,useRef} from 'react';
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle,DialogTrigger} from './ui/dialog';
-import {PlainTextEditor} from './plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
+import {BlogContent} from '@/components/blog-content';
+import {richPlain} from '@/lib/rich-text';
 import {SearchableNativeSelect} from './searchable-select';
 import {ClassDatePicker} from './class-date-picker';
 import {tehranDay} from '@/lib/session-policy';
@@ -43,11 +45,11 @@ function LessonForm({session,teacher,lang,online}:Props){
  {error&&<p role="alert">{error} <button className="btn compact" onClick={()=>setReload(x=>x+1)}>{t('دریافت دوباره','Reload')}</button></p>}
  {!plan||!data?<p role="status">{t('در حال دریافت جلسه…','Loading lesson…')}</p>:<>
  {teacher?<label>{t('پیوند فایل آموزشی','Learning material URL')}<input type="url" dir="ltr" value={plan.resource} onChange={e=>edit('resource',e.target.value)} placeholder="https://…"/></label>:plan.resource&&<a href={plan.resource} target="_blank" rel="noopener noreferrer">{t('باز کردن فایل آموزشی','Open learning material')}</a>}
- {teacher&&data.templates.length>0&&<label>{t('استفاده از الگوی معلم','Use a teaching template')}<SearchableNativeSelect value="" onChange={e=>{if(e.target.value!==''){setPlan({...plan,...data.templates[Number(e.target.value)]});setSaved(false)}}}><option value="">{t('انتخاب الگو','Choose template')}</option>{data.templates.map((item,i)=><option key={item.goal} value={i}>{item.goal}</option>)}</SearchableNativeSelect></label>}
+ {teacher&&data.templates.length>0&&<label>{t('استفاده از الگوی معلم','Use a teaching template')}<SearchableNativeSelect value="" onChange={e=>{if(e.target.value!==''){setPlan({...plan,...data.templates[Number(e.target.value)]});setSaved(false)}}}><option value="">{t('انتخاب الگو','Choose template')}</option>{data.templates.map((item,i)=><option key={item.goal} value={i}>{richPlain(item.goal)}</option>)}</SearchableNativeSelect></label>}
  {Object.entries(labels).map(([key,pair])=>{
   const name=key as keyof typeof labels,value=plan[name];
   if((online&&name==='venue')||(!teacher&&!value))return null;
-  return teacher?<label key={key}>{pair[fa?0:1]}<PlainTextEditor rows={2} value={value} maxLength={3000} onChange={e=>edit(name,e.target.value)}/></label>:<section key={key}><strong>{pair[fa?0:1]}</strong><p dir="auto">{value}</p>{name==='venue'&&<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(value)} target="_blank" rel="noopener noreferrer">{t('نمایش روی نقشه','Open map')}</a>}</section>
+  return teacher?<label key={key}>{pair[fa?0:1]}{name==="venue"?<input type="text" value={value} maxLength={3000} onChange={e=>edit(name,e.target.value)}/>:<RichTextEditor compact lang={lang} label={pair[fa?0:1]} value={value} maxLength={3000} onChange={next=>edit(name,next)}/>}</label>:<section key={key}><strong>{pair[fa?0:1]}</strong>{name==="venue"?<p dir="auto">{value}</p>:<BlogContent content={value} allowMedia={false}/>}{name==='venue'&&<a href={'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(value)} target="_blank" rel="noopener noreferrer">{t('نمایش روی نقشه','Open map')}</a>}</section>
  })}
  {teacher?<><label>{t('مهارت هدف','Target skill')}<SearchableNativeSelect value={plan.skill} onChange={e=>edit('skill',e.target.value)}><option value="">{t('انتخاب مهارت','Choose skill')}</option>{Object.entries(skills).map(([k,v])=><option key={k} value={k}>{v[fa?0:1]}</option>)}</SearchableNativeSelect></label>
  <details><summary>{t('موعد تمرین','Practice deadline')}{plan.due&&' · '+displayDate(plan.due,lang,{month:'long',day:'numeric'})}</summary><ClassDatePicker value={plan.due||tehranDay()} today={tehranDay()} editing calendar={fa?'persian':'gregory'} lang={lang} onChange={v=>edit('due',v)}/><button type="button" className="btn compact" onClick={()=>edit('due','')}>{t('برداشتن موعد','Clear deadline')}</button></details>
@@ -55,9 +57,9 @@ function LessonForm({session,teacher,lang,online}:Props){
  {!teacher&&!Object.values(plan).some(Boolean)&&<p>{t('معلم هنوز برنامه‌ای برای این جلسه ثبت نکرده است.','Your teacher has not posted a plan yet.')}</p>}
  {data.attempts.map((item,i)=>{
   const href=endpoint+'&file='+encodeURIComponent(item.id);
-  return <section key={item.id}><strong>{t('پاسخ','Attempt')} {new Intl.NumberFormat(lang).format(i+1)}</strong><p dir="auto">{item.text}</p>{item.feedback&&<p>{t('بازخورد این پاسخ','Feedback on this attempt')} · {item.feedback}</p>}{item.name&&(item.audio?<audio controls preload="none" src={href}/>:<a href={href} download={item.name}>{item.name}</a>)}</section>;
+  return <section key={item.id}><strong>{t('پاسخ','Attempt')} {new Intl.NumberFormat(lang).format(i+1)}</strong><BlogContent content={item.text} allowMedia={false}/>{item.feedback&&<p>{t('بازخورد این پاسخ','Feedback on this attempt')} </p>}{item.feedback&&<BlogContent content={item.feedback} allowMedia={false}/>}{item.name&&(item.audio?<audio controls preload="none" src={href}/>:<a href={href} download={item.name}>{item.name}</a>)}</section>;
  })}
- {!teacher&&plan.practice&&<><label>{t('پاسخ تمرین','Practice response')}<PlainTextEditor value={answer} maxLength={3000} onChange={e=>{setAnswer(e.target.value);setSaved(false)}}/></label><label>{t('پیوست فایل یا صوت، حداکثر ۱۰ مگابایت','Attach a file or audio, up to 10 MB')}<input type="file" ref={fileInput} onChange={e=>{setFile(e.target.files?.[0]??null);setSaved(false)}}/></label></>}
+ {!teacher&&plan.practice&&<><label>{t('پاسخ تمرین','Practice response')}<RichTextEditor compact lang={lang} label={t("پاسخ تمرین","Practice response")} value={answer} maxLength={3000} onChange={next=>{setAnswer(next);setSaved(false)}}/></label><label>{t('پیوست فایل یا صوت، حداکثر ۱۰ مگابایت','Attach a file or audio, up to 10 MB')}<input type="file" ref={fileInput} onChange={e=>{setFile(e.target.files?.[0]??null);setSaved(false)}}/></label></>}
  {(teacher||plan.practice)&&<button type="button" className="btn primary" disabled={busy||(!teacher&&!answer.trim()&&!file)} onClick={save}>{teacher?t('ذخیره برای این جلسه','Save lesson'):t('تحویل تمرین','Submit practice')}</button>}
  {saved&&<span role="status">{t('ثبت شد','Saved')}</span>}
  </>}</div>
@@ -75,5 +77,5 @@ export function LessonQueue({lang,teacher=false,history=false}:{lang:'fa'|'en';t
  const visible=items.filter(x=>history?x.skill&&x.goal:teacher?x.attempts>x.reviewedAttempts:x.practice&&!x.attempts).sort((a,b)=>history?b.date.localeCompare(a.date):(a.due||'9999').localeCompare(b.due||'9999'));
  if(!visible.length)return null;
  const fa=lang==='fa';
- return <section className="lesson-queue"><h2>{history?(fa?'هدف‌ها و نمونه‌کارها':'Goals and work samples'):teacher?(fa?'تمرین‌های آمادهٔ بررسی':'Practice to review'):(fa?'تمرین‌های پیش رو':'Upcoming practice')}</h2>{visible.map(x=><div key={x.session}><span>{teacher&&<bdi>{x.name} · </bdi>}<strong>{history?skills[x.skill as keyof typeof skills]?.[fa?0:1]:x.goal}</strong> {history?x.goal:x.practice} · {displayDate(x.due&&!history?x.due:x.date,lang,{month:'long',day:'numeric'})}</span><LessonWork session={x.session} lang={lang} teacher={teacher}/></div>)}</section>;
+ return <section className="lesson-queue"><h2>{history?(fa?'هدف‌ها و نمونه‌کارها':'Goals and work samples'):teacher?(fa?'تمرین‌های آمادهٔ بررسی':'Practice to review'):(fa?'تمرین‌های پیش رو':'Upcoming practice')}</h2>{visible.map(x=><div key={x.session}><span>{teacher&&<bdi>{x.name} · </bdi>}<strong>{history?skills[x.skill as keyof typeof skills]?.[fa?0:1]:richPlain(x.goal)}</strong> {richPlain(history?x.goal:x.practice)} · {displayDate(x.due&&!history?x.due:x.date,lang,{month:'long',day:'numeric'})}</span><LessonWork session={x.session} lang={lang} teacher={teacher}/></div>)}</section>;
 }

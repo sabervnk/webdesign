@@ -149,7 +149,7 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
    </div>
   </div>
   {s.status==='cancelled'&&s.cancellationNote&&<div className="session-note"><FileText size={16} aria-hidden="true"/><div>
-   <span className="session-note-label">{t('دلیل لغو کلاس','Cancellation reason')}</span><div className="session-note-text" dir="auto">{s.cancellationNote}</div>
+   <span className="session-note-label">{t('دلیل لغو کلاس','Cancellation reason')}</span><div className="session-note-text" dir="auto"><BlogContent content={s.cancellationNote} allowMedia={false}/></div>
   </div></div>}
   {notes.length>0&&<div className="session-note"><FileText size={16} aria-hidden="true"/><div>
    <span className="session-note-label">{t('یادداشت‌های جلسه','Class notes')} ({n(notes.length)})</span>

@@ -1,11 +1,11 @@
 'use client';
 
 import {useRef,useState} from 'react';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
 import {Check,MessageSquare,Send} from 'lucide-react';
 import {responseError} from '@/lib/client-json';
 import {paymentMessageLimit} from '@/lib/payment-request';
-import {isPlainMessage} from '@/lib/plain-message';
+import {chatPayload,validChatText} from '@/lib/chat-text';
 import {useSiteText} from './site-copy-provider';
 import {Pagination,usePagination} from './pagination';
 import {AlertDialog,AlertDialogAction,AlertDialogCancel,AlertDialogContent,AlertDialogDescription,AlertDialogFooter,AlertDialogHeader,AlertDialogTitle} from './ui/alert-dialog';
@@ -24,7 +24,7 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
  const page=usePagination(drafts.length,drafts.map(draft=>draft.key).join('|'));
  const unsent=drafts.filter(draft=>!edits[draft.key]?.sent);
  const text=(draft:PaymentDraft)=>edits[draft.key]?.text??draft.text;
- const invalid=unsent.some(draft=>!isPlainMessage(text(draft),paymentMessageLimit));
+ const invalid=unsent.some(draft=>!validChatText(chatPayload(text(draft).trim())));
  async function send(){
   if(lock.current||!unsent.length||invalid)return;
   lock.current=true;setSending(true);setError('');
@@ -35,7 +35,7 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
     setEdits(previous=>({...previous,[draft.key]:current}));
     try{
      const response=await fetch('/api/messages',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'send',id:current.id,studentId:draft.studentId,text:current.text.trim()})});
+      body:JSON.stringify({action:'send',id:current.id,studentId:draft.studentId,text:chatPayload(current.text.trim())})});
      if(!response.ok)throw await responseError(response,t('ارسال ممکن نشد.','Could not send this message.'));
      setEdits(previous=>({...previous,[draft.key]:{...current,sent:true}}));
     }catch(error){failures.push(draft.studentName+' · '+(error as Error).message)}
@@ -54,10 +54,9 @@ export function PaymentRequests({lang,drafts,busy,onSent}:{
      <span className="payment-compose-heading"><span className="payment-compose-icon"><MessageSquare size={18} aria-hidden="true"/></span>
       <strong dir="auto">{draft.studentName}</strong>{edits[draft.key]?.sent&&<span className="badge"><Check size={14}/>{t('ارسال شد','Sent')}</span>}</span>
      <span className="payment-compose-meta">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-US').format(draft.count)} {t('جلسه','classes')} · {draft.total}</span>
-     <PlainTextEditor className="plain-message-input" aria-label={t("متن تسویه برای ","Payment request for ")+draft.studentName} dir="auto" rows={5} data-validation-reason={text(draft).trim()&&!isPlainMessage(text(draft),paymentMessageLimit)?"format":undefined}
+     <RichTextEditor compact lang={lang} label={t("متن تسویه برای ","Payment request for ")+draft.studentName}
       disabled={busy||sending||edits[draft.key]?.sent} maxLength={paymentMessageLimit} value={text(draft)}
-      onChange={event=>{
-       const value=event.target.value;
+      onChange={value=>{
        setEdits(previous=>({...previous,[draft.key]:{id:previous[draft.key]?.id??crypto.randomUUID(),text:value}}));
       }}/>
     </article>)}

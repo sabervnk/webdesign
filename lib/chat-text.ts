@@ -20,7 +20,10 @@ export const validReviewWriting=(value:string,limit:number)=>validFormattedWriti
 
 function validFormattedWriting(value:string,limit:number,prefix:string){
  if(!value.startsWith(prefix))return isPlainMessage(value,limit);
- const content=value.slice(prefix.length);
+ return validRichWriting(value.slice(prefix.length),limit);
+}
+
+export function validRichWriting(content:string,limit:number){
  if(content.length>limit||/^\s*[!@]\[/m.test(content))return false;
  const ops=richDelta(content).ops;
  return ops.some(op=>typeof op.insert==='string'&&/[\p{L}\p{N}\p{Extended_Pictographic}\p{So}]/u.test(op.insert))

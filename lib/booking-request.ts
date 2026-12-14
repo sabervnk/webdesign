@@ -1,5 +1,6 @@
 import {z} from 'zod';
-import {isPlainMessage,plainMessageError} from './plain-message.ts';
+import {validRichWriting} from './chat-text.ts';
+import {plainMessageError} from './plain-message.ts';
 import {classroomProposalSchema} from './classroom-schemas.ts';
 import {shiftDay} from './class-form.ts';
 import {weeklyClassDates} from './class-recurrence.ts';
@@ -46,5 +47,5 @@ export function scheduleBookedClass(workspace:Workspace,session:Session,slot:Boo
 export const bookingReviewSchema=z.object({
  id:z.string().uuid(),version:z.number().int().positive(),action:z.enum(['propose','confirm']),
  slot:bookingSlotSchema.optional(),
- note:z.string().trim().max(1000).refine(value=>!value||isPlainMessage(value,1000),plainMessageError).default(''),
+ note:z.string().trim().max(1000).refine(value=>!value||validRichWriting(value,1000),plainMessageError).default(''),
 });

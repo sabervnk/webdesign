@@ -1,4 +1,6 @@
 'use client';
+import {BlogContent} from '@/components/blog-content';
+
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {CalendarPlus} from 'lucide-react';
@@ -64,7 +66,7 @@ export function LearnerBookingRequests({summary=false,lang='fa'}:{summary?:boole
     <p>{row.confirmedSlot?t('کلاس ثبت شد','Class scheduled'):row.status==='closed'?t('بسته‌شده','Closed'):expired?t('در انتظار پیشنهاد زمان تازه','Waiting for a new proposal'):row.proposalAccepted?t('منتظر ثبت نهایی معلم','Awaiting teacher confirmation'):row.forwardedAt?t('ارجاع‌شده به معلم','Referred to the teacher'):t('در انتظار بررسی مدیر','Awaiting admin review')}</p>
     {row.schedule&&<p className="small">{t('زمان درخواستی','Requested time')} · {describeBooking(row.schedule,lang)}</p>}
     {row.rate!=null&&row.currency&&<p className="small">{t('شهریهٔ پیشنهادی','Proposed fee')} · {formatMoney(row.rate,row.currency,lang)}</p>}
-    {row.confirmedSlot?<p className="booking-timing">{t('زمان ثبت‌شدهٔ کلاس','Scheduled class time')} · {describeBooking(row.confirmedSlot,lang)}</p>:row.proposal&&<div className="booking-timing"><strong>{t('پیشنهاد معلم','Teacher proposal')}</strong><p>{describeBooking(row.proposal,lang)}</p>{row.proposalNote&&<p className="booking-proposal-note" dir="auto">{row.proposalNote}</p>}
+    {row.confirmedSlot?<p className="booking-timing">{t('زمان ثبت‌شدهٔ کلاس','Scheduled class time')} · {describeBooking(row.confirmedSlot,lang)}</p>:row.proposal&&<div className="booking-timing"><strong>{t('پیشنهاد معلم','Teacher proposal')}</strong><p>{describeBooking(row.proposal,lang)}</p>{row.proposalNote&&<div className="booking-proposal-note"><BlogContent content={row.proposalNote} allowMedia={false}/></div>}
      {expired?<p className="form-error">{t('این زمان گذشته است. معلم می‌تواند برای همین درخواست زمان دیگری پیشنهاد دهد.','This time has passed. Your teacher can suggest another time on this request.')}</p>:awaiting?<div className="actions">
       <button className="btn primary compact" disabled={!!busy} onClick={()=>void respond(row,true)}>{t('پذیرش زمان','Accept time')}</button>
       <button className="btn compact" disabled={!!busy} onClick={()=>void respond(row,false)}>{t('رد زمان','Decline time')}</button>
