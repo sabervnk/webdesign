@@ -2,6 +2,7 @@
 
 import {useId,useMemo,useRef,useState} from 'react';
 import {Check,ChevronDown} from 'lucide-react';
+import './account-contact-fields.css';
 import {SearchInput} from '@/components/search-input';
 import {Popover,PopoverContent,PopoverTrigger} from '@/components/ui/popover';
 import {contactEmailValid,flagForCountry,inferPhoneCountry,internationalPhone,matchesPhoneCountry,nationalPhoneInput,phoneCountries,phonePlans} from '@/lib/country-contact';
@@ -46,7 +47,7 @@ export function AccountContactFields({email='',phone='',lang,submitted,phoneRequ
       <span className="phone-country-summary"><span className="phone-country-flag" aria-hidden="true">{flagForCountry(country)}</span> +{dial(country)}</span>
       <ChevronDown size={16} aria-hidden="true"/>
      </PopoverTrigger>
-     <PopoverContent align="start" className="account-phone-options p-0" aria-label={t('انتخاب کشور','Choose a country')} data-no-translate>
+     <PopoverContent dir="ltr" align="start" className="account-phone-options p-0" aria-label={t('انتخاب کشور','Choose a country')} data-no-translate>
       <div className="phone-country-search" dir={lang==='fa'?'rtl':'ltr'}>
        <SearchInput aria-label={searchLabel} placeholder={searchLabel} autoComplete="off" value={countryQuery} onChange={event=>setCountryQuery(event.target.value)}
         onKeyDown={event=>{if(event.key==='ArrowDown'){event.preventDefault();optionsList.current?.querySelector('button')?.focus()}}}/>

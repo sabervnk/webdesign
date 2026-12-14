@@ -414,6 +414,28 @@ try{
    await page.getByRole('button',{name:/^(حالت روشن|Light mode)$/}).click();
    await page.waitForFunction(()=>!document.documentElement.classList.contains('dark'));
    assert.equal(await paletteColor('--primary'),'#87364c');
+   await page.goto(origin+'/contact');
+   const country=page.locator('.account-phone-country');
+   const flag=country.locator('.phone-country-flag');
+   await flag.waitFor();
+   assert.ok(await flag.evaluate(async el=>{
+    const font=getComputedStyle(el).fontFamily;
+    const faces=await document.fonts.load('16px "Country flags"',el.textContent);
+    return font.startsWith('"Country flags"')&&faces.some(face=>face.status==='loaded');
+   }),'The contact form did not load the country flag font');
+   const phone=page.locator('.account-phone-line input[type=tel]');
+   const [selectorRect,phoneRect]=await Promise.all([country.boundingBox(),phone.boundingBox()]);
+   assert.ok(selectorRect&&phoneRect&&Math.abs(selectorRect.y-phoneRect.y)<4&&selectorRect.x+selectorRect.width<=phoneRect.x,'The country selector and phone input were not aligned');
+   await country.click();
+   const countries=page.locator('.account-phone-options');
+   await countries.waitFor();
+   await countries.locator('input').fill('Germany');
+   const germany=countries.locator('.phone-country-results button');
+   assert.equal(await germany.count(),1);
+   assert.equal(await germany.locator('.phone-country-flag').textContent(),'🇩🇪');
+   assert.equal(await germany.locator('.phone-country-option').evaluate(el=>getComputedStyle(el).display),'grid');
+   await germany.click();
+   assert.match(await country.textContent(),/\+(۴۹|49)/);
    assert.deepEqual(errors,[]);
    console.log(`Passed public, teacher, learner, admin and content studio at ${width}px. Initial CSS: ${homeBytes} bytes.`);
   }finally{await context.close();}
