@@ -1,13 +1,12 @@
 'use client';
 import {readJson} from '@/lib/client-json';
-import {PlainTextEditor} from '@/components/plain-text-editor';
+import {RichTextEditor} from '@/components/rich-text-editor';
 import {SearchInput} from '@/components/search-input';
 import {threadResponse,sentResponse,editedResponse} from '@/lib/client-response-schemas';
 import {notifyMessageChange,useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
 import {useEffectEvent,useEffect,useRef,useState} from 'react';
-import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip} from 'lucide-react';
-import {isPlainMessage} from '@/lib/plain-message';
-import {richPlain} from '@/lib/rich-text';
+import {Send,RefreshCw,MessageSquare,Check,CheckCheck,Pencil,Paperclip,Maximize2,Minimize2} from 'lucide-react';
+import {chatEditorText,chatPayload,chatTextLimit,isFormattedChat,validChatText} from '@/lib/chat-text';
 import {BlogContent} from './blog-content';
 import {ClassroomFileCard} from './classroom-file-card';
 import {TeacherClassMaterials} from './teacher-class-materials';
@@ -24,6 +23,7 @@ const merge=(a:ChatMessage[],b:ChatMessage[])=>[...new Map([...a,...b].map(m=>[m
 export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onWorkspaceChange}:{studentId?:string;teacherId?:string;lang?:Lang;onActivity?:()=>void;onWorkspaceChange?:()=>void}){
  const [data,setData]=useState<Thread|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[older,setOlder]=useState(false);
  const [editing,setEditing]=useState<string>();
+ const [expanded,setExpanded]=useState(false);
  const [playing,setPlaying]=useState('');
  const [library,setLibrary]=useState(false),[sharing,setSharing]=useState(false);
  const pendingFiles=useRef<{key:string;id:string}|undefined>(undefined);
@@ -113,10 +113,15 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
   requestAnimationFrame(()=>{if(box.current)box.current.scrollTop+=box.current.scrollHeight-height});
   setOlder(false);
  }
- return <div className="direct-thread">
+ return <div className="direct-thread" data-expanded={expanded}>
   <header className="direct-thread-header"><span className="direct-person-icon"><MessageSquare size={20}/></span>
    <div><h3>{data?(data.role==='student'?data.teacherName:data.studentName):t('گفتگو','Conversation')}</h3>
     <small>{data?.role==='admin'?t('مشاهدهٔ مدیر','Administrator view'):t('گفتگوی مستقیم و خصوصی','Direct private conversation')}</small></div>
+   <button className="icon-button" type="button" aria-pressed={expanded} title={expanded?t('اندازهٔ عادی گفتگو','Restore conversation size'):t('بزرگ‌کردن گفتگو','Expand conversation')}
+    aria-label={expanded?t('اندازهٔ عادی گفتگو','Restore conversation size'):t('بزرگ‌کردن گفتگو','Expand conversation')}
+    onClick={()=>{setExpanded(value=>!value);requestAnimationFrame(()=>{if(follow.current&&box.current)box.current.scrollTop=box.current.scrollHeight})}}>
+    {expanded?<Minimize2 size={16}/>:<Maximize2 size={16}/>}
+   </button>
    <button className="icon-button" type="button" onClick={()=>void load()} aria-label={t('تازه‌سازی گفتگو','Refresh conversation')} data-action="info"><RefreshCw size={16}/></button>
   </header>
   {error&&<p className="chat-error" role="alert">{error}</p>}
@@ -128,7 +133,7 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
    {data&&!data.messages.length&&<div className="chat-empty"><MessageSquare size={30}/><strong>{t('گفتگو از اینجا شروع می‌شود','Start your conversation here')}</strong></div>}
    {data?.messages.map(m=><article className={'direct-bubble '+(m.sender===data.role?'mine':'theirs')} key={m.id}>
     <small className="direct-sender">{m.sender==='teacher'?data.teacherName:data.studentName}</small>
-    {editing===m.id?<MessageEditor initial={m.text} lang={lang} onSave={text=>edit(m.id,text)} onCancel={()=>setEditing(undefined)}/>:m.text&&<p className="chat-plain-text" dir="auto">{isPlainMessage(m.text,4000)?m.text:richPlain(m.text)}</p>}
+    {editing===m.id?<MessageEditor initial={m.text} lang={lang} onSave={text=>edit(m.id,text)} onCancel={()=>setEditing(undefined)}/>:m.text&&(isFormattedChat(m.text)&&validChatText(m.text)?<BlogContent content={chatEditorText(m.text)}/>:<p className="chat-plain-text" dir="auto">{chatEditorText(m.text)}</p>)}
     {m.attachments.map(file=>{
      const key=m.id+':'+file.id;
      const fileUrl='/api/classroom?'+new URLSearchParams({file:file.id,...(data.role==='student'?{}:{student:data.studentId}),...(data.role==='admin'?{owner:data.teacherId}:{})});
@@ -157,17 +162,17 @@ export function DirectConversation({studentId,teacherId,lang='fa',onActivity,onW
 }
 
 function MessageEditor({initial,lang,onSave,onCancel}:{initial:string;lang:Lang;onSave:(text:string)=>Promise<void>;onCancel:()=>void}){
- const [text,setText]=useState(()=>isPlainMessage(initial,4000)?initial:richPlain(initial)),[saving,setSaving]=useState(false),[error,setError]=useState('');
+ const [text,setText]=useState(()=>chatEditorText(initial)),[saving,setSaving]=useState(false),[error,setError]=useState('');
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  return <form className="chat-inline-editor" onSubmit={async event=>{
   event.preventDefault();
-  if(saving||!isPlainMessage(text,4000)||text.trim()===initial)return;
+  if(saving||!validChatText(chatPayload(text.trim()))||text.trim()===chatEditorText(initial))return;
   setSaving(true);setError('');
-  try{await onSave(text.trim())}catch(e){setError((e as Error).message)}finally{setSaving(false)}
+  try{await onSave(chatPayload(text.trim()))}catch(e){setError((e as Error).message)}finally{setSaving(false)}
  }}>
-  <PlainTextEditor className="plain-message-input" dir="auto" value={text} onChange={event=>setText(event.target.value)} maxLength={4000} rows={3} disabled={saving} aria-label={t("متن پیام","Message text")} data-validation-reason={text.trim()&&!isPlainMessage(text,4000)?"format":undefined}/>
+  <RichTextEditor compact value={text} onChange={setText} maxLength={chatTextLimit} lang={lang} disabled={saving} label={t("متن پیام","Message text")}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
-  <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!isPlainMessage(text,4000)||text.trim()===initial}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
+  <div className="actions"><button type="submit" className="btn compact primary" disabled={saving||!validChatText(chatPayload(text.trim()))||text.trim()===chatEditorText(initial)}>{t('ذخیرهٔ ویرایش','Save edit')}</button>
    <button type="button" className="btn compact" disabled={saving} onClick={onCancel}>{t('انصراف','Cancel')}</button></div>
  </form>;
 }
@@ -178,18 +183,18 @@ function MessageComposer({storageKey,lang,onSend,onAttach}:{storageKey:string;la
  const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  function update(value:string){setText(value);try{if(value)sessionStorage.setItem(storageKey,value);else sessionStorage.removeItem(storageKey)}catch{}}
  async function submit(e:React.FormEvent){
-  e.preventDefault();if(sending||!isPlainMessage(text,4000))return;
-  const value=text.trim();if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};
+  e.preventDefault();if(sending||!validChatText(chatPayload(text.trim())))return;
+  const value=chatPayload(text.trim());if(pending.current?.text!==value)pending.current={id:crypto.randomUUID(),text:value};
   setSending(true);setError('');
   try{await onSend(pending.current.id,value);update('');pending.current=null}catch(e){setError((e as Error).message)}finally{setSending(false)}
  }
  return <form className="direct-composer" onSubmit={submit} onKeyDown={e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();if(!sending&&text.trim())e.currentTarget.requestSubmit()}}}>
-  <PlainTextEditor className="plain-message-input" dir="auto" value={text} onChange={event=>update(event.target.value)} maxLength={4000} rows={3} disabled={sending} aria-label={t("متن پیام","Message text")} data-validation-reason={text.trim()&&!isPlainMessage(text,4000)?"format":undefined} placeholder={t("پیامتان را بنویسید…","Write a message…")}/>
+  <RichTextEditor compact value={text} onChange={update} maxLength={chatTextLimit} lang={lang} disabled={sending} label={t("متن پیام","Message text")} placeholder={t("پیامتان را بنویسید…","Write a message…")}/>
   {error&&<p className="chat-error" role="alert">{error}</p>}
   <div className="direct-composer-actions">
    {onAttach?<button className="btn" type="button" disabled={sending} onClick={onAttach}><Paperclip size={16}/>{t('ارسال فایل','Attach files')}</button>:
     <small>{t('Ctrl + Enter برای ارسال','Ctrl + Enter to send')}</small>}
-   <button className="btn primary" type="submit" disabled={sending||!isPlainMessage(text,4000)} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button>
+   <button className="btn primary" type="submit" disabled={sending||!validChatText(chatPayload(text.trim()))} data-action="save"><Send size={16}/>{sending?t('در حال ارسال…','Sending…'):t('ارسال پیام','Send message')}</button>
   </div>
  </form>;
 }

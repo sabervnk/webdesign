@@ -161,8 +161,8 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
    {s.status!=='scheduled'&&<Status session={s}/>}
    <div className="session-row-actions">
     {student&&!paused&&onlineClassAvailable(s)&&<OnlineClassDialog key={s.id+student.id} sessionId={s.id} studentId={student.id} studentName={student.name} lang={lang}/>}
-    {review&&!s.paid&&<button type="button" className="btn compact" onClick={()=>onEdit(changeSessionStatus(s,'held'))}>{t('پایان جلسه','Finish lesson')}</button>}
-    {student&&s.status!=='cancelled'&&<LessonWork session={s.id} teacher lang={lang} online={s.type==='online'}/>}
+    {review&&!s.paid&&<button type="button" className="btn compact warning" onClick={()=>onEdit(changeSessionStatus(s,'held'))}>{t('پایان جلسه','Finish lesson')}</button>}
+    {student&&s.status!=='cancelled'&&<LessonWork session={s.id} teacher lang={lang} online={s.type==='online'} triggerClassName="btn compact session-plan-action"/>}
     {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌ها','Files')}</button>}
     <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15} aria-hidden="true"/></button>
    </div>

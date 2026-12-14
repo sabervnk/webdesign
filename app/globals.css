@@ -491,3 +491,20 @@ html[dir=rtl] .lucide-arrow-left{transform:rotate(180deg)}
 .plain-text-editor>.plain-message-input{display:block;inline-size:100%;box-sizing:border-box;min-inline-size:0;padding:10px 12px;border:0;border-radius:0;background:var(--card);color:var(--foreground);outline:none;resize:vertical;line-height:1.8}
 .plain-text-editor>.plain-message-input:focus-visible{outline:none}
 .plain-editor-count{display:block;padding:4px 10px;text-align:end;font-size:.76rem;color:var(--muted-foreground)}
+
+.graphic-memo-board .memo-board-heading{gap:11px}
+.graphic-memo-board .memo-board-mark{width:40px;height:44px;border-radius:9px}
+.graphic-memo-board .memo-board-mark svg{width:22px;height:22px}
+.graphic-memo-board .memo-board-heading h2{font-size:1.15rem;margin:3px 0}
+.graphic-memo-board .memo-board-tools{gap:9px;margin-block:14px;padding-block:8px}
+.graphic-memo-board .memo-filter-tabs button{padding:5px 8px}
+.graphic-memo-board .memo-paper-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,198px),1fr));gap:16px}
+.graphic-memo-board .memo-paper{min-height:158px;padding:23px 13px 9px}
+.graphic-memo-board .memo-paper-text{min-height:72px;background-image:repeating-linear-gradient(transparent,transparent 22px,#514e3712 22px,#514e3712 23px)}
+.graphic-memo-board .memo-paper .blog-rich-content{font-size:.8rem;line-height:23px}
+.graphic-memo-board .memo-paper .blog-rich-content :is(p,h2){min-height:23px;line-height:23px}
+.graphic-memo-board .memo-paper h3{font-size:.9rem;margin-block-end:7px}
+.graphic-memo-board .memo-paper footer{margin-block-start:7px;padding-block-start:7px}
+.graphic-memo-board .memo-composer{padding:14px;gap:9px;margin-block:12px 18px}
+.graphic-memo-board .memo-composer .standard-rich-editor .ql-editor{min-height:96px}
+.graphic-memo-board .memo-board-empty{padding:14px 10px}

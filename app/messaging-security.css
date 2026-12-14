@@ -189,3 +189,10 @@
 .unread-badge{display:inline-grid;place-items:center;min-inline-size:21px;padding:1px 5px;border-radius:999px;background:var(--primary);color:var(--primary-foreground);font-size:.73rem}
 @container workspace-main (max-width:740px){.chat-student-list{max-block-size:190px}}
 @media(max-width:680px){.chat-student-list{max-block-size:175px}}
+
+.direct-thread[data-expanded=true] .direct-chat-log{block-size:max(480px,72svh)}
+.direct-thread-header>button{flex:none}
+.direct-bubble .blog-rich-content{color:inherit;font-size:inherit;line-height:inherit;overflow-wrap:anywhere}
+.direct-bubble .blog-rich-content>:first-child{margin-block-start:0}
+.direct-bubble .blog-rich-content>:last-child{margin-block-end:0}
+.direct-composer .standard-rich-editor.compact .ql-editor,.chat-inline-editor .standard-rich-editor.compact .ql-editor{min-block-size:76px}

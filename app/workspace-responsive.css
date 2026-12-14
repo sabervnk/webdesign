@@ -569,3 +569,17 @@
 .payment-compose-card{min-inline-size:0}
 .payment-compose-card .standard-rich-editor{min-inline-size:0;background:var(--card);border-radius:10px}
 .payment-compose-card .ql-editor{min-block-size:145px}
+
+.session-row-actions .meet-trigger,
+.session-row-actions .session-row-files,
+.session-row-actions .session-plan-action{
+ background:color-mix(in srgb,var(--session-action-color) 12%,var(--card));
+ border-color:color-mix(in srgb,var(--session-action-color) 30%,var(--border));
+ color:var(--session-action-color);
+}
+.session-row-actions .meet-trigger{--session-action-color:#0e6559}
+.session-row-actions .session-row-files{--session-action-color:#44576d}
+.session-row-actions .session-plan-action{--session-action-color:#7446a5}
+.dark .session-row-actions .meet-trigger{--session-action-color:#83dac7}
+.dark .session-row-actions .session-row-files{--session-action-color:#bccddd}
+.dark .session-row-actions .session-plan-action{--session-action-color:#dab8fa}

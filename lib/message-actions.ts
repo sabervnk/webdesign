@@ -1,11 +1,11 @@
 import {z} from 'zod';
-import {isPlainMessage,plainMessageError} from './plain-message.ts';
+import {chatPayloadLimit,validChatText} from './chat-text.ts';
 import {updateLibrary} from './class-library.ts';
 import type {Workspace} from './model.ts';
 
 const scope={studentId:z.string().max(80).optional(),teacherId:z.string().max(160).optional()};
 const id=z.string().uuid();
-const text=z.string().trim().min(1).max(4000).refine(value=>isPlainMessage(value,4000),plainMessageError);
+const text=z.string().trim().min(1).max(chatPayloadLimit).refine(validChatText);
 export const messageAction=z.discriminatedUnion('action',[
  z.object({...scope,action:z.literal('read'),throughId:id}).strict(),
  z.object({...scope,action:z.literal('edit'),id,text}).strict(),

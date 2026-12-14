@@ -59,17 +59,40 @@ function DemoNavigation(){
 }
 function Application(){
  const url=useLocation(),[data,setData]=useState<DemoBootstrap|null>(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;fetch('/__classer_demo__/state'+(/^\/(student|dashboard|schedule|students|class-requests|class-materials|finance|messages|reviews|studio|journal|admin|signin)(?:[/?]|$)/.test(url)?'?panel=1':'')).then(async r=>await r.json() as DemoBootstrap).then(j=>{if(active){setData(j);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[url]);
  const path=url.split('?')[0],params=new URLSearchParams(url.split('?')[1]||'');
+ const dashboard=/^\/dashboard\/?$/.test(path);
+ const teacherPage=/^\/(dashboard|schedule|students|class-requests|class-materials|finance|messages|reviews|studio|journal)(?:\/|$)/.test(path);
+ useEffect(()=>{
+  const controller=new AbortController(),{signal}=controller;
+  const endpoint='/__classer_demo__/state'+(/^\/(student|dashboard|schedule|students|class-requests|class-materials|finance|messages|reviews|studio|journal|admin|signin)(?:[/?]|$)/.test(url)?'?panel=1':'');
+  async function load(){
+   async function read(){
+    const response=await fetch(endpoint,{signal});
+    if(!response.ok)throw Error('دریافت وضعیت دمو انجام نشد.');
+    return await response.json() as DemoBootstrap;
+   }
+   try{
+    let snapshot=await read();
+    if(dashboard&&snapshot.account?.role!=='teacher'&&!signal.aborted){
+     const response=await fetch('/__classer_demo__/role',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role:'teacher'}),signal});
+     if(!response.ok)throw Error('ورود به حساب معلم دمو انجام نشد.');
+     snapshot=await read();
+    }
+    if(!signal.aborted){setData(snapshot);setError('')}
+   }catch(e){if(!signal.aborted)setError((e as Error).message)}
+  }
+  void load();
+  return ()=>controller.abort();
+ },[url,dashboard]);
  const legacyReviews=path==='/studio'&&params.get('tab')==='reviews';
- useEffect(()=>{if(!data)return;if(['/dashboard','/students','/schedule','/class-requests','/class-materials','/finance','/messages','/reviews','/studio','/journal','/admin','/student'].some(p=>path===p||path.startsWith(p+'/'))&&!data.account)navigate('/signin',true);else if(legacyReviews)navigate('/reviews',true);if(path==='/signout'){fetch('/api/auth/logout',{method:'POST'}).then(()=>navigate('/signin',true))}},[data,path,legacyReviews]);
+ useEffect(()=>{if(!data)return;if(['/dashboard','/students','/schedule','/class-requests','/class-materials','/finance','/messages','/reviews','/studio','/journal','/admin','/student'].some(p=>path===p||path.startsWith(p+'/'))&&!data.account&&!dashboard)navigate('/signin',true);else if(legacyReviews)navigate('/reviews',true);if(path==='/signout'){fetch('/api/auth/logout',{method:'POST'}).then(()=>navigate('/signin',true))}},[data,path,legacyReviews,dashboard]);
  if(error)return <p className="save-error" role="alert">{error}</p>;if(!data||legacyReviews)return null;
  const catalogue:Catalogue=data.catalogue;const [section,id]=path.slice(1).split('/');let page:React.ReactNode;
  if(path==='/signin'||path.startsWith('/signin-with-chatgpt'))page=<><p className="classer-demo-credentials">ورود نمونه <bdi>teacher / admin / student</bdi> · رمز <bdi>demo1234</bdi> · کد تصویر <bdi>123456</bdi></p><LocalLogin key={url} initial={params.get('mode')==='change'?'change':params.get('mode')==='reset'?'reset':'login'} forced={false}/></>;
  else if(path==='/admin/content')page=<main><ContentWorkbench/></main>;
  else if(section==='admin')page=<AdminPanel local me={data.account?.id||'demo-admin'} superAdmin displayName={data.account?.name||'مدیر نمونه'}/>;
  else if(section==='student')page=data.account?.role==='student'?<StudentPanel view={params.get('view')} sessionId={params.get('session')} requestId={params.get('request')}/>:<main className="classer-console"><h1>پنل شاگرد دمو</h1><p>برای مشاهدهٔ پروندهٔ نمونه، «پنل شاگرد» را از نوار بالای صفحه انتخاب کنید.</p></main>;
- else if(['dashboard','students','schedule','class-requests','class-materials','finance','messages','reviews','studio','journal'].includes(section))page=<TeacherWorkspace/>;
+ else if(teacherPage)page=data.account?.role==='teacher'?<TeacherWorkspace/>:<main className="classer-console"><Link href="/dashboard">ورود به پنل معلم دمو</Link></main>;
  else if(path==='/')page=<PublicSite view="home" initialCatalogue={catalogue}/>;
  else if(section==='teachers')page=<PublicSite view={id?'teacher':'teachers'} initialCatalogue={catalogue} recordId={id} demoRequests videoUrl={data.videos?.[id]?.visible?'/api/public-video/'+id:undefined}/>;
  else if(section==='blog')page=<PublicSite view={id?'article':'blog'} initialCatalogue={catalogue} recordId={id}/>;

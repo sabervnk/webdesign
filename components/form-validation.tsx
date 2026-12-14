@@ -102,7 +102,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
    if(!rect.width||!rect.height)return;
    clearSuccess();
    const en=document.documentElement.lang.startsWith("en");
-   const labels=field.type==="tel"?["شمارهٔ تلفن درست وارد شد","Phone number looks good"]:field.type==="email"?["نشانی ایمیل درست وارد شد","Email address looks good"]:field.type==="url"?["نشانی وب درست وارد شد","Web address looks good"]:["درست وارد شد","Looks good"];
+   const labels=field.type==="tel"?["شمارهٔ تلفن درست وارد شد","Phone number looks good"]:["نشانی ایمیل درست وارد شد","Email address looks good"];
    feedback=document.createElement("div");feedback.className="classer-validation-celebration";feedback.dir=en?"ltr":"rtl";
    feedback.setAttribute("data-no-translate","");
    Object.assign(feedback.style,{left:rect.left+"px",top:rect.top+"px",width:rect.width+"px",height:rect.height+"px",borderRadius:getComputedStyle(anchor as HTMLElement).borderRadius});
@@ -114,7 +114,7 @@ export function FormValidation({copy}:{copy:CopyValues}){
   }
   function onBlur(event:FocusEvent){
    const field=event.target;
-   if(!isField(field)||field.hasAttribute("data-validation-managed")||(!field.form&&!field.closest(".field")&&!field.hasAttribute("data-validation-reason"))||!edited.has(field)||!field.value.trim()||field.disabled||!field.willValidate||["checkbox","radio","range","file","color","search"].includes(field.type))return;
+   if(!isField(field)||(field.type!=='email'&&field.type!=='tel')||field.hasAttribute("data-validation-managed")||(!field.form&&!field.closest(".field")&&!field.hasAttribute("data-validation-reason"))||!edited.has(field)||!field.value.trim()||field.disabled||!field.willValidate||["checkbox","radio","range","file","color","search"].includes(field.type))return;
    if(!field.validity.valid||field.dataset.validationReason){clearSuccess();show(field);return;}
    if(active?.field===field)clear();
    if(accepted.get(field)===field.value)return;

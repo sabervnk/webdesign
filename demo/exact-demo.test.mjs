@@ -1050,3 +1050,18 @@ test('published availability only returns a future slot that fits the class and 
  const w=state.workspaces['sample-sara'].data;w.sessions.push({...w.sessions[0],...slot,status:'scheduled'});
  assert.equal((await(await call(state,query+'45')).json()).next,null);
 });
+
+test('formatted chat messages survive sending and editing across roles',async()=>{
+ const state=createState();
+ const student=state.accounts.find(a=>a.id==='demo-student');
+ const id=crypto.randomUUID(),path='/api/messages?studentId='+student.student_id;
+ state.currentAccount=student.teacher_id;
+ const text='chat-rich-v1\n**جلسهٔ امروز** 😊';
+ assert.equal((await call(state,path,'POST',{action:'send',id,text})).status,201);
+ assert.equal((await call(state,path,'POST',{action:'edit',id,text:'chat-rich-v1\n![x](https://example.com/x.png)'})).status,400);
+ const updated='chat-rich-v1\n*تمرین*\n\n- مرور\n- مکالمه';
+ assert.equal((await call(state,path,'POST',{action:'edit',id,text:updated})).status,200);
+ state.currentAccount=student.id;
+ const thread=await(await call(state,'/api/messages')).json();
+ assert.equal(thread.messages.find(item=>item.id===id).text,updated);
+});
