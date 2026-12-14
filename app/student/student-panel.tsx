@@ -1,4 +1,6 @@
 'use client';
+import '@/app/messaging-security.css';
+import {LessonQueue} from '@/components/lesson-work';
 import {TeacherReviews} from '@/components/teacher-reviews';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {useCurrentTime} from '@/hooks/use-current-time';
@@ -12,14 +14,14 @@ import Link from 'next/link';
 import {useClassroomUpdates} from '@/hooks/use-classroom-updates';
 import {RequestUpdates} from '@/components/request-updates';
 import {useMessageUnread} from '@/hooks/use-message-unread';
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {ArrowUpLeft,BookOpen,CalendarDays,CalendarPlus,ChevronDown,ClipboardList,FolderOpen,Globe,Menu,GraduationCap,Headphones,LayoutDashboard,MessageSquare,Mic,PenLine,UserRound,Wallet} from 'lucide-react';
 import {DashboardNotice} from '@/components/dashboard-notice';
 import {LearnerBookingRequests} from '@/components/learner-booking-requests';
-import {StudentProfile} from './student-profile';
-import {ClassroomMaterials} from '@/components/classroom-materials';
-import {ClassroomTools} from '@/components/classroom-tools';
-import {DirectConversation} from '@/components/direct-messenger';
+const StudentProfile=lazy(async()=>({default:(await import('./student-profile')).StudentProfile}));
+const ClassroomMaterials=lazy(async()=>({default:(await import('@/components/classroom-materials')).ClassroomMaterials}));
+const ClassroomTools=lazy(async()=>({default:(await import('@/components/classroom-tools')).ClassroomTools}));
+const DirectConversation=lazy(async()=>({default:(await import('@/components/direct-messenger')).DirectConversation}));
 import {displayDate} from '@/lib/date-display';
 import {formatMoney,formatTotals} from '@/lib/model';
 import type {LearnerDashboard} from '@/lib/learner-dashboard';
@@ -138,7 +140,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
    active?.abort();
    active=new AbortController();
    const {signal}=active;
-   fetch('/api/student',{cache:'no-store',signal}).then(async response=>{
+   fetch(current==='overview'?'/api/student?overview=1':'/api/student',{cache:'no-store',signal}).then(async response=>{
     const learner=await response.json() as LearnerDashboard&{error?:string};
     if(signal.aborted)return;
     if(response.status===404&&'unlinked' in learner){setData(null);setError('');setUnlinked(true);return;}
@@ -152,7 +154,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
    active?.abort();
    window.removeEventListener('focus',refresh);
   };
- },[revision,lang]);
+ },[revision,lang,current]);
  const next=data?.sessions.filter(session=>session.status==='scheduled'&&!session.suspended&&sessionEndTimestamp(session)>(now||Infinity))
   .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0];
  const fileSession=current==='files'&&sessionId?data?.sessions.find(item=>item.id===sessionId):undefined;
@@ -196,12 +198,17 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
      })}
     </nav>
    </aside>
-   <div className="learner-content" id="learner-content" tabIndex={-1} ref={content}>
+   <Suspense fallback={<p role="status">{t('در حال دریافت…','Loading…')}</p>}><div className="learner-content" id="learner-content" tabIndex={-1} ref={content}>
     {current!=='overview'&&<nav className="learner-crumb" aria-label={t('مسیر صفحه','Breadcrumb')}>
      <Link href="/student">{t('پنل زبان‌آموز','Student portal')}</Link><span aria-hidden="true">‹</span>
      {current==='files'&&sessionId?<><Link href={viewUrl('files')}>{t('فایل‌های آموزشی','Learning materials')}</Link><span aria-hidden="true">‹</span><strong aria-current="page">{t('فایل‌های جلسه','Session files')}</strong></>:
       <strong aria-current="page">{currentLabel}</strong>}
     </nav>}
+    {current==='overview'&&data&&!unlinked&&<><section className="learner-next" data-upcoming={!!next}>
+       <header className="learner-section-heading"><h2>{t('جلسهٔ بعدی','Next session')}</h2><CalendarDays size={21} aria-hidden="true"/></header>
+       {next?<LearnerSessionCard session={next} calendar={lang==='en'?'gregory':data.calendar} lang={lang} showDate onChange={()=>setRevision(value=>value+1)}/>:<p className="learner-empty">{t('جلسهٔ پیش‌رویی ثبت نشده است.','No upcoming class is scheduled.')}</p>}
+       <Link className="learner-link" href={viewUrl('classes')}>{t('مشاهدهٔ برنامهٔ کلاس‌ها','View class schedule')}<ArrowUpLeft size={16}/></Link>
+      </section><LessonQueue lang={lang}/></>}
     <RequestUpdates updates={requestUpdates} role="student" lang={lang}/>
     {unread.messages>0&&<DashboardNotice tone="message" title={number.format(unread.messages)+' '+t('پیام خوانده‌نشده از معلم','unread messages from your teacher')}
      action={current!=='conversation'&&<Link className="btn compact" href={viewUrl('conversation')}>{t('باز کردن گفتگو','Open conversation')}</Link>}/>}
@@ -217,11 +224,6 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title={t('برنامهٔ کلاس شما فعلاً معلق است','Your class schedule is currently paused')}/>}
      {current==='overview'&&<div className="learner-overview">
-      <section className="learner-next" data-upcoming={!!next}>
-       <header className="learner-section-heading"><h2>{t('جلسهٔ بعدی','Next session')}</h2><CalendarDays size={21} aria-hidden="true"/></header>
-       {next?<LearnerSessionCard session={next} calendar={lang==='en'?'gregory':data.calendar} lang={lang} showDate onChange={()=>setRevision(value=>value+1)}/>:<p className="learner-empty">{t('جلسهٔ پیش‌رویی ثبت نشده است.','No upcoming class is scheduled.')}</p>}
-       <Link className="learner-link" href={viewUrl('classes')}>{t('مشاهدهٔ برنامهٔ کلاس‌ها','View class schedule')}<ArrowUpLeft size={16}/></Link>
-      </section>
       <div className="learner-shortcuts">
        {shortcuts.map(([key,fa,en,Icon])=><Link href={viewUrl(key)} key={key}>
         <span className="learner-shortcut-icon"><Icon size={19} aria-hidden="true"/></span>
@@ -231,7 +233,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
       <Skills data={data} lang={lang} compact/>
      </div>}
      {current==='classes'&&<LearnerSchedule sessions={data.sessions} calendar={lang==='en'?'gregory':data.calendar} lang={lang} today={tehranDay()} onChange={()=>setRevision(value=>value+1)}/>}
-     {current==='skills'&&<Skills data={data} lang={lang}/>}
+     {current==='skills'&&<><Skills data={data} lang={lang}/><LessonQueue history lang={lang}/></>}
      {current==='fees'&&<Fees data={data} lang={lang}/>}
      {current==='conversation'&&<section className="learner-conversation"><header className="learner-section-heading"><h2>{t('گفت‌وگو با معلم','Teacher conversation')}</h2></header><DirectConversation lang={lang}/></section>}
      {current==='requests'&&<ClassroomTools role="student" lang={lang} section="requests" trackSession highlightId={requestId??undefined}
@@ -245,7 +247,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
        <ClassroomMaterials key={fileSession?.id??'all'} role="student" lang={lang} sessionId={fileSession?.id}/>}
      </section>}
     </>}
-   </div>
+   </div></Suspense>
   </div>
  </main>;
 }

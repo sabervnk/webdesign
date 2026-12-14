@@ -2,7 +2,8 @@ import {useSiteConfirmation} from '@/components/site-confirmation';
 import {BackToTop} from '../../components/back-to-top';
 import React,{lazy,Suspense,useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import PublicSite from '../../app/public-site';
+const loadPublic=()=>import('../../app/public-site');
+const PublicSite=lazy(loadPublic);
 import {SiteCopyProvider} from '../../components/site-copy-provider';
 import {AutomaticTranslation} from '../../components/automatic-translation';
 import {useLocation,navigate} from './navigation';
@@ -12,11 +13,19 @@ import type {DemoState} from './runtime';
 import Link from './next-link';
 
 type DemoBootstrap=Pick<DemoState,'values'|'videos'> & {account:DemoState['accounts'][number] | null;catalogue:Catalogue};
-const TeacherWorkspace = lazy(() => import('../../app/workspace'));
+const loadTeacher=()=>import('../../app/workspace');
+const TeacherWorkspace=lazy(loadTeacher);
 const AdminPanel = lazy(() => import('../../app/admin/panel'));
-const StudentPanel = lazy(() => import('../../app/student/student-panel'));
+const loadStudent=()=>import('../../app/student/student-panel');
+const StudentPanel=lazy(loadStudent);
 const LocalLogin = lazy(() => import('../../components/local-login'));
 const ContentWorkbench = lazy(async () => ({default:(await import('../../components/content-workbench')).ContentWorkbench}));
+
+// Start the visible route chunk while the demo service worker opens its local database.
+const firstRoute=location.pathname.split('/')[1];
+if(firstRoute==='student')void loadStudent().catch(()=>{});
+else if(['dashboard','students','schedule','class-requests','class-materials','finance','messages','reviews','studio','journal'].includes(firstRoute))void loadTeacher().catch(()=>{});
+else if(['','teachers','blog','contact'].includes(firstRoute))void loadPublic().catch(()=>{});
 
 function DemoNotice({children}:{children:React.ReactNode}){
  const ref=useRef<HTMLElement>(null);
@@ -50,7 +59,7 @@ function DemoNavigation(){
 }
 function Application(){
  const url=useLocation(),[data,setData]=useState<DemoBootstrap|null>(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;fetch('/__classer_demo__/state').then(async r=>await r.json() as DemoBootstrap).then(j=>{if(active){setData(j);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[url]);
+ useEffect(()=>{let active=true;fetch('/__classer_demo__/state'+(/^\/(student|dashboard|schedule|students|class-requests|class-materials|finance|messages|reviews|studio|journal|admin|signin)(?:[/?]|$)/.test(url)?'?panel=1':'')).then(async r=>await r.json() as DemoBootstrap).then(j=>{if(active){setData(j);setError('')}}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[url]);
  const path=url.split('?')[0],params=new URLSearchParams(url.split('?')[1]||'');
  const legacyReviews=path==='/studio'&&params.get('tab')==='reviews';
  useEffect(()=>{if(!data)return;if(['/dashboard','/students','/schedule','/class-requests','/class-materials','/finance','/messages','/reviews','/studio','/journal','/admin','/student'].some(p=>path===p||path.startsWith(p+'/'))&&!data.account)navigate('/signin',true);else if(legacyReviews)navigate('/reviews',true);if(path==='/signout'){fetch('/api/auth/logout',{method:'POST'}).then(()=>navigate('/signin',true))}},[data,path,legacyReviews]);
@@ -68,4 +77,4 @@ function Application(){
  else page=<main className="classer-console"><h1>صفحه پیدا نشد</h1><Link href="/">صفحهٔ اصلی</Link></main>;
  return <SiteCopyProvider values={data.values}><DemoNavigation/><Suspense fallback={<main className="classer-console" role="status">در حال بارگذاری…</main>}>{page}</Suspense><AutomaticTranslation/><BackToTop/></SiteCopyProvider>;
 }
-createRoot(document.getElementById('app')!).render(<Application/>);
+export function mount(){createRoot(document.getElementById('app')!).render(<Application/>)}

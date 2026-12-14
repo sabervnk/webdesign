@@ -1,0 +1,7 @@
+.lesson-dialog{max-block-size:86dvh;overflow-y:auto;width:min(94vw,38rem)}
+.lesson-work,.lesson-work label,.lesson-queue{display:grid;gap:.65rem}
+.lesson-work{gap:1rem}.lesson-work section,.lesson-queue>div{border-block-start:1px solid color-mix(in srgb,currentColor 16%,transparent);padding-block:.65rem}
+.lesson-work p,.lesson-queue span{white-space:pre-wrap;overflow-wrap:anywhere}.lesson-work audio{max-width:100%}
+.lesson-queue{padding:1rem;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:1rem;margin-block:1rem}
+.lesson-queue>div{display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap}
+.lesson-work input[type=file]{width:100%}

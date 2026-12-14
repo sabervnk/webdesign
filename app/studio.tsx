@@ -1,4 +1,5 @@
 'use client';
+import {PublishedTimes} from '@/components/published-times';
 import {HoldConfirmButton} from '@/components/hold-confirm-button';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {isTeachingLanguage,englishVarieties,selectableTeachingLanguages,type TeachingLanguage} from '@/lib/teaching-languages';
@@ -318,6 +319,7 @@ export function TeacherStudio({lang,workspaceProfile,onIdentity,account,access,e
    <form id="studio-portfolio-classes" onSubmit={publishProfile}>
    <FeeMatrix p={profile} lang={lang} t={t} onChange={updateOffers} onEditLanguages={()=>setTab('account')} draftOwner={profile.id}/>
    </form>
+   <PublishedTimes lang={lang}/>
    {extraClasses}
    {profile.formats.includes('in-person')&&<section className="studio-location-section"><div className="studio-section-icon"><MapPin size={22}/></div><div><h3>{t('محل برگزاری کلاس حضوری','In-person class location')}</h3><p>{t('شهر برگزاری را مشخص کنید تا زبان‌آموزان بتوانند شما را پیدا کنند.','Set your city so nearby learners can find your classes.')}</p><TextPair {...pair} label={t('شهر کلاس حضوری','City for in-person classes')} base={profile.city} translated={translated.city} max={100} required onBase={v=>update('city',v)} onTranslated={v=>translate('city',v)} form="studio-portfolio-classes"/></div></section>}
   </fieldset>

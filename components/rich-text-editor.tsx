@@ -19,7 +19,7 @@ export function RichTextEditor({value,onChange,lang='fa',maxLength=50000,disable
  const [ready,setReady]=useState(false),[error,setError]=useState(''),[emojiOpen,setEmojiOpen]=useState(false);const t=(fa:string,en:string)=>lang==='fa'?fa:en;
  const number=new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB');
  const install=useEffectEvent(()=>{let alive=true;const wrapper=host.current;if(!wrapper)return;setReady(false);
- Promise.all([import('quill'),import('dompurify')]).then(([{default:Quill,Delta},{default:purifier}])=>{if(!alive)return;
+ Promise.all([import('quill'),import('dompurify'),import('quill/dist/quill.snow.css')]).then(([{default:Quill,Delta},{default:purifier}])=>{if(!alive)return;
  if(!Quill.imports['formats/lessonImage']){
  const Block=Quill.import('blots/block/embed') as typeof import('quill/blots/block')['BlockEmbed'];
  class LessonImage extends Block{static blotName='lessonImage';static tagName='IMG';static create(v:MediaValue){const node=super.create() as HTMLImageElement;node.src=safeLink(v?.src)??'';node.alt=v?.caption??'';return node}static value(node:HTMLImageElement){return {src:node.getAttribute('src')??'',caption:node.alt}}}

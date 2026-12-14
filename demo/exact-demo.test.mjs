@@ -6,7 +6,7 @@ import {shiftDay} from '../lib/class-form.ts';
 import {createState,handle,today} from './.test/runtime.mjs';
 const storage=new Map(),blobs={get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,v),remove:async k=>storage.delete(k)};
 function call(state,path,method='GET',body){return handle(new Request('https://demo.example'+path,{method,...body!==undefined?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}}),state,blobs)}
-test('original UI modules and original styles are the build inputs',async()=>{const source=await readFile(new URL('./src/application.tsx',import.meta.url),'utf8');for(const p of ['app/public-site','app/workspace','app/admin/panel','app/student/student-panel','components/local-login'])assert.ok(source.includes('../../'+p),p);const metadata=JSON.parse(await readFile(new URL('./dist/demo-version.json',import.meta.url),'utf8'));assert.equal(metadata.ui,'original-components');for(const [path,hash] of Object.entries(metadata.sourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex'),hash,path);const css=await readFile(new URL('./src/ui.css',import.meta.url),'utf8');assert.ok(css.includes("@import '../../app/admin-design.css'"));assert.ok(!source.includes('teacherCard('));});
+test('original UI modules and original styles are the build inputs',async()=>{const source=await readFile(new URL('./src/application.tsx',import.meta.url),'utf8');for(const p of ['app/public-site','app/workspace','app/admin/panel','app/student/student-panel','components/local-login'])assert.ok(source.includes('../../'+p),p);const metadata=JSON.parse(await readFile(new URL('./dist/demo-version.json',import.meta.url),'utf8'));assert.equal(metadata.ui,'original-components');for(const [path,hash] of Object.entries(metadata.sourceHashes))assert.equal(createHash('sha256').update(await readFile(new URL('../'+path,import.meta.url))).digest('hex'),hash,path);const css=await readFile(new URL('./src/ui.css',import.meta.url),'utf8');assert.ok(!css.includes("admin-design.css"));assert.match(await readFile(new URL('../app/admin/panel.tsx',import.meta.url),'utf8'),/admin-design\.css/);assert.ok(!source.includes('teacherCard('));});
 test('three failed demo sign-ins require the security check',async()=>{
  const state=createState(),attempt=body=>call(state,'/api/auth/login','POST',{username:'teacher',...body});
  for(let index=0;index<2;index++)assert.equal((await attempt({password:'incorrect-password'})).status,401);
@@ -1006,4 +1006,47 @@ test('single-session prices use the configured duration or an explicit manual ba
  const proposal=await call(state,path,'POST',{action:'reject',id:quotedId,reason:'',revision:row.events.at(-1).at,proposal:{date:later,time:'19:00'}});
  assert.equal(proposal.status,200,await proposal.clone().text());
  assert.equal((await proposal.json()).requests.find(request=>request.id===quotedId).events.at(-1).quote.rate,600000);
+});
+
+test('a learner can submit two attempts and receive feedback on their own lesson',async()=>{
+ const state=createState(),student=state.accounts.find(a=>a.id==='demo-student');
+ const sessions=state.workspaces[student.teacher_id].data.sessions;
+ const session=sessions.find(s=>s.studentId===student.student_id&&s.status!=='cancelled');
+ const url='/api/lessons?session='+session.id;
+ const plan={goal:'Explain a route',skill:'speaking',practice:'Record directions',resource:'',venue:'',summary:'Directions',due:'',feedback:''};
+ state.currentAccount=student.teacher_id;
+ assert.equal((await call(state,url,'PUT',{plan,revision:0,template:true})).status,200);
+ assert.equal((await call(state,url,'PUT',{plan,revision:0})).status,409);
+ state.currentAccount=student.id;
+ assert.equal((await call(state,'/api/lessons?session='+sessions.find(s=>s.studentId!==student.student_id).id)).status,404);
+ assert.equal((await call(state,url,'PUT',{plan,revision:1})).status,405);
+ const submit=async token=>{
+  const form=new FormData();form.set('attempt',token);form.set('text','Turn left.');form.set('file',new File(['audio'],'sample.mp3',{type:'audio/mpeg'}));
+  return handle(new Request('https://demo.example'+url,{method:'POST',body:form}),state,blobs);
+ };
+ const token=crypto.randomUUID();assert.equal((await submit(token)).status,200);
+ assert.equal((await(await submit(token)).json()).attempts.length,1);
+ assert.equal(await(await call(state,url+'&file='+token)).text(),'audio');
+ state.currentAccount=student.teacher_id;
+ const reviewed=await(await call(state,url,'PUT',{plan:{...plan,feedback:'Clear instructions'},revision:2})).json();
+ assert.equal(reviewed.reviewedAttempts,1);assert.equal(reviewed.templates[0].goal,plan.goal);
+ state.currentAccount=student.id;
+ const second=await(await submit(crypto.randomUUID())).json();
+ assert.equal(second.attempts.length,2);assert.deepEqual(second.templates,[]);
+ assert.equal(second.plan.feedback,'Clear instructions');assert.equal(second.reviewedAttempts,1);
+ const dashboard=await(await call(state,'/api/student?overview=1')).json();
+ assert.ok(dashboard.sessions.length<=1);assert.deepEqual(dashboard.assessments,[]);
+});
+
+test('published availability only returns a future slot that fits the class and current timetable',async()=>{
+ const state=createState();state.currentAccount='sample-sara';
+ const slot={date:shiftDay(today(),10),time:'05:00',duration:60};
+ assert.equal((await call(state,'/api/availability','POST',{action:'add',slot})).status,200);
+ state.currentAccount=null;
+ const query='/api/availability?teacher=sample-sara&duration=';
+ assert.equal((await(await call(state,query+'45')).json()).next.time,slot.time);
+ assert.equal((await(await call(state,query+'90')).json()).next,null);
+ assert.equal((await call(state,'/api/availability','POST',{action:'remove',slot})).status,403);
+ const w=state.workspaces['sample-sara'].data;w.sessions.push({...w.sessions[0],...slot,status:'scheduled'});
+ assert.equal((await(await call(state,query+'45')).json()).next,null);
 });

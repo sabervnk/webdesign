@@ -1,4 +1,5 @@
 'use client';
+import {NearestTime} from '@/components/published-times';
 import {ReviewStars,TeacherReviews} from '@/components/teacher-reviews';
 import {PlainTextEditor} from '@/components/plain-text-editor';
 import {ViewDensity,useViewDensity} from '@/components/view-density';
@@ -199,6 +200,7 @@ function PortfolioBooking({teacher,offers,onRequest,demoRequests}:{teacher:Teach
    </button>}
   </fieldset>:<p>{t('هنوز مدلی برای ثبت درخواست منتشر نشده است.','There are no published class options to request yet.')}</p>}
   <div className="portfolio-booking-footer">
+   {selected&&<NearestTime teacher={teacher.id} duration={selected.duration} lang={lang}/>}
    <button className="btn primary pub-full-btn" type="button" disabled={!selected||teacher.sample&&!demoRequests} onClick={()=>selected&&onRequest(selected)}>
     {t('درخواست این کلاس','Request this class')}<ArrowUpLeft size={17} aria-hidden="true"/>
    </button>
@@ -312,6 +314,7 @@ function InquiryForm({teacher,savedDraft:saved,onDraft,initialOffer,demoRequests
   <label className="field">{t('ساعت به وقت تهران *','Time in Tehran *')}<input required type="text" dir="ltr" inputMode="numeric" placeholder={t('مثلاً ۱۸:۳۰','e.g. 18:30')} value={localizedTime(form.time??'')} onChange={e=>set('time',formatClockInput(e.target.value,form.time??''))}/></label>
   <label className="field">{t('مدت هر جلسه، دقیقه *','Minutes per session *')}<input required type="text" inputMode="numeric" maxLength={3} placeholder={t('مثلاً ','e.g. ')+n(quote?.duration??60)} value={form.classMinutes?n(Number(form.classMinutes)):''} onChange={e=>set('classMinutes',e.target.value.replace(/[۰-۹٠-٩]/g,d=>String(d.charCodeAt(0)&15)).replace(/\D/g,'').slice(0,3))}/></label>
  </div>
+ {quote&&duration>0&&<p className="booking-first-date" aria-live="polite">{t('هزینهٔ این جلسه','Fee for this session')} · {formatMoney(proportionalFee(quote.rate,quote.duration,duration,quote.currency),quote.currency,lang)}</p>}
  {firstDate&&<p className="booking-first-date" aria-live="polite"><CalendarDays size={16} aria-hidden="true"/>
   {frequency==='weekly'?t('اولین جلسهٔ پیشنهادی','Suggested first session'):t('تاریخ پیشنهادی جلسه','Suggested session date')} · {formatSiteDate(firstDate,lang,{weekday:'long',day:'numeric',month:'long'})}
  </p>}

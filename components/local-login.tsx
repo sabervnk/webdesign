@@ -1,4 +1,5 @@
 'use client';
+import '@/app/messaging-security.css';
 import {DocumentLink} from '@/components/document-link';
 import {useCurrentTime} from '@/hooks/use-current-time';
 import {useBrowserPreference} from '@/hooks/use-browser-preference';

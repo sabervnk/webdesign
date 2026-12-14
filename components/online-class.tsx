@@ -101,11 +101,22 @@ export function OnlineClassDialog({sessionId,studentId,studentName,lang}:{sessio
     {saved&&<p className="meet-status" role="status"><Check size={16} aria-hidden="true"/>{t('تغییرات ذخیره شد.','Changes saved.')}</p>}
     <footer className="meet-actions">
      {!isSession&&settings?.defaultUrl&&<button type="button" className="btn" disabled={loading||saving} onClick={()=>void save(true)}>{t('برداشتن لینک ثابت','Remove default link')}</button>}
-     <button type="submit" className="btn primary" disabled={!settings||loading||saving||!dirty}>{saving?t('در حال ذخیره…','Saving…'):t('ذخیرهٔ لینک','Save link')}</button>
+     <button type="submit" className="btn primary" disabled={!settings||loading||saving||!dirty}>{saving?t('در حال ذخیره…','Saving…'):(isSession?t('ذخیره برای این جلسه','Save for this session'):t('ذخیره به‌عنوان لینک ثابت','Save as default link'))}</button>
     </footer>
    </form>
   </DialogContent>
  </Dialog>;
+}
+
+export function TeacherJoinClass({session,lang}:{session:string;lang:Language}){
+ const [url,setUrl]=useState<string|null>(null);
+ useEffect(()=>{
+  const controller=new AbortController();
+  meeting('/api/classroom/online?session='+encodeURIComponent(session),undefined,controller.signal)
+   .then(result=>{if(!controller.signal.aborted)setUrl(result.url)}).catch(()=>{});
+  return ()=>controller.abort();
+ },[session]);
+ return url?<a className="btn primary" target="_blank" rel="noopener noreferrer" href={url}><Video size={16}/>{lang==='fa'?'شروع کلاس':'Start class'}</a>:null;
 }
 
 export function LearnerOnlineClass({url,lang}:{url:string|null;lang:Language}){

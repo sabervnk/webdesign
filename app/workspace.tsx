@@ -1,6 +1,11 @@
 'use client';
+import '@/app/admin-design.css';
+import '@/app/profile-layout.css';
+import '@/app/messaging-security.css';
+import '@/app/admin-profile-polish.css';
+import {LessonWork,LessonQueue} from '@/components/lesson-work';
 import {TeacherReviews} from '@/components/teacher-reviews';
-import {OnlineClassDialog} from '@/components/online-class';
+import {OnlineClassDialog,TeacherJoinClass} from '@/components/online-class';
 import {onlineClassAvailable} from '@/lib/online-class';
 import {HoldConfirmButton} from '@/components/hold-confirm-button';
 import {switchTheme} from '@/lib/interface-motion';
@@ -14,7 +19,7 @@ import {TeachingLanguageBadge} from '@/components/teaching-language';
 import {SettlementBadge} from '@/components/settlement-badge';
 import {isTeachingLanguage,selectableTeachingLanguages,languages,type TeachingLanguage} from '@/lib/teaching-languages';
 import {RequestUpdates} from '@/components/request-updates';
-import {ExtraClassSettings} from '@/components/extra-class-settings';
+const ExtraClassSettings=dynamic(()=>import('@/components/extra-class-settings').then(m=>m.ExtraClassSettings),{loading:()=> <PageSkeleton compact/>});
 import {Pagination,usePagination} from '@/components/pagination';
 import {ViewDensity,useViewDensity} from '@/components/view-density';
 import {useTeacherClassroomActivity} from '@/hooks/use-classroom-updates';
@@ -22,7 +27,7 @@ import {DashboardNotice} from '@/components/dashboard-notice';
 import {NumberInput} from '@/components/number-input';
 import {useMessageActivity,type ConversationCounts} from '@/hooks/use-message-unread';
 import {calendarDays,calendarMonth,calendarWeekStart} from '@/lib/learner-calendar';
-import {TeacherMessenger} from '@/components/direct-messenger';
+const TeacherMessenger=dynamic(()=>import('@/components/direct-messenger').then(m=>m.TeacherMessenger),{loading:()=> <PageSkeleton compact/>});
 import {displayDate as formatSiteDate} from '@/lib/date-display';
 import {profileContact} from '@/lib/profile-contact';
 import {FeeBreakdown,FeeSummary} from '@/components/fee-breakdown';
@@ -50,18 +55,18 @@ import dynamic from 'next/dynamic';
 import PageSkeleton from '@/components/page-skeleton';
 import {shiftDay} from '@/lib/class-form';
 import {defaultClassroomSettings,type ClassroomSettings} from '@/lib/classroom-settings';
-import {TeacherClassRequests} from '@/components/teacher-class-requests';
-import {ClassroomMaterials} from '@/components/classroom-materials';
-import {TeacherClassMaterials} from '@/components/teacher-class-materials';
-import {ClassroomTools} from '@/components/classroom-tools';
+const TeacherClassRequests=dynamic(()=>import('@/components/teacher-class-requests').then(m=>m.TeacherClassRequests),{loading:()=> <PageSkeleton compact/>});
+const ClassroomMaterials=dynamic(()=>import('@/components/classroom-materials').then(m=>m.ClassroomMaterials),{loading:()=> <PageSkeleton compact/>});
+const TeacherClassMaterials=dynamic(()=>import('@/components/teacher-class-materials').then(m=>m.TeacherClassMaterials),{loading:()=> <PageSkeleton compact/>});
+const ClassroomTools=dynamic(()=>import('@/components/classroom-tools').then(m=>m.ClassroomTools),{loading:()=> <PageSkeleton compact/>});
 import {OpenCourseManager} from '@/components/open-course-manager';
 import {PaymentRequests,type PaymentDraft} from '@/components/payment-request';
 import {paymentRequestText} from '@/lib/payment-request';
 import {classIsPaused} from '@/lib/class-suspension';
-import {ClassSessionForm as SessionForm} from '@/components/class-session-form';
+const SessionForm=dynamic(()=>import('@/components/class-session-form').then(m=>m.ClassSessionForm),{loading:()=> <PageSkeleton compact/>});
 import {RichTextEditor} from '@/components/rich-text-editor';
 import {BlogContent} from '@/components/blog-content';
-import {proportionalFee,sessionNeedsReview,tehranDay} from '@/lib/session-policy';
+import {changeSessionStatus,proportionalFee,sessionEndTimestamp,sessionNeedsReview,tehranDay} from '@/lib/session-policy';
 import {MemoBoard} from '@/components/memo-board';
 import {DashboardClock} from '@/components/dashboard-clock';
 const TeacherStudio=dynamic(()=>import('./studio').then(m=>m.TeacherStudio),{loading:()=> <PageSkeleton compact/>});
@@ -156,6 +161,8 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
    {s.status!=='scheduled'&&<Status session={s}/>}
    <div className="session-row-actions">
     {student&&!paused&&onlineClassAvailable(s)&&<OnlineClassDialog key={s.id+student.id} sessionId={s.id} studentId={student.id} studentName={student.name} lang={lang}/>}
+    {review&&!s.paid&&<button type="button" className="btn compact" onClick={()=>onEdit(changeSessionStatus(s,'held'))}>{t('پایان جلسه','Finish lesson')}</button>}
+    {student&&s.status!=='cancelled'&&<LessonWork session={s.id} teacher lang={lang} online={s.type==='online'}/>}
     {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌ها','Files')}</button>}
     <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15} aria-hidden="true"/></button>
    </div>
@@ -277,9 +284,9 @@ export default function TeacherWorkspace(){
  const highlightedRequest=searchParams.get('request')??undefined;
  const [rosterDensity,setRosterDensity]=useViewDensity('roster');
  const pendingRequests=activity.count??(w.classRequests??[]).filter(item=>item.status==='pending'&&!item.hidden).length;
- const tehranTime=now?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Tehran',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(now):'00:00';
- const nextSession=route==='dashboard'?w.sessions.filter(s=>s.status==='scheduled'&&!pausedClass(s)&&
-  (s.date>today||(s.date===today&&s.time>=tehranTime))).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]:undefined;
+ const nextSession=route==='dashboard'&&now?w.sessions.filter(s=>s.status==='scheduled'&&!pausedClass(s)&&sessionEndTimestamp(s)>now).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]:undefined;
+ const previousSession=nextSession?w.sessions.filter(s=>s.studentId===nextSession.studentId&&s.status==='held'&&s.date+s.time<nextSession.date+nextSession.time).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time))[0]:undefined;
+ const lastNote=previousSession&&sessionNotes(previousSession).at(-1);
  const scheduledWeekStart=weekStart(selectedDay),scheduledWeekEnd=addDays(scheduledWeekStart,7);
  const scheduledWeekMinutes=route==='schedule'?w.sessions.reduce((total,s)=>s.date>=scheduledWeekStart&&s.date<scheduledWeekEnd&&s.status!=='cancelled'&&!pausedClass(s)?total+s.duration:total,0):0;
  const heading=student?student.name:(labels[route]?t(labels[route][0],labels[route][1]):t('صفحه پیدا نشد','Page not found'));
@@ -315,10 +322,15 @@ export default function TeacherWorkspace(){
    </div>
   </div>
   <div className="actions">
+   {nextSession&&onlineClassAvailable(nextSession)&&<TeacherJoinClass key={nextSession.id} session={nextSession.id} lang={lang}/>}
+   {nextSession&&<LessonWork key={nextSession.id} session={nextSession.id} teacher lang={lang} online={nextSession.type==='online'} label={t('آماده‌سازی جلسه','Prepare lesson')}/>}
    {nextSession&&<button type="button" className="btn teacher-next-details" onClick={()=>editSession(nextSession)}>{t('جزئیات جلسه','Class details')}</button>}
    <Link className="btn teacher-next-calendar" href="/schedule">{t('تقویم کلاس‌ها','Class calendar')}<ChevronLeft aria-hidden="true"/></Link>
   </div>
  </section>
+ {lastNote&&<details className="lesson-queue"><summary>{t('آخرین یادداشت این شاگرد','Last note for this learner')}</summary><BlogContent content={lastNote.text}/></details>}
+ {previousSession&&<LessonWork teacher session={previousSession.id} online={previousSession.type==='online'} lang={lang} label={t('خلاصهٔ جلسهٔ قبل','Previous class summary')}/>}
+ <LessonQueue teacher lang={lang}/>
  <div className="metrics teacher-overview-metrics">
   <Metric label={t('زبان‌آموزان فعال','Active students')} value={n(w.students.filter(s=>!s.suspended).length)} Icon={Users}/>
   <Metric label={t('کلاس‌های این هفته','Classes this week')} value={n(weekSessions.length)} foot={n(weekSessions.filter(s=>s.status==='held').length)+' '+t('جلسه برگزار شده','completed')} Icon={CalendarDays}/>

@@ -1,4 +1,8 @@
 'use client';
+import '@/app/admin-design.css';
+import '@/app/profile-layout.css';
+import '@/app/messaging-security.css';
+import '@/app/admin-profile-polish.css';
 import {TeacherReviews} from '@/components/teacher-reviews';
 import {ThemeToggle} from '@/components/theme-toggle';
 import {SearchableNativeSelect} from '@/components/searchable-select';
