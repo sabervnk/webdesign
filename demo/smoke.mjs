@@ -378,7 +378,8 @@ try{
     return {text:clipboardData.getData('text/plain'),html:clipboardData.getData('text/html')};
    });
    assert.equal(copied.text.trim(),'Sample formatted blog text.');
-   assert.match(copied.html,/<strong>Sample formatted blog text\.<\/strong>/);
+   const boldText=await page.evaluate(html=>new DOMParser().parseFromString(html,'text/html').querySelector('strong')?.textContent?.replace(/\u00a0/g,' '),copied.html);
+   assert.equal(boldText,'Sample formatted blog text.');
    await panel('پنل مدیر','.admin-shell');
    await page.goto(origin+'/admin/content');
    const branding=page.locator('.cw-branding');
