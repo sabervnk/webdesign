@@ -22,7 +22,7 @@ import React,{useState,useEffect,useMemo,createContext,useContext} from 'react';
 import {PublicHeader} from '@/components/public-header';
 import Link from 'next/link';
 import {useRouter} from 'next/navigation';
-import {BookOpen,ArrowUpLeft,ArrowRight,ChevronLeft,Search,Globe,Video,MapPin,Clock,GraduationCap,MessageSquare,Check,CheckCheck,Users,Send,LoaderCircle,Languages,CalendarDays,Sparkles,UserRound,Award} from 'lucide-react';
+import {BookOpen,ArrowUpLeft,ArrowRight,ChevronLeft,Search,Globe,Video,MapPin,Clock,GraduationCap,MessageSquare,Check,CheckCheck,Users,Send,LoaderCircle,Languages,CalendarDays,Sparkles,UserRound,Award,SlidersHorizontal,ChevronDown,ArrowUpRight} from 'lucide-react';
 import {SearchableSelect} from '@/components/searchable-select';
 import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
@@ -86,7 +86,7 @@ export default function PublicSite({view,initialCatalogue,recordId,videoUrl,demo
  </section>
  <section className="pub-section pub-container"><SectionHeading kicker={t('آدم‌های پشت یادگیری','PEOPLE BEHIND THE LEARNING')} title={t('همراه بعدی مسیر تو','Your next learning partner')} text={t('با روش تدریس، تجربه و هزینه کلاس هر معلم آشنا شو.','Get to know each teacher’s approach, experience and class fees.')} action={<Link className="pub-quiet-link" href="/teachers">{t('همه معلم‌ها','All teachers')}<ArrowUpLeft/></Link>}/><div className="teacher-tiles">{featuredTeachers.map(teacher=><TeacherCard key={teacher.id} teacher={teacher}/>)}</div>{(discoveryPreview||discoveryFilter.language!=='all'||discoveryFilter.format!=='all')&&!featuredTeachers.length&&<PublicEmpty text={t('در معلم‌های معرفی‌شده موردی پیدا نشد.','No featured teachers match these choices.')}/>}</section>
  <section className="pub-journal-section"><div className="pub-container"><SectionHeading kicker={t('یادگیری، بیرون از کلاس','LEARNING BEYOND THE CLASSROOM')} title={t('از دفتر معلم‌ها','From our teachers’ notebooks')} text={t('تجربه‌ها، تمرین‌ها و نوشته‌هایی برای یک قدم جلوتر رفتن.','Ideas, exercises and stories to take your learning a little further.')} action={<Link className="pub-quiet-link" href="/blog">{t('ورق زدن بلاگ','Explore the journal')}<ArrowUpLeft/></Link>}/>{articles.length?<div className="blog-tiles">{articles.slice(0,3).map(a=><BlogCard key={a.id} article={a} teacher={teachers.find(x=>x.id===a.teacherId)}/>)}</div>:<PublicEmpty text={t('اولین نوشته‌های معلم‌ها به‌زودی اینجا منتشر می‌شود.','Our teachers’ first articles will appear here soon.')}/>}</div></section><div className="pub-container pub-contact-banner"><div><span className="pub-kicker">{t('با هم، مسیر مناسب را پیدا می‌کنیم','LET’S FIND YOUR WAY FORWARD')}</span><h2>{t('برای انتخاب معلم کمک می‌خواهی؟','Need a hand choosing a teacher?')}</h2><p>{t('از هدفت برایمان بنویس؛ مدیریت برای هماهنگی کلاس همراهت خواهد بود.','Tell us what you want to learn. Our administrator will help coordinate your class.')}</p></div><Link className="btn pub-white-btn" href="/contact">{t('ارتباط با مدیریت','Contact the administrator')}<ArrowUpLeft/></Link></div></main>}
- {view==='teachers'&&<main className="pub-container pub-inner-page"><PageIntro kicker={t('معلم‌ها را بشناس','MEET YOUR TEACHER')} title={t('یادگیری خوب، با یک انتخاب خوب.','Great learning starts with a great fit.')} description={t('زبان، نوع کلاس و بودجه‌ات را انتخاب کن؛ معلم مناسب را با آگاهی پیدا کن.','Choose your language, class format and budget, then find the right teacher for you.')}/><TeacherDirectory teachers={teachers}/></main>}
+ {view==='teachers'&&<TeacherDirectory teachers={teachers} unavailable={Boolean(initialCatalogue.error)}/>}
  {view==='teacher'&&(teacher?<main className="pub-container pub-inner-page"><Link href="/teachers" className="pub-back"><ArrowRight/>{t('بازگشت به معلم‌ها','Back to teachers')}</Link><TeacherPortfolio teacher={teacher} articles={articles.filter(a=>a.teacherId===teacher.id)} onRequest={offer=>setRequest({teacher,offer})} videoUrl={videoUrl} demoRequests={demoRequests}/></main>:<main className="pub-container"><PublicEmpty text={t('این پرتفولیو منتشر نشده یا پیدا نشد.','This portfolio is unpublished or could not be found.')} action={<Link className="btn" href="/teachers">{t('دیدن معلم‌ها','View teachers')}</Link>}/></main>)}
  {view==='blog'&&<main className="pub-container pub-inner-page"><PageIntro kicker={t('مجلهٔ زبان','Language journal')} title={t('کلمه به کلمه، جلوتر.','Word by word, a little further.')} description={t('بلاگ معلم‌ها؛ جایی برای تجربه، تمرین و کشف راه‌های تازه یادگیری.','The teachers’ journal. A space for practice, perspective and new ways to learn.')}/><Journal articles={articles} teachers={teachers}/></main>}
  {view==='article'&&(article?<ArticlePage article={article} teacher={teachers.find(t=>t.id===article.teacherId)}/>:<main className="pub-container"><PublicEmpty text={t('این مقاله منتشر نشده یا پیدا نشد.','This article is unpublished or could not be found.')} action={<Link className="btn" href="/blog">{t('بازگشت به بلاگ','Back to the journal')}</Link>}/></main>)}
@@ -98,26 +98,28 @@ function SectionHeading({kicker,title,text,action}:{kicker:string,title:string,t
 function PageIntro({kicker,title,description}:{kicker:string,title:string,description:string}){return <div className="pub-page-intro"><span className="pub-kicker">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
 function DiscoveryBar({onFilter,onPreview}:{onFilter:(filter:{language:string;format:string})=>void;onPreview:(preview:{field:'language'|'format';values:string[]}|null)=>void}){const {t}=useL();const router=useRouter();const [language,setLanguage]=useState('all'),[format,setFormat]=useState('all');return <form className="discovery-bar" onSubmit={e=>{e.preventDefault();router.push('/teachers?'+new URLSearchParams({language,format}))}}><div className="discovery-title"><Languages/><strong>{t('چه زبانی یاد بگیریم؟','What will you learn?')}</strong></div><div className="discovery-field"><label htmlFor="hero-language">{t('زبان موردنظر','Language')}</label><Pick id="hero-language" label={t('زبان','Language')} value={language} onSearch={values=>onPreview(values?{field:'language',values}:null)} onChange={language=>{setLanguage(language);onFilter({language,format})}} options={[["all",t('همه زبان‌ها','All languages')],...languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const)]}/></div><div className="discovery-field"><label htmlFor="hero-format">{t('نوع کلاس','Class format')}</label><Pick id="hero-format" label={t('نوع کلاس','Class format')} value={format} onSearch={values=>onPreview(values?{field:'format',values}:null)} onChange={format=>{setFormat(format);onFilter({language,format})}} options={[["all",t('آنلاین و حضوری','Any format')],["online",t('آنلاین','Online')],["in-person",t('حضوری','In person')]]}/></div><button className="btn primary"><Search/>{t('جستجوی معلم','Find a teacher')}</button></form>}
 const directoryDefaults={query:'',language:'all',format:'all',currency:'all',maxPrice:'',city:'',gender:'all',minRating:'all',minExperience:'all'};
-function TeacherDirectory({teachers}:{teachers:Teacher[]}){const {t,n,lang}=useL();const [filters,setFilters]=useState(directoryDefaults),[sort,setSort]=useState('recent');
+function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable:boolean}){const {t,n,lang}=useL();const [filters,setFilters]=useState(directoryDefaults),[sort,setSort]=useState('recent');
+ const [advanced,setAdvanced]=useState(false);
  const [density,setDensity]=useViewDensity('teacher-directory');
  const [ratings,setRatings]=useState<Record<string,{rating:number;count:number}>>({});
  const [ratingStatus,setRatingStatus]=useState<"loading"|"ready"|"error">("loading"),[ratingAttempt,retryRatings]=useState(0);
- useEffect(()=>{const ctrl=new AbortController();
+ useEffect(()=>{if(!teachers.length)return;
+  const ctrl=new AbortController();
   void fetch('/api/teacher-reviews?ratings=1',{signal:ctrl.signal}).then(async response=>{
    if(!response.ok)throw Error();
    const result=await response.json() as {ratings:{id:string;rating:number;count:number}[]};
    if(!ctrl.signal.aborted){setRatings(Object.fromEntries(result.ratings.map(row=>[row.id,row])));setRatingStatus("ready");}
   }).catch(()=>{if(!ctrl.signal.aborted)setRatingStatus("error");});
   return ()=>ctrl.abort();
- },[ratingAttempt]);
- const [preview,setPreview]=useState<{field:'language'|'format'|'currency';values:string[]}|null>(null);
- const previewField=(field:'language'|'format'|'currency')=>(values:string[]|null)=>setPreview(values?{field,values}:null);useEffect(()=>{
+ },[ratingAttempt,teachers.length]);
+ useEffect(()=>{
  const read=()=>{
   const p=new URLSearchParams(window.location.search);
   const choice=(key:string,values:readonly string[],fallback:string)=>{const value=p.get(key);return value&&values.includes(value)?value:fallback};
   const format=choice('format',['online','in-person'],'all'),currency=choice('currency',['USD','TOMAN'],'all');
   const amount=p.get('maxPrice')??'';
   setFilters({language:choice('language',languageCodes,'all'),format,currency,city:format==='in-person'?p.get('city')??'':'',query:p.get('query')??'',gender:choice('gender',['woman','man','other'],'all'),minRating:choice('minRating',['3','4','4.5'],'all'),minExperience:choice('minExperience',['2','5','10'],'all'),maxPrice:currency!=='all'&&/^\d{1,12}(?:\.\d{1,2})?$/.test(amount)?amount:''});
+  if(['gender','minRating','minExperience','currency'].some(key=>p.has(key)&&p.get(key)!=='all'))setAdvanced(true);
   setSort(choice('sort',['rating','experience','gender-woman','gender-man',...(currency==='all'?[]:['price'])],'recent'));
  };
  read();window.addEventListener('popstate',read);return ()=>window.removeEventListener('popstate',read);
@@ -127,47 +129,134 @@ function TeacherDirectory({teachers}:{teachers:Teacher[]}){const {t,n,lang}=useL
  for(const [key,value] of Object.entries(next))if(value===directoryDefaults[key as keyof typeof directoryDefaults])url.searchParams.delete(key);else url.searchParams.set(key,value);
  if(order==='recent')url.searchParams.delete('sort');else url.searchParams.set('sort',order);
  if(url.href!==window.location.href){if(typing)window.history.replaceState(window.history.state,'',url);else window.history.pushState(window.history.state,'',url);}
-};const set=(key:keyof typeof directoryDefaults,value:string)=>update({...filters,[key]:value,...(key==='format'&&value!=='in-person'?{city:''}:{})},sort,['city','query','maxPrice'].includes(key));const activeFilters=preview?preview.values.map(value=>({...filters,[preview.field]:value,...(preview.field==='format'&&value!=='in-person'?{city:''}:{}),...(preview.field==='currency'?{maxPrice:''}:{})})):[filters];
-const matchingOffers=(teacher:Teacher)=>[...new Map(activeFilters.flatMap(criteria=>classOffers(teacher,criteria).map(offer=>[offer.id,offer] as const))).values()];
- const useRatings=filters.minRating!=="all"||sort==="rating";
- const results=teachers.filter(teacher=>activeFilters.some(criteria=>matchesTeacher(teacher,criteria))&&
+};const set=(key:keyof typeof directoryDefaults,value:string)=>update({...filters,[key]:value,...(key==='format'&&value!=='in-person'?{city:''}:{})},sort,['city','query','maxPrice'].includes(key));
+ const useRatings=teachers.length>0&&(filters.minRating!=="all"||sort==="rating");
+ const results=teachers.filter(teacher=>matchesTeacher(teacher,filters)&&
   (filters.gender==="all"||teacher.gender===filters.gender)&&
   (filters.minExperience==="all"||teacher.experience>=Number(filters.minExperience))&&
-  (filters.minRating==="all"||(ratings[teacher.id]?.rating??-1)>=Number(filters.minRating)));
+  (filters.minRating==="all"||ratingStatus!=="ready"||(ratings[teacher.id]?.rating??-1)>=Number(filters.minRating)));
  if(sort==="rating")results.sort((a,b)=>(ratings[b.id]?.rating??-1)-(ratings[a.id]?.rating??-1)||(ratings[b.id]?.count??0)-(ratings[a.id]?.count??0));
  if(sort==="experience")results.sort((a,b)=>b.experience-a.experience);
  if(sort==="recent")results.sort((a,b)=>(b.updatedAt??"").localeCompare(a.updatedAt??""));
  if(sort==="gender-woman"||sort==="gender-man"){const gender=sort==="gender-woman"?"woman":"man";results.sort((a,b)=>Number(b.gender===gender)-Number(a.gender===gender));}
-if(sort==='price'&&filters.currency!=='all'&&!preview)results.sort((a,b)=>Math.min(...classOffers(a,filters).map(o=>o.rate))-Math.min(...classOffers(b,filters).map(o=>o.rate)));
+ const offersByTeacher=new Map(results.map(teacher=>[teacher.id,classOffers(teacher,filters)]));
+ if(sort==='price'&&filters.currency!=='all'){
+  const lowest=(teacher:Teacher)=>Math.min(...(offersByTeacher.get(teacher.id)??[]).map(offer=>offer.rate));
+  results.sort((a,b)=>lowest(a)-lowest(b));
+ }
+ const reset=()=>update(directoryDefaults,'recent');
+ const changed=(Object.keys(directoryDefaults) as (keyof typeof directoryDefaults)[]).some(key=>filters[key]!==directoryDefaults[key]);
+ const extraCount=[filters.gender,filters.minExperience,filters.minRating,filters.currency].filter(value=>value!=='all').length;
+ const ratingUnavailable=useRatings&&ratingStatus!=='ready';
  const field=(title:string,control:React.ReactNode)=><div className="directory-filter-field"><span>{title}</span>{control}</div>;
  const all=t("همه","Any");
  const language=t("زبان","Language"),format=t("نوع کلاس","Class format"),currency=t("واحد قیمت","Currency"),gender=t("جنسیت معلم","Teacher gender"),experience=t("حداقل سابقه","Minimum experience"),rating=t("حداقل امتیاز","Minimum rating"),order=t("مرتب‌سازی","Sort teachers");
- return <>
-  <div className="directory-filter-panel">
-   <div className="directory-filter-top"><div className="search-field"><SearchInput value={filters.query} onChange={e=>set("query",e.target.value)} placeholder={t("نام یا تخصص معلم…","Teacher name or specialty…")} aria-label={t("جست‌وجوی معلم","Search teachers")}/></div>
-    <button type="button" className="pub-quiet-link" onClick={()=>{setPreview(null);update(directoryDefaults,"recent");}}>{t("پاک کردن فیلترها","Clear filters")}</button></div>
-   <div className="directory-filter-grid">
-    {field(language,<Pick label={language} value={filters.language} onSearch={previewField("language")} onChange={v=>set("language",v)} options={[["all",all],...languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const)]}/>)}
-    {field(format,<Pick label={format} value={filters.format} onSearch={previewField("format")} onChange={v=>set("format",v)} options={[["all",all],["online",t("آنلاین","Online")],["in-person",t("حضوری","In person")]]}/>)}
+ return <main className="pub-container teacher-directory">
+  <header className="directory-hero">
+   <div className="directory-hero-copy">
+    <h1>{t('معلم زبان خودت را پیدا کن','Find your language teacher')}</h1>
+    <p>{t('زبان، تجربه و هزینهٔ هر جلسه را مقایسه کن و با معلم بعدی‌ات آشنا شو.','Compare languages, experience and class fees. Meet your next teacher.')}</p>
+   </div>
+   <div className="directory-hero-art" aria-hidden="true"><Languages/><MessageSquare/></div>
+   <label className="directory-search">
+    <span className="sr-only">{t('جست‌وجوی معلم','Search teachers')}</span>
+    <SearchInput value={filters.query} onChange={e=>set('query',e.target.value)} placeholder={t('نام یا تخصص معلم…','Teacher name or specialty…')}/>
+   </label>
+  </header>
+  <section className="directory-filters" aria-label={t('فیلترهای جست‌وجو','Search filters')}>
+   <div className="directory-primary-filters">
+    {field(language,<Pick label={language} value={filters.language} onChange={v=>set("language",v)} options={[["all",all],...languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const)]}/>)}
+    {field(format,<Pick label={format} value={filters.format} onChange={v=>set("format",v)} options={[["all",all],["online",t("آنلاین","Online")],["in-person",t("حضوری","In person")]]}/>)}
+    {filters.format==="in-person"&&field(t("شهر","City"),<SearchInput value={filters.city} onChange={e=>set("city",e.target.value)} placeholder={t("نام شهر…","City…")} aria-label={t("شهر کلاس حضوری","Class city")}/>)}
+    <button type="button" className="directory-advanced-toggle" aria-expanded={advanced} aria-controls="teacher-advanced-filters" onClick={()=>setAdvanced(!advanced)}>
+     <SlidersHorizontal aria-hidden="true"/>{t('فیلترهای بیشتر','More filters')}{extraCount>0&&<bdi>{n(extraCount)}</bdi>}<ChevronDown className="directory-filter-chevron" aria-hidden="true"/>
+    </button>
+   </div>
+   <div className="directory-advanced-filters" id="teacher-advanced-filters" hidden={!advanced}>
     {field(gender,<Pick label={gender} value={filters.gender} onChange={v=>set("gender",v)} options={[["all",all],["woman",t("خانم","Women")],["man",t("آقا","Men")],["other",t("سایر","Other")]]}/>)}
     {field(experience,<Pick label={experience} value={filters.minExperience} onChange={v=>set("minExperience",v)} options={[["all",all],...["2","5","10"].map(v=>[v,n(Number(v))+" "+t("سال و بیشتر","years or more")] as const)]}/>)}
     {field(rating,<Pick label={rating} value={filters.minRating} onChange={v=>set("minRating",v)} options={[["all",all],...["3","4","4.5"].map(v=>[v,new Intl.NumberFormat(lang).format(Number(v))+" "+t("و بالاتر","and above")] as const)]}/>)}
-    {field(currency,<Pick label={currency} value={filters.currency} onSearch={previewField("currency")} onChange={v=>update({...filters,currency:v,maxPrice:""},v==="all"&&sort==="price"?"recent":sort)} options={[["all",all],["TOMAN",t("تومان","Toman")],["USD",t("دلار آمریکا","US dollar")]]}/>)}
+    {field(currency,<Pick label={currency} value={filters.currency} onChange={v=>update({...filters,currency:v,maxPrice:""},v==="all"&&sort==="price"?"recent":sort)} options={[["all",all],["TOMAN",t("تومان","Toman")],["USD",t("دلار آمریکا","US dollar")]]}/>)}
     {filters.currency!=="all"&&field(t("حداکثر هزینهٔ جلسه","Maximum class fee"),<AmountInput key={filters.currency} currency={filters.currency==="USD"?"USD":"TOMAN"} value={filters.maxPrice} onAmountChange={v=>set("maxPrice",v)} placeholder="—" aria-label={t("حداکثر هزینهٔ جلسه","Maximum class fee")}/>)}
-    {filters.format==="in-person"&&field(t("شهر","City"),<SearchInput value={filters.city} onChange={e=>set("city",e.target.value)} placeholder={t("نام شهر…","City…")} aria-label={t("شهر کلاس حضوری","Class city")}/>)}
+
    </div>
-  </div>
-  <div className="directory-results-head"><span aria-live="polite"><strong>{useRatings&&ratingStatus!=="ready"?"—":n(results.length)}</strong> {t("معلم پیدا شد","teachers found")}</span><div>
+  </section>
+  <section className="directory-results" aria-labelledby="teacher-results-heading">
+   <div className="directory-toolbar">
+    <div className="directory-results-title">
+     <h2 id="teacher-results-heading">{t('معلم‌ها','Teachers')}</h2>
+     {(!ratingUnavailable&&!unavailable)&&<span role="status">{n(results.length)} {t('نتیجه',results.length===1?'result':'results')}</span>}
+     {changed&&<button type="button" className="pub-quiet-link" onClick={reset}>{t('پاک کردن فیلترها','Clear filters')}</button>}
+    </div>
+    <div className="directory-display">
    <Pick label={order} value={sort} onChange={v=>update(filters,v)} options={[["recent",t("جدیدترین پروفایل‌ها","Recently updated")],["rating",t("بیشترین امتیاز","Highest rating")],["experience",t("بیشترین سابقه","Most experience")],["gender-woman",t("اول معلم‌های خانم","Women first")],["gender-man",t("اول معلم‌های آقا","Men first")],...(filters.currency!=="all"?[["price",t("کمترین هزینه","Lowest price")] as const]:[])]}/>
-   <ViewDensity value={density} onChange={setDensity} lang={lang}/></div></div>
-  {useRatings&&ratingStatus==="loading"&&<p role="status">{t("در حال دریافت امتیازها…","Loading ratings…")}</p>}
-  {useRatings&&ratingStatus==="error"&&<button type="button" className="text-link" onClick={()=>{setRatingStatus("loading");retryRatings(v=>v+1);}}>{t("دریافت امتیازها ناموفق بود، تلاش دوباره","Ratings could not load. Try again.")}</button>}
-  <p className="price-context">{t('قیمت‌ها برای مدت درج‌شده در هر کارت هستند. تومان و دلار جداگانه مقایسه می‌شوند و تبدیل ارز انجام نمی‌شود.','Fees are per class for the displayed duration. Toman and US dollars are compared separately; no currency conversion is applied.')}</p>
-  {(!useRatings||ratingStatus==="ready")&&<><div className={'teacher-tiles directory-tiles'+(density==='list'?' is-list':'')}>{results.map(p=><TeacherCard teacher={p} key={p.id} offers={matchingOffers(p)} rating={ratings[p.id]}/>)}</div>{!results.length&&<PublicEmpty text={t('معلمی با این انتخاب‌ها پیدا نشد. یکی از فیلترها را تغییر بده.','No teachers match these choices. Try changing a filter.')} action={<Link href="/contact" className="btn">{t('از مدیریت راهنمایی بگیر','Ask the administrator')}</Link>}/>}</>}
- </>;
+     <ViewDensity value={density} onChange={setDensity} lang={lang}/>
+    </div>
+   </div>
+   {useRatings&&ratingStatus==="loading"&&<p className="directory-notice" role="status">{t('در حال دریافت امتیازها…','Loading ratings…')}</p>}
+   {useRatings&&ratingStatus==="error"&&<div className="directory-notice" role="status">
+    {t('امتیازها بارگیری نشدند. معلم‌ها بدون فیلتر امتیاز نمایش داده می‌شوند.','Ratings could not load. The results are shown without the rating filter.')}
+    <button type="button" className="pub-quiet-link" onClick={()=>{setRatingStatus('loading');retryRatings(v=>v+1);}}>{t('تلاش دوباره','Try again')}</button>
+   </div>}
+   {!unavailable&&results.length>0&&<div className={'directory-cards'+(density==='list'?' is-list':'')}>
+    {results.map(teacher=><DirectoryCard key={teacher.id} teacher={teacher} offers={offersByTeacher.get(teacher.id)??[]} rating={ratings[teacher.id]}/>)}
+   </div>}
+   {!unavailable&&!results.length&&<div className="directory-empty">
+    <span aria-hidden="true"><Search/></span>
+    <h3>{changed?t('معلمی با این فیلترها پیدا نشد','No teachers match your filters'):t('هنوز معلمی برای نمایش وجود ندارد','No teachers to show yet')}</h3>
+    <p>{changed?t('عبارت جست‌وجو را کوتاه‌تر کن یا فیلترها را تغییر بده.','Try a shorter search or adjust your filters.'):t('برای پیدا کردن کلاس می‌توانی از مدیریت کمک بگیری.','Contact us for help finding a class.')}</p>
+    {changed?<button type="button" className="btn primary" onClick={reset}>{t('پاک کردن فیلترها','Clear filters')}</button>:<Link className="btn" href="/contact">{t('ارتباط با مدیریت','Contact us')}</Link>}
+   </div>}
+  </section>
+ </main>;
 }
 
-function TeacherPortfolio({teacher:p,articles,onRequest,videoUrl,demoRequests}:{teacher:Teacher,articles:Article[],onRequest:(offer:DisplayOffer)=>void,videoUrl?:string,demoRequests:boolean}){const {t,n,lang}=useL();if(p.directoryOnly)return <main className="pub-container directory-pending-detail"><PageIntro kicker={t('معلم ثبت‌شده','Registered teacher')} title={p.name} description={t('پروفایل تخصصی این معلم در حال تکمیل است؛ پس از انتشار، نوع کلاس و نرخ‌ها اینجا نمایش داده می‌شوند.','This teacher’s profile is being prepared. Class options and prices will appear once published.')}/><Link className="btn" href="/teachers">{t('همه معلم‌ها','All teachers')}</Link></main>;const activeOffers=classOffers(p),formats=[...new Set(activeOffers.map(offer=>offer.format))];const education=portfolioEducation(p),certificates=portfolioItems(p,'certificates'),specialties=portfolioItems(p,'specialties');const hasResume=!!(education.level||education.field||certificates.length);return <div className="portfolio-layout teacher-portfolio-redesign"><section className="portfolio-heading"><Face teacher={p} large/><div><span className="pub-kicker teaching-languages">{teachingLanguages(p).map(code=><TeachingLanguageBadge key={code} code={code} lang={lang}/>)}</span><h1 translate={manualText(p,lang,'name')?'no':undefined}>{p.name}</h1><p translate={manualText(p,lang,'headline')?'no':undefined}>{p.headline}</p><div className="portfolio-meta">{p.gender&&p.gender!=='unspecified'&&<span>{p.gender==='man'?t('آقا','Man'):p.gender==='woman'?t('خانم','Woman'):t('دیگر','Other')}</span>}<span><GraduationCap/>{n(p.experience)} {t('سال تجربه','years of experience')}</span>{p.city&&<span translate={manualText(p,lang,'city')?'no':undefined}><MapPin/>{p.city}</span>}</div></div></section><div className="portfolio-main-column"><Tabs defaultValue="about" dir={lang==='fa'?'rtl':'ltr'}><TabsList className="portfolio-tabs"><TabsTrigger value="about"><UserRound size={16} aria-hidden="true"/><span>{t('درباره معلم','About the teacher')}</span></TabsTrigger><TabsTrigger value="articles"><BookOpen size={16} aria-hidden="true"/><span>{t('بلاگ معلم','Teacher’s blog')}</span><bdi className="portfolio-tab-count">{n(articles.length)}</bdi></TabsTrigger></TabsList><TabsContent value="about">{videoUrl&&<section className="portfolio-video" aria-labelledby="portfolio-video-heading"><header><div className="portfolio-video-icon"><Video size={22}/></div><div><span>{t('از زبان خود معلم','IN THE TEACHER’S OWN WORDS')}</span><h2 id="portfolio-video-heading">{t('ویدئوی معرفی','Introduction video')}</h2></div></header><div className="portfolio-video-frame"><video src={videoUrl} controls playsInline preload="metadata" aria-labelledby="portfolio-video-heading"/></div></section>}<section className="portfolio-section"><h2><UserRound size={19} aria-hidden="true"/>{t('آشنایی با من','A little about me')}</h2><div className="prose-copy" translate={manualText(p,lang,'bio')?'no':undefined}><BlogContent content={p.bio}/></div></section><section className="portfolio-section"><h2><Sparkles size={19} aria-hidden="true"/>{t('در کلاس‌های من','In my classes')}</h2>{specialties.length>0&&<ul className="teacher-topics portfolio-topics">{specialties.map((x,i)=><li key={i}><span dir="auto" translate={manualText(p,lang,'specialtyItems')?'no':undefined}>{x}</span></li>)}</ul>}<div className="portfolio-format-grid">{formats.map(f=><div key={f}>{f==='online'?<Video/>:<MapPin/>}<h3>{f==='online'?t('کلاس آنلاین','Online classes'):t('کلاس حضوری','In-person classes')}</h3><p>{f==='online'?t('از هرجا که راحت‌تری، یاد بگیر.','Learn from wherever you feel comfortable.'):p.city}</p></div>)}</div></section>{hasResume&&<>{(education.level||education.field)&&<section className="portfolio-section"><h2><GraduationCap size={19} aria-hidden="true"/>{t('تحصیلات','Education')}</h2><dl className="portfolio-education">{education.level&&<div><dt>{t('مدرک','Qualification')}</dt><dd>{t(educationLevels[education.level][0],educationLevels[education.level][1])}</dd></div>}{education.field&&<div><dt>{t('رشتهٔ تحصیلی','Field of study')}</dt><dd dir="auto" translate={manualText(p,lang,'educationField')?'no':undefined}>{education.field}</dd></div>}</dl></section>}{certificates.length>0&&<section className="portfolio-section"><h2><Award size={19} aria-hidden="true"/>{t('گواهی‌ها و دستاوردها','Certificates & achievements')}</h2><ul className="portfolio-certificates" translate={manualText(p,lang,'certificateItems')?'no':undefined}>{certificates.map((x,i)=><li key={i}><Check size={16} aria-hidden="true"/><span dir="auto">{x}</span></li>)}</ul></section>}</>}</TabsContent><TabsContent value="articles"><section className="portfolio-section"><h2><BookOpen size={19} aria-hidden="true"/>{t('از دفتر من','From my notebook')}</h2>{articles.length?<div className="blog-tiles teacher-blog-grid">{articles.map(a=><BlogCard key={a.id} article={a} teacher={p}/>)}</div>:<PublicEmpty text={t('اولین نوشته این معلم به‌زودی منتشر می‌شود.','This teacher’s first article will appear here soon.')}/>}</section></TabsContent></Tabs><TeacherReviews lang={lang} mode="public" teacherId={p.id}/></div><PortfolioBooking teacher={p} offers={activeOffers} onRequest={onRequest} demoRequests={demoRequests}/></div>}
+function DirectoryCard({teacher,offers,rating}:{teacher:Teacher;offers:DisplayOffer[];rating?:{rating:number;count:number}}){
+ const {t,n,lang}=useL();
+ const link='/teachers/'+teacher.id;
+ const formats=new Set(offers.map(offer=>offer.format));
+ const prices=(['TOMAN','USD'] as const).flatMap(currency=>{
+  const available=offers.filter(offer=>offer.currency===currency);
+  if(!available.length)return [];
+  const rate=Math.min(...available.map(offer=>offer.rate));
+  const durations=[...new Set(available.filter(offer=>offer.rate===rate).map(offer=>offer.duration))].sort((a,b)=>a-b);
+  return [{currency,rate,durations,startsAt:available.some(offer=>offer.rate>rate)}];
+ });
+ const topics=portfolioItems(teacher,'specialties').slice(0,3);
+ const Arrow=lang==='fa'?ArrowUpLeft:ArrowUpRight;
+ return <article className="directory-card">
+  <div className="directory-card-body">
+   <header className="directory-card-header">
+    <Face teacher={teacher}/>
+    <div>
+     <h3 dir="auto" translate={manualText(teacher,lang,'name')?'no':undefined}>{teacher.name}</h3>
+     {teacher.directoryOnly?<span className="directory-profile-status">{t('پروفایل در حال تکمیل','Profile in progress')}</span>:<div className="teaching-languages">{teachingLanguages(teacher).map(code=><TeachingLanguageBadge key={code} code={code} lang={lang}/>)}</div>}
+    </div>
+   </header>
+   {teacher.directoryOnly?<p className="directory-card-description">{t('معرفی و نرخ کلاس‌ها هنوز منتشر نشده‌اند.','Teaching details and class fees have yet to be published.')}</p>:<>
+    {teacher.headline&&<p className="directory-card-description" dir="auto" translate={manualText(teacher,lang,'headline')?'no':undefined}>{teacher.headline}</p>}
+    <ul className="directory-card-facts" role="list">
+     <li><GraduationCap aria-hidden="true"/>{n(teacher.experience)} {t('سال تجربه','years of experience')}</li>
+     {formats.has('online')&&<li><Video aria-hidden="true"/>{t('آنلاین','Online')}</li>}
+     {formats.has('in-person')&&<li><MapPin aria-hidden="true"/>{t('حضوری','In person')}{teacher.city&&<> · <bdi>{teacher.city}</bdi></>}</li>}
+    </ul>
+    {rating&&<div className="teacher-rating-summary"><ReviewStars value={rating.rating} lang={lang}/><span>({n(rating.count)} {t('نظر','reviews')})</span></div>}
+    {topics.length>0&&<ul className="directory-card-topics" role="list" translate={manualText(teacher,lang,'specialtyItems')?'no':undefined}>{topics.map((topic,index)=><li dir="auto" key={index}>{topic}</li>)}</ul>}
+   </>}
+  </div>
+  <footer className="directory-card-footer">
+   <div className="directory-card-price">
+    {prices.length?prices.map(price=><div key={price.currency}>
+     <strong>{price.startsAt?t('از ','From '):''}{formatMoney(price.rate,price.currency,lang)}</strong>
+     <span>{t('هر جلسه','Per class')} · {price.durations.map(n).join(t('، ', ', '))} {t('دقیقه','min')}</span>
+    </div>):<span>{t('نرخ جلسه منتشر نشده','Class fee unpublished')}</span>}
+   </div>
+   <Link className="directory-profile-link" href={link} prefetch={false} aria-label={t('مشاهدهٔ پروفایل ','View profile of ')+teacher.name}>{t('مشاهدهٔ پروفایل','View profile')}<Arrow aria-hidden="true"/></Link>
+  </footer>
+ </article>;
+}
+
+function TeacherPortfolio({teacher:p,articles,onRequest,videoUrl,demoRequests}:{teacher:Teacher,articles:Article[],onRequest:(offer:DisplayOffer)=>void,videoUrl?:string,demoRequests:boolean}){const {t,n,lang}=useL();if(p.directoryOnly)return <div className="directory-pending-detail"><PageIntro kicker={t('معلم ثبت‌شده','Registered teacher')} title={p.name} description={t('پروفایل تخصصی این معلم در حال تکمیل است؛ پس از انتشار، نوع کلاس و نرخ‌ها اینجا نمایش داده می‌شوند.','This teacher’s profile is being prepared. Class options and prices will appear once published.')}/><Link className="btn" href="/teachers">{t('همه معلم‌ها','All teachers')}</Link></div>;const activeOffers=classOffers(p),formats=[...new Set(activeOffers.map(offer=>offer.format))];const education=portfolioEducation(p),certificates=portfolioItems(p,'certificates'),specialties=portfolioItems(p,'specialties');const hasResume=!!(education.level||education.field||certificates.length);return <div className="portfolio-layout teacher-portfolio-redesign"><section className="portfolio-heading"><Face teacher={p} large/><div><span className="pub-kicker teaching-languages">{teachingLanguages(p).map(code=><TeachingLanguageBadge key={code} code={code} lang={lang}/>)}</span><h1 translate={manualText(p,lang,'name')?'no':undefined}>{p.name}</h1><p translate={manualText(p,lang,'headline')?'no':undefined}>{p.headline}</p><div className="portfolio-meta">{p.gender&&p.gender!=='unspecified'&&<span>{p.gender==='man'?t('آقا','Man'):p.gender==='woman'?t('خانم','Woman'):t('دیگر','Other')}</span>}<span><GraduationCap/>{n(p.experience)} {t('سال تجربه','years of experience')}</span>{p.city&&<span translate={manualText(p,lang,'city')?'no':undefined}><MapPin/>{p.city}</span>}</div></div></section><div className="portfolio-main-column"><Tabs defaultValue="about" dir={lang==='fa'?'rtl':'ltr'}><TabsList className="portfolio-tabs"><TabsTrigger value="about"><UserRound size={16} aria-hidden="true"/><span>{t('درباره معلم','About the teacher')}</span></TabsTrigger><TabsTrigger value="articles"><BookOpen size={16} aria-hidden="true"/><span>{t('بلاگ معلم','Teacher’s blog')}</span><bdi className="portfolio-tab-count">{n(articles.length)}</bdi></TabsTrigger></TabsList><TabsContent value="about">{videoUrl&&<section className="portfolio-video" aria-labelledby="portfolio-video-heading"><header><div className="portfolio-video-icon"><Video size={22}/></div><div><span>{t('از زبان خود معلم','IN THE TEACHER’S OWN WORDS')}</span><h2 id="portfolio-video-heading">{t('ویدئوی معرفی','Introduction video')}</h2></div></header><div className="portfolio-video-frame"><video src={videoUrl} controls playsInline preload="metadata" aria-labelledby="portfolio-video-heading"/></div></section>}<section className="portfolio-section"><h2><UserRound size={19} aria-hidden="true"/>{t('آشنایی با من','A little about me')}</h2><div className="prose-copy" translate={manualText(p,lang,'bio')?'no':undefined}><BlogContent content={p.bio}/></div></section><section className="portfolio-section"><h2><Sparkles size={19} aria-hidden="true"/>{t('در کلاس‌های من','In my classes')}</h2>{specialties.length>0&&<ul className="teacher-topics portfolio-topics">{specialties.map((x,i)=><li key={i}><span dir="auto" translate={manualText(p,lang,'specialtyItems')?'no':undefined}>{x}</span></li>)}</ul>}<div className="portfolio-format-grid">{formats.map(f=><div key={f}>{f==='online'?<Video/>:<MapPin/>}<h3>{f==='online'?t('کلاس آنلاین','Online classes'):t('کلاس حضوری','In-person classes')}</h3><p>{f==='online'?t('از هرجا که راحت‌تری، یاد بگیر.','Learn from wherever you feel comfortable.'):p.city}</p></div>)}</div></section>{hasResume&&<>{(education.level||education.field)&&<section className="portfolio-section"><h2><GraduationCap size={19} aria-hidden="true"/>{t('تحصیلات','Education')}</h2><dl className="portfolio-education">{education.level&&<div><dt>{t('مدرک','Qualification')}</dt><dd>{t(educationLevels[education.level][0],educationLevels[education.level][1])}</dd></div>}{education.field&&<div><dt>{t('رشتهٔ تحصیلی','Field of study')}</dt><dd dir="auto" translate={manualText(p,lang,'educationField')?'no':undefined}>{education.field}</dd></div>}</dl></section>}{certificates.length>0&&<section className="portfolio-section"><h2><Award size={19} aria-hidden="true"/>{t('گواهی‌ها و دستاوردها','Certificates & achievements')}</h2><ul className="portfolio-certificates" translate={manualText(p,lang,'certificateItems')?'no':undefined}>{certificates.map((x,i)=><li key={i}><Check size={16} aria-hidden="true"/><span dir="auto">{x}</span></li>)}</ul></section>}</>}</TabsContent><TabsContent value="articles"><section className="portfolio-section"><h2><BookOpen size={19} aria-hidden="true"/>{t('از دفتر من','From my notebook')}</h2>{articles.length?<div className="blog-tiles teacher-blog-grid">{articles.map(a=><BlogCard key={a.id} article={a} teacher={p}/>)}</div>:<PublicEmpty text={t('اولین نوشته این معلم به‌زودی منتشر می‌شود.','This teacher’s first article will appear here soon.')}/>}</section></TabsContent></Tabs><TeacherReviews lang={lang} mode="public" teacherId={p.id}/></div><PortfolioBooking teacher={p} offers={activeOffers} onRequest={onRequest} demoRequests={demoRequests}/></div>}
 
 function PortfolioBooking({teacher,offers,onRequest,demoRequests}:{teacher:Teacher;offers:DisplayOffer[];onRequest:(offer:DisplayOffer)=>void;demoRequests:boolean}){
  const {t,n,lang}=useL();
