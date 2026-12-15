@@ -211,6 +211,52 @@ try{
    await page.getByRole('button',{name:/Awaiting review/}).click();
    await page.getByRole('button',{name:'Clear filters',exact:true}).click();
    await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
+   const [firstRequest,secondRequest]=await page.evaluate(async()=>{
+    // Reproduce two open requests created before the learner was linked to the first teacher.
+    const db=await new Promise((resolve,reject)=>{
+     const open=indexedDB.open('classer-original-ui-demo-v1');
+     open.onsuccess=()=>resolve(open.result);
+     open.onerror=()=>reject(open.error);
+    });
+    const ids=[crypto.randomUUID(),crypto.randomUUID()];
+    await new Promise((resolve,reject)=>{
+     const transaction=db.transaction('records','readwrite');
+     transaction.oncomplete=resolve;
+     transaction.onerror=()=>reject(transaction.error);
+     const store=transaction.objectStore('records'),read=store.get('state');
+     read.onsuccess=()=>{
+      const state=read.result,at=new Date().toISOString();
+      const learner=state.accounts.find(a=>a.id==='demo-student');
+      const request={kind:'class',learnerId:learner.id,name:learner.name,email:learner.email,phone:learner.phone,
+       message:'Request closure regression fixture',format:'online',rate:450000,currency:'TOMAN',duration:60,
+       status:'reviewing',adminNote:'',events:[],notes:[],createdAt:at,updatedAt:at,version:1};
+      state.requests.push(
+       {...request,id:ids[0],teacherId:learner.teacher_id,teacherName:'Sara Mehr',language:'en-US'},
+       {...request,id:ids[1],teacherId:'sample-arman',teacherName:'Arman Rad',language:'de'},
+      );
+      store.put(state,'state');
+     };
+    });
+    db.close();
+    return ids;
+   });
+   await page.getByRole('button',{name:'Refresh',exact:true}).click();
+   for(const id of [firstRequest,secondRequest]){
+    const row=page.locator('.request-preview').filter({hasText:id.slice(0,8).toUpperCase()});
+    await row.click();
+    const detail=page.getByRole('region',{name:'Request details'});
+    await detail.getByRole('button',{name:'Approve & refer request',exact:true}).waitFor();
+    await detail.getByRole('combobox',{name:'Follow-up status',exact:true}).click();
+    await page.getByRole('option',{name:'Closed',exact:true}).click();
+    await detail.getByRole('button',{name:'Approve & refer request',exact:true}).waitFor({state:'hidden'});
+    const response=page.waitForResponse(r=>r.url().endsWith('/api/admin/requests')&&r.request().method()==='PUT');
+    await detail.getByRole('button',{name:'Close request',exact:true}).click();
+    const saved=await response;
+    assert.equal(saved.status(),200);
+    const payload=saved.request().postDataJSON();
+    assert.deepEqual([payload.id,payload.status,payload.action],[id,'closed','save']);
+    await row.locator('.state-closed').waitFor();
+   }
    await adminView('Users & access');
    await page.getByText('Select a user',{exact:true}).waitFor();
    const accountRole=page.locator('.account-list-filters .searchable-select');
