@@ -47,8 +47,16 @@
 .learner-nav-link[aria-current=page],.learner-nav-link[aria-current=page] svg{color:var(--primary);font-weight:750}
 .learner-nav .unread-badge{margin-inline-start:auto}
 .learner-content{min-inline-size:0;scroll-margin-block-start:calc(var(--classer-demo-notice-height,0px) + 10px)}
+.learner-content-overview{
+ --overview-section-gap:clamp(16px,2vw,24px);
+ --overview-tile-gap:clamp(12px,1.3vw,16px);
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:var(--overview-section-gap);
+}
+.learner-content-overview > :is(.dashboard-notice,.lesson-queue,.learner-empty){margin-block:0}
 .learner-content>section,.learner-overview>section{padding:clamp(14px,2.4vw,23px)}
-.learner-overview{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:15px;align-items:start}
+.learner-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--overview-section-gap);align-items:start}
 .learner-overview .learner-skills-panel{grid-column:1/-1}
 .learner-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin-block-end:16px}
 .learner-section-heading h2{margin:0;font-size:1.25rem;line-height:1.4}
@@ -77,7 +85,7 @@
  display: grid;
  grid-template-columns: repeat(3,minmax(0,1fr));
  align-items: stretch;
- gap: clamp(6px,1.3vw,14px);
+ gap: var(--overview-tile-gap);
 }
 .learner-shortcuts>a {
  --shortcut-ink: #205c80;

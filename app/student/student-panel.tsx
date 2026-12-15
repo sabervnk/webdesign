@@ -198,7 +198,7 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
      })}
     </nav>
    </aside>
-   <Suspense fallback={<p role="status">{t('در حال دریافت…','Loading…')}</p>}><div className="learner-content" id="learner-content" tabIndex={-1} ref={content}>
+   <Suspense fallback={<p role="status">{t('در حال دریافت…','Loading…')}</p>}><div className={current==='overview'?'learner-content learner-content-overview':'learner-content'} id="learner-content" tabIndex={-1} ref={content}>
     {current!=='overview'&&<nav className="learner-crumb" aria-label={t('مسیر صفحه','Breadcrumb')}>
      <Link href="/student">{t('پنل زبان‌آموز','Student portal')}</Link><span aria-hidden="true">‹</span>
      {current==='files'&&sessionId?<><Link href={viewUrl('files')}>{t('فایل‌های آموزشی','Learning materials')}</Link><span aria-hidden="true">‹</span><strong aria-current="page">{t('فایل‌های جلسه','Session files')}</strong></>:
