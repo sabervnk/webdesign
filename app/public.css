@@ -366,8 +366,49 @@ html.dark .public-site{--accent-foreground:var(--primary);--secondary-foreground
 .teacher-directory .directory-filter-field { flex: 1 1 160px; min-inline-size: 0; }
 .teacher-directory .directory-filter-field > span:first-child { color: var(--foreground); font-weight: 650; }
 .teacher-directory .directory-filter-field .select-input,
-.teacher-directory .directory-filter-field .icon-search-input,
-.teacher-directory .directory-filter-field input:not([type=search]) { min-block-size: 44px; background-color: var(--card); }
+.teacher-directory .directory-filter-field .icon-search-input { min-block-size: 44px; background-color: var(--card); }
+.directory-format-options {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 8px;
+}
+.directory-format-options button {
+ display: inline-flex;
+ align-items: center;
+ justify-content: center;
+ gap: 7px;
+ flex: 1 0 auto;
+ min-block-size: 44px;
+ padding: 8px 10px;
+ border: 1px solid var(--border);
+ border-radius: 10px;
+ background: var(--card);
+ color: var(--foreground);
+ font-size: .86rem;
+ font-weight: 650;
+}
+.directory-format-options button > span {
+ display: grid;
+ place-items: center;
+ inline-size: 14px;
+ block-size: 14px;
+ border: 1px solid var(--muted-foreground);
+ border-radius: 50%;
+}
+.directory-format-options button[aria-pressed=true] {
+ border-color: var(--primary);
+ color: var(--primary);
+}
+.directory-format-options button[aria-pressed=true] > span {
+ border-color: currentColor;
+}
+.directory-format-options button[aria-pressed=true] > span::after {
+ content: '';
+ inline-size: 6px;
+ block-size: 6px;
+ border-radius: 50%;
+ background: currentColor;
+}
 .directory-advanced-toggle {
  display: inline-flex;
  align-items: center;
@@ -523,6 +564,7 @@ html.dark .public-site{--accent-foreground:var(--primary);--secondary-foreground
 }
 @media (max-width: 420px) {
  .directory-primary-filters .directory-filter-field, .directory-advanced-filters .directory-filter-field { flex-basis: 125px; }
+ .directory-primary-filters .directory-filter-field:has(.directory-format-options) { flex-basis: 100%; }
  .directory-advanced-toggle { inline-size: 100%; }
  .directory-display .select-input { min-inline-size: 0; }
 }

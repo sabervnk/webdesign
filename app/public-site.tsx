@@ -17,7 +17,6 @@ import {validRichWriting} from '@/lib/chat-text';
 import {BlogContent} from '@/components/blog-content';
 import {categoryLabel} from '@/lib/blog';
 import {useSiteText,useCopyValue} from '@/components/site-copy-provider';
-import {AmountInput} from '@/components/amount-input';
 import React,{useState,useEffect,useMemo,createContext,useContext} from 'react';
 import {PublicHeader} from '@/components/public-header';
 import Link from 'next/link';
@@ -97,7 +96,11 @@ export default function PublicSite({view,initialCatalogue,recordId,videoUrl,demo
 function SectionHeading({kicker,title,text,action}:{kicker:string,title:string,text:string,action?:React.ReactNode}){return <div className="pub-section-head"><div><span className="pub-kicker">{kicker}</span><h2>{title}</h2><p>{text}</p></div>{action}</div>}
 function PageIntro({kicker,title,description}:{kicker:string,title:string,description:string}){return <div className="pub-page-intro"><span className="pub-kicker">{kicker}</span><h1>{title}</h1><p>{description}</p></div>}
 function DiscoveryBar({onFilter,onPreview}:{onFilter:(filter:{language:string;format:string})=>void;onPreview:(preview:{field:'language'|'format';values:string[]}|null)=>void}){const {t}=useL();const router=useRouter();const [language,setLanguage]=useState('all'),[format,setFormat]=useState('all');return <form className="discovery-bar" onSubmit={e=>{e.preventDefault();router.push('/teachers?'+new URLSearchParams({language,format}))}}><div className="discovery-title"><Languages/><strong>{t('چه زبانی یاد بگیریم؟','What will you learn?')}</strong></div><div className="discovery-field"><label htmlFor="hero-language">{t('زبان موردنظر','Language')}</label><Pick id="hero-language" label={t('زبان','Language')} value={language} onSearch={values=>onPreview(values?{field:'language',values}:null)} onChange={language=>{setLanguage(language);onFilter({language,format})}} options={[["all",t('همه زبان‌ها','All languages')],...languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const)]}/></div><div className="discovery-field"><label htmlFor="hero-format">{t('نوع کلاس','Class format')}</label><Pick id="hero-format" label={t('نوع کلاس','Class format')} value={format} onSearch={values=>onPreview(values?{field:'format',values}:null)} onChange={format=>{setFormat(format);onFilter({language,format})}} options={[["all",t('آنلاین و حضوری','Any format')],["online",t('آنلاین','Online')],["in-person",t('حضوری','In person')]]}/></div><button className="btn primary"><Search/>{t('جستجوی معلم','Find a teacher')}</button></form>}
-const directoryDefaults={query:'',language:'all',format:'all',currency:'all',maxPrice:'',city:'',gender:'all',minRating:'all',minExperience:'all'};
+const directoryFormats=[
+ ['online','آنلاین','Online'],
+ ['in-person','حضوری','In person'],
+] as const;
+const directoryDefaults={query:'',language:'all',format:'all',currency:'all',city:'',gender:'all',minRating:'all',minExperience:'all'};
 function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable:boolean}){const {t,n,lang}=useL();const [filters,setFilters]=useState(directoryDefaults),[sort,setSort]=useState('recent');
  const [advanced,setAdvanced]=useState(false);
  const [density,setDensity]=useViewDensity('teacher-directory');
@@ -114,11 +117,15 @@ function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable
  },[ratingAttempt,teachers.length]);
  useEffect(()=>{
  const read=()=>{
-  const p=new URLSearchParams(window.location.search);
+  const url=new URL(window.location.href);
+  const p=url.searchParams;
+  if(p.has('maxPrice')){
+   p.delete('maxPrice');
+   window.history.replaceState(window.history.state,'',url);
+  }
   const choice=(key:string,values:readonly string[],fallback:string)=>{const value=p.get(key);return value&&values.includes(value)?value:fallback};
-  const format=choice('format',['online','in-person'],'all'),currency=choice('currency',['USD','TOMAN'],'all');
-  const amount=p.get('maxPrice')??'';
-  setFilters({language:choice('language',languageCodes,'all'),format,currency,city:format==='in-person'?p.get('city')??'':'',query:p.get('query')??'',gender:choice('gender',['woman','man','other'],'all'),minRating:choice('minRating',['3','4','4.5'],'all'),minExperience:choice('minExperience',['2','5','10'],'all'),maxPrice:currency!=='all'&&/^\d{1,12}(?:\.\d{1,2})?$/.test(amount)?amount:''});
+  const format=choice('format',directoryFormats.map(([value])=>value),'all'),currency=choice('currency',['USD','TOMAN'],'all');
+  setFilters({language:choice('language',languageCodes,'all'),format,currency,city:format==='in-person'?p.get('city')??'':'',query:p.get('query')??'',gender:choice('gender',['woman','man','other'],'all'),minRating:choice('minRating',['3','4','4.5'],'all'),minExperience:choice('minExperience',['2','5','10'],'all')});
   if(['gender','minRating','minExperience','currency'].some(key=>p.has(key)&&p.get(key)!=='all'))setAdvanced(true);
   setSort(choice('sort',['rating','experience','gender-woman','gender-man',...(currency==='all'?[]:['price'])],'recent'));
  };
@@ -129,7 +136,7 @@ function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable
  for(const [key,value] of Object.entries(next))if(value===directoryDefaults[key as keyof typeof directoryDefaults])url.searchParams.delete(key);else url.searchParams.set(key,value);
  if(order==='recent')url.searchParams.delete('sort');else url.searchParams.set('sort',order);
  if(url.href!==window.location.href){if(typing)window.history.replaceState(window.history.state,'',url);else window.history.pushState(window.history.state,'',url);}
-};const set=(key:keyof typeof directoryDefaults,value:string)=>update({...filters,[key]:value,...(key==='format'&&value!=='in-person'?{city:''}:{})},sort,['city','query','maxPrice'].includes(key));
+};const set=(key:keyof typeof directoryDefaults,value:string)=>update({...filters,[key]:value,...(key==='format'&&value!=='in-person'?{city:''}:{})},sort,['city','query'].includes(key));
  const useRatings=teachers.length>0&&(filters.minRating!=="all"||sort==="rating");
  const results=teachers.filter(teacher=>matchesTeacher(teacher,filters)&&
   (filters.gender==="all"||teacher.gender===filters.gender)&&
@@ -151,6 +158,7 @@ function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable
  const field=(title:string,control:React.ReactNode)=><div className="directory-filter-field"><span>{title}</span>{control}</div>;
  const all=t("همه","Any");
  const language=t("زبان","Language"),format=t("نوع کلاس","Class format"),currency=t("واحد قیمت","Currency"),gender=t("جنسیت معلم","Teacher gender"),experience=t("حداقل سابقه","Minimum experience"),rating=t("حداقل امتیاز","Minimum rating"),order=t("مرتب‌سازی","Sort teachers");
+ const formatOptions=directoryFormats.map(([value,fa,en])=>[value,t(fa,en)] as const);
  return <main className="pub-container teacher-directory">
   <header className="directory-hero">
    <div className="directory-hero-copy">
@@ -166,7 +174,14 @@ function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable
   <section className="directory-filters" aria-label={t('فیلترهای جست‌وجو','Search filters')}>
    <div className="directory-primary-filters">
     {field(language,<Pick label={language} value={filters.language} onChange={v=>set("language",v)} options={[["all",all],...languageCodes.map(k=>[k,t(languages[k][0],languages[k][1])] as const)]}/>)}
-    {field(format,<Pick label={format} value={filters.format} onChange={v=>set("format",v)} options={[["all",all],["online",t("آنلاین","Online")],["in-person",t("حضوری","In person")]]}/>)}
+    {field(format,formatOptions.length>2
+     ?<Pick label={format} value={filters.format} onChange={v=>set('format',v)} options={[["all",all],...formatOptions]}/>
+     :<div className="directory-format-options" role="group" aria-label={format}>
+      {formatOptions.map(([value,label])=><button type="button" key={value} aria-pressed={filters.format===value}
+       onClick={()=>set('format',filters.format===value?'all':value)}>
+       <span aria-hidden="true"/>{label}
+      </button>)}
+     </div>)}
     {filters.format==="in-person"&&field(t("شهر","City"),<SearchInput value={filters.city} onChange={e=>set("city",e.target.value)} placeholder={t("نام شهر…","City…")} aria-label={t("شهر کلاس حضوری","Class city")}/>)}
     <button type="button" className="directory-advanced-toggle" aria-expanded={advanced} aria-controls="teacher-advanced-filters" onClick={()=>setAdvanced(!advanced)}>
      <SlidersHorizontal aria-hidden="true"/>{t('فیلترهای بیشتر','More filters')}{extraCount>0&&<bdi>{n(extraCount)}</bdi>}<ChevronDown className="directory-filter-chevron" aria-hidden="true"/>
@@ -176,8 +191,7 @@ function TeacherDirectory({teachers,unavailable}:{teachers:Teacher[];unavailable
     {field(gender,<Pick label={gender} value={filters.gender} onChange={v=>set("gender",v)} options={[["all",all],["woman",t("خانم","Women")],["man",t("آقا","Men")],["other",t("سایر","Other")]]}/>)}
     {field(experience,<Pick label={experience} value={filters.minExperience} onChange={v=>set("minExperience",v)} options={[["all",all],...["2","5","10"].map(v=>[v,n(Number(v))+" "+t("سال و بیشتر","years or more")] as const)]}/>)}
     {field(rating,<Pick label={rating} value={filters.minRating} onChange={v=>set("minRating",v)} options={[["all",all],...["3","4","4.5"].map(v=>[v,new Intl.NumberFormat(lang).format(Number(v))+" "+t("و بالاتر","and above")] as const)]}/>)}
-    {field(currency,<Pick label={currency} value={filters.currency} onChange={v=>update({...filters,currency:v,maxPrice:""},v==="all"&&sort==="price"?"recent":sort)} options={[["all",all],["TOMAN",t("تومان","Toman")],["USD",t("دلار آمریکا","US dollar")]]}/>)}
-    {filters.currency!=="all"&&field(t("حداکثر هزینهٔ جلسه","Maximum class fee"),<AmountInput key={filters.currency} currency={filters.currency==="USD"?"USD":"TOMAN"} value={filters.maxPrice} onAmountChange={v=>set("maxPrice",v)} placeholder="—" aria-label={t("حداکثر هزینهٔ جلسه","Maximum class fee")}/>)}
+    {field(currency,<Pick label={currency} value={filters.currency} onChange={v=>update({...filters,currency:v},v==="all"&&sort==="price"?"recent":sort)} options={[["all",all],["TOMAN",t("تومان","Toman")],["USD",t("دلار آمریکا","US dollar")]]}/>)}
 
    </div>
   </section>
