@@ -30,6 +30,27 @@ try{
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',error=>errors.push(error.message));
+   async function assertEditorFocus(editor){
+    await editor.focus();
+    const styles=await editor.evaluate(element=>{
+     const editorStyle=getComputedStyle(element);
+     const wrapper=element.closest('.standard-rich-editor,.plain-text-editor');
+     return {outline:editorStyle.outlineStyle,innerShadow:editorStyle.boxShadow,outerShadow:getComputedStyle(wrapper).boxShadow};
+    });
+    assert.equal(styles.outline,'none','Text surface drew a second focus outline');
+    assert.equal(styles.innerShadow,'none','Text surface drew a second focus shadow');
+    assert.notEqual(styles.outerShadow,'none','Editor lost its visible focus indicator');
+   }
+   async function assertSearchIconSpacing(input){
+    await input.focus();
+    const gap=await input.evaluate(element=>{
+     const icon=element.parentElement.querySelector('svg').getBoundingClientRect();
+     const rect=element.getBoundingClientRect();
+     const style=getComputedStyle(element),padding=parseFloat(style.paddingInlineStart);
+     return style.direction==='rtl'?icon.left-(rect.right-padding):rect.left+padding-icon.right;
+    });
+    assert.ok(gap>=4,'Search text overlaps its icon');
+   }
    await page.goto(origin);
    await page.locator('.public-site').waitFor();
    const theme=page.getByRole('button',{name:'تغییر حالت روشن و تیره',exact:true});
@@ -111,6 +132,7 @@ try{
    await page.getByRole('option',{name:/النا کیم/}).click();
    await studentChoice.getByText('النا کیم',{exact:true}).waitFor();
    const note=page.locator('#new-session-note');
+   await assertEditorFocus(note);
    await note.fill('یادداشت آزمایشی');
    await page.getByRole('button',{name:'بستن و حفظ پیش‌نویس',exact:true}).click();
    await note.waitFor({state:'detached'});
@@ -176,7 +198,7 @@ try{
    assert.ok(await page.locator('.learner-fees tbody tr').count()>0);
    await learnerView('سطح و مهارت‌ها');
    await learnerView('گفت‌وگو با معلم');
-   await page.locator('.learner-conversation .direct-composer').waitFor();
+   await assertEditorFocus(page.locator('.learner-conversation .direct-composer .ql-editor'));
    await learnerView('پروفایل من');
    await page.getByRole('button',{name:'تغییر زبان به انگلیسی',exact:true}).click();
    await page.waitForFunction(()=>document.querySelector('.learner-dashboard')?.getAttribute('dir')==='ltr');
@@ -209,8 +231,20 @@ try{
    await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
    assert.equal(await page.getByRole('region',{name:'Request details'}).count(),0);
    await page.getByRole('button',{name:/Awaiting review/}).click();
-   await page.getByRole('button',{name:'Clear filters',exact:true}).click();
+   await Promise.all([
+    page.waitForResponse(r=>{
+     const url=new URL(r.url());
+     return url.pathname==='/api/admin/requests'&&url.searchParams.get('status')==='all';
+    }),
+    page.getByRole('button',{name:'Clear filters',exact:true}).click(),
+   ]);
    await page.getByText('Your request inbox is empty',{exact:true}).waitFor();
+   await assertSearchIconSpacing(page.locator('.request-search input'));
+   await page.locator('.admin-topbar-actions button:has(svg.lucide-globe)').click();
+   await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='rtl');
+   await assertSearchIconSpacing(page.locator('.request-search input'));
+   await page.getByRole('button',{name:'EN',exact:true}).click();
+   await page.waitForFunction(()=>document.querySelector('.admin-shell')?.getAttribute('dir')==='ltr');
    const [firstRequest,secondRequest]=await page.evaluate(async()=>{
     // Reproduce two open requests created before the learner was linked to the first teacher.
     const db=await new Promise((resolve,reject)=>{
@@ -246,6 +280,7 @@ try{
     await row.click();
     const detail=page.getByRole('region',{name:'Request details'});
     await detail.getByRole('button',{name:'Approve & refer request',exact:true}).waitFor();
+    await assertEditorFocus(detail.locator('.ql-editor'));
     await detail.getByRole('combobox',{name:'Follow-up status',exact:true}).click();
     await page.getByRole('option',{name:'Closed',exact:true}).click();
     await detail.getByRole('button',{name:'Approve & refer request',exact:true}).waitFor({state:'hidden'});
@@ -414,7 +449,7 @@ try{
    await page.getByRole('button',{name:/افزودن نوشته/}).click();
    const articleEditor=page.locator('.post-editor-page .standard-rich-editor').first();
    const editor=articleEditor.locator('.ql-editor');
-   await editor.waitFor();
+   await assertEditorFocus(editor);
    await editor.fill('Sample formatted blog text.');
    await editor.press('Control+a');
    await articleEditor.locator('.ql-toolbar button.ql-bold').click();
@@ -430,6 +465,8 @@ try{
    assert.equal(boldText,'Sample formatted blog text.');
    await panel('پنل مدیر','.admin-shell');
    await page.goto(origin+'/admin/content');
+   await assertEditorFocus(page.locator('.plain-text-editor #content-draft'));
+   await assertSearchIconSpacing(page.locator('.cw-search input'));
    const branding=page.locator('.cw-branding');
    const presets=branding.locator('.cw-branding-presets button');
    await presets.first().waitFor();
@@ -464,7 +501,7 @@ try{
    assert.equal(await paletteColor('--primary'),'#87364c');
    await page.goto(origin+'/contact');
    const contactEditor=page.locator('.inquiry-form .standard-rich-editor');
-   await contactEditor.locator('button.ql-bold').waitFor();
+   await assertEditorFocus(contactEditor.locator('.ql-editor'));
    await contactEditor.getByRole('button',{name:/^(بزرگ‌کردن ویرایشگر|Expand editor)$/}).click();
    assert.equal(await contactEditor.getAttribute('data-expanded'),'true');
    const country=page.locator('.account-phone-country');
@@ -488,6 +525,8 @@ try{
    assert.equal(await germany.locator('.phone-country-option').evaluate(el=>getComputedStyle(el).display),'grid');
    await germany.click();
    assert.match(await country.textContent(),/\+(۴۹|49)/);
+   await page.goto(origin+'/teachers');
+   await assertSearchIconSpacing(page.locator('.directory-search input'));
    assert.deepEqual(errors,[]);
    console.log(`Passed public, teacher, learner, admin and content studio at ${width}px. Initial CSS: ${homeBytes} bytes.`);
   }finally{await context.close();}

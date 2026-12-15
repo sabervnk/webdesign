@@ -345,7 +345,7 @@ html.dark .public-site{--accent-foreground:var(--primary);--secondary-foreground
  box-shadow: 0 8px 18px #0c203833;
 }
 .directory-search .icon-search-input:focus-within { outline: 2px solid #a9ebed; outline-offset: 3px; }
-.directory-search .icon-search-input input { font-size: max(16px, 1rem); }
+.directory-search .icon-search-input input { border: 0; background: transparent; outline: none; font-size: max(16px, 1rem); }
 .teacher-directory .directory-filters {
  display: grid;
  grid-template-columns: minmax(0, 1fr);
