@@ -1,0 +1,95 @@
+.class-rates {
+ container: class-rates / inline-size;
+ display: grid;
+ gap: 14px;
+ min-inline-size: 0;
+ margin-block: 12px 22px;
+}
+.class-rates-header, .class-rate-option-heading {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ flex-wrap: wrap;
+ gap: 10px 16px;
+}
+.class-rates-header {
+ padding: clamp(12px, 2.2cqi, 20px);
+ border: 1px solid var(--border);
+ border-radius: 16px;
+ background: linear-gradient(125deg, color-mix(in srgb, var(--primary) 10%, var(--card)), var(--card) 75%);
+}
+.class-rates-title, .class-rates-actions, .class-rate-option-title {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ min-inline-size: 0;
+}
+.class-rates-actions { flex-wrap: wrap; }
+.class-rates-actions .btn { min-block-size: 42px; }
+.class-rates-actions .text-link { min-block-size: 42px; padding-inline: 5px; }
+.class-rates-title h3 { margin: 0; font-size: 1.1rem; line-height: 1.5; font-weight: 800; }
+.class-rates-icon, .class-rate-format-icon {
+ display: grid;
+ place-items: center;
+ flex: none;
+ inline-size: 40px;
+ block-size: 40px;
+ border-radius: 12px;
+ color: var(--primary);
+ background: color-mix(in srgb, var(--primary) 13%, var(--card));
+}
+.class-rate-language {
+ background: var(--card);
+ border: 1px solid var(--border);
+ border-radius: 15px;
+ min-inline-size: 0;
+}
+.class-rate-language-heading {
+ margin: 0;
+ padding: 9px 16px;
+ border-start-start-radius: 14px;
+ border-start-end-radius: 14px;
+ border-block-end: 1px solid var(--border);
+ background: color-mix(in srgb, var(--primary) 6%, var(--card));
+}
+.class-rate-option { padding: 14px 16px 16px; min-inline-size: 0; }
+.class-rate-option + .class-rate-option { border-block-start: 1px solid var(--border); }
+.class-rate-option-heading { margin-block-end: 12px; }
+.class-rate-option-title strong { font-size: 1rem; overflow-wrap: anywhere; }
+.class-rate-format-icon { inline-size: 32px; block-size: 32px; border-radius: 9px; }
+.class-rate-option[data-format="in-person"] .class-rate-format-icon {
+ color: var(--foreground);
+ background: var(--muted);
+}
+.class-rate-option-heading .btn { min-block-size: 36px; }
+.class-rate-fields {
+ display: grid;
+ grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, 1fr);
+ align-items: end;
+ gap: 12px;
+}
+.class-rate-fields[data-legacy="true"] > .field:first-child { grid-column: 1 / -1; }
+.class-rate-fields > .field { display: grid; gap: 5px; min-inline-size: 0; margin: 0; }
+.class-rate-fields > .field > :is(span,label) { font-size: .85rem; font-weight: 650; line-height: 1.45; }
+.class-rate-fields :is(input,.searchable-select) {
+ inline-size: 100%;
+ min-inline-size: 0;
+ min-block-size: 42px;
+ font-size: max(1rem, 16px);
+}
+.class-rate-fields .class-fee-input {
+ background: color-mix(in srgb, var(--primary) 7%, var(--card));
+ font-variant-numeric: tabular-nums;
+ font-weight: 750;
+}
+.class-rates-empty { padding: 16px; margin: 0; color: var(--muted-foreground); }
+@container class-rates (max-width: 680px) {
+ .class-rate-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+ .class-rate-fields > .class-offer-name { grid-column: 1 / -1; }
+}
+@container class-rates (max-width: 420px) {
+ .class-rate-option, .class-rate-language-heading { padding-inline: 12px; }
+ .class-rate-fields { gap: 10px 8px; }
+ .class-rates-header { align-items: start; }
+ .class-rates-actions { inline-size: 100%; }
+}

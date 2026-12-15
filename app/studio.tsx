@@ -1,4 +1,5 @@
 'use client';
+import './class-offer-matrix.css';
 import {PublishedTimes} from '@/components/published-times';
 import {HoldConfirmButton} from '@/components/hold-confirm-button';
 import {TeachingLanguageBadge} from '@/components/teaching-language';
@@ -18,7 +19,7 @@ import PageSkeleton from '@/components/page-skeleton';
 import React,{useEffectEvent,useState,useEffect,useRef} from 'react';
 import Link from 'next/link';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {Plus,Check,MapPin,Languages,Trash2,ExternalLink,BookOpen,UserRound,LoaderCircle,RefreshCw,ChevronDown} from 'lucide-react';
+import {Plus,Check,MapPin,Languages,Trash2,ExternalLink,BookOpen,UserRound,LoaderCircle,RefreshCw,ChevronDown,Video,SlidersHorizontal} from 'lucide-react';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {SearchableSelect, SearchableNativeSelect} from '@/components/searchable-select';
 import {Checkbox} from '@/components/ui/checkbox';
@@ -159,9 +160,13 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
   onChange([...rows,{...draft,title:draft.title!.trim()}]);
   clearEditor();
  }
- return <fieldset className="studio-fees field wide">
-  <legend>{t('مدل‌های کلاس و نرخ هر جلسه','Class options & session fees')}</legend>
-  <div className="studio-class-toolbar">
+ return <section className="class-rates" aria-label={t('مدل‌های کلاس و نرخ هر جلسه','Class options & session fees')}>
+  <div className="class-rates-header">
+   <div className="class-rates-title">
+    <span className="class-rates-icon"><SlidersHorizontal size={21} aria-hidden="true"/></span>
+    <h3>{t('مدل‌های کلاس و نرخ هر جلسه','Class options & session fees')}</h3>
+   </div>
+   <div className="class-rates-actions">
    <Dialog open={open} onOpenChange={openEditor}>
     <DialogTrigger asChild><button className="btn primary compact" type="button" disabled={!available.length||rows.length>=64}>
      <Plus size={16} aria-hidden="true"/>{t('افزودن کلاس','Add class')}
@@ -201,16 +206,22 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
    {onEditLanguages&&<button type="button" className="text-link" onClick={onEditLanguages}>
     {t('ویرایش زبان‌های تدریس','Edit teaching languages')}
    </button>}
+   </div>
   </div>
-  {!groups.length&&<p className="small muted">{t('هنوز کلاسی تعریف نشده است.','No class options have been added yet.')}</p>}
-  {groups.map(({language,offers})=><section className="studio-fee-language" aria-label={label(language)} key={language}>
-   <div className="studio-language-heading"><strong><TeachingLanguageBadge code={language} lang={lang}/></strong></div>
-   {offers.map((offer,index)=><div className="studio-fee-row class-option-row" key={offer.id}>
-    <div className="class-option-heading">
-     <span className="class-option-number">{new Intl.NumberFormat(lang==='fa'?'fa-IR':'en-GB').format(index+1)}</span>
-     <div><strong>{offer.title||t('مدل کلاس','Class option')}</strong><small>{formatLabel(offer.format,t)}</small></div>
-     <span className="class-currency-tag">{offer.currency==='USD'?'USD':t('تومان','Toman')}</span>
+  {!groups.length&&<p className="class-rates-empty">{t('هنوز کلاسی تعریف نشده است.','No class options have been added yet.')}</p>}
+  {groups.map(({language,offers})=><section className="class-rate-language" aria-label={label(language)} key={language}>
+   <h4 className="class-rate-language-heading"><TeachingLanguageBadge code={language} lang={lang}/></h4>
+   {offers.map(offer=><article className="class-rate-option" key={offer.id} data-format={offer.format}>
+    <div className="class-rate-option-heading">
+     <div className="class-rate-option-title">
+      <span className="class-rate-format-icon">{offer.format==='online'?<Video size={17} aria-hidden="true"/>:<MapPin size={17} aria-hidden="true"/>}</span>
+      <strong dir="auto">{offer.title||t('مدل کلاس','Class option')}</strong>
+     </div>
+     <button className="btn compact danger" type="button" onClick={()=>onChange(rows.filter(row=>row.id!==offer.id))} data-action="danger">
+      <Trash2 size={15} aria-hidden="true"/>{t('حذف مدل کلاس','Remove option')}
+     </button>
     </div>
+    <div className="class-rate-fields" data-legacy={offer.language==='en'&&variants.length>0}>
     {offer.language==='en'&&variants.length>0&&<label className="field"><span>{t('گونهٔ انگلیسی','English variety')}</span>
      <SearchableNativeSelect value="en" onChange={event=>onChange(rows.map(row=>row.id===offer.id?{...row,language:event.target.value as TeachingLanguage}:row))}>
       <option value="en" disabled>{t('گونه مشخص نشده','Variety unspecified')}</option>
@@ -219,12 +230,10 @@ export function FeeMatrix({p,lang,t,onChange,onEditLanguages,draftOwner}:{
     </label>}
     <ClassOfferFields offer={offer} fallbackDuration={p.duration} t={t} lang={lang}
      onChange={next=>onChange(rows.map(row=>row.id===next.id?next:row))}/>
-    <button className="btn danger" type="button" onClick={()=>onChange(rows.filter(row=>row.id!==offer.id))} data-action="danger">
-     {t('حذف مدل کلاس','Remove option')}
-    </button>
-   </div>)}
+    </div>
+   </article>)}
   </section>)}
- </fieldset>;
+ </section>;
 }
 const alternate=(source:ContentLocale,picked:ContentLocale):ContentLocale=>source===picked?(source==='en'?'fa':'en'):picked;
 function LanguageSettings({source,target,lang,t,prefix,setSource,setTarget}:{source:ContentLocale,target:ContentLocale,lang:Lang,t:T,prefix:string,setSource:(v:ContentLocale)=>void,setTarget:(v:ContentLocale)=>void}){
