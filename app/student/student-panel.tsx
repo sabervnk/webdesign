@@ -224,12 +224,12 @@ export default function StudentPanel({view,sessionId,requestId}:{view?:string|nu
     {data&&<>
      {data.suspended&&<DashboardNotice tone="warning" title={t('برنامهٔ کلاس شما فعلاً معلق است','Your class schedule is currently paused')}/>}
      {current==='overview'&&<div className="learner-overview">
-      <div className="learner-shortcuts">
-       {shortcuts.map(([key,fa,en,Icon])=><Link href={viewUrl(key)} key={key}>
+      <nav className="learner-shortcuts" aria-label={t("دسترسی سریع","Quick access")}>
+       {shortcuts.map(([key,fa,en,Icon])=><Link href={viewUrl(key)} key={key} data-shortcut={key}>
         <span className="learner-shortcut-icon"><Icon size={19} aria-hidden="true"/></span>
-        <strong>{t(fa,en)}</strong><ArrowUpLeft size={16} aria-hidden="true"/>
+        <strong>{t(fa,en)}</strong><ChevronDown className="learner-shortcut-arrow" size={16} aria-hidden="true"/>
        </Link>)}
-      </div>
+      </nav>
       <Skills data={data} lang={lang} compact/>
      </div>}
      {current==='classes'&&<LearnerSchedule sessions={data.sessions} calendar={lang==='en'?'gregory':data.calendar} lang={lang} today={tehranDay()} onChange={()=>setRevision(value=>value+1)}/>}
