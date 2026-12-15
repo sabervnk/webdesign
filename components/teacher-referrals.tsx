@@ -14,7 +14,7 @@ import {describeBooking} from './booking-slot-description';
 import {ClassroomProposalFields} from './classroom-proposal-fields';
 import {BlogContent} from './blog-content';
 import {formatMoney,type Currency} from '@/lib/model';
-type Referral={schedule?:BookingSlot;proposal?:BookingSlot;proposalNote?:string;proposalAccepted?:boolean;confirmedSlot?:BookingSlot|null;status?:string;conflicts?:{date?:string;time:string;duration:number}[];id:string;version:number;name:string;email:string;phone:string;message:string;offerTitle:string;rate:number;currency:Currency;duration:number;forwardedAt:string;convertedStudentId?:string;commissionPercent:number};
+type Referral={schedule?:BookingSlot;proposal?:BookingSlot;proposalNote?:string;proposalAccepted?:boolean;confirmedSlot?:BookingSlot|null;status?:string;learnerLinkedElsewhere?:boolean;conflicts?:{date?:string;time:string;duration:number}[];id:string;version:number;name:string;email:string;phone:string;message:string;offerTitle:string;rate:number;currency:Currency;duration:number;forwardedAt:string;convertedStudentId?:string;commissionPercent:number};
 export function useTeacherReferrals(pending:number){
  const [items,setItems]=useState<Referral[]>([]),[error,setError]=useState('');
  const request=useRef<AbortController|null>(null);
@@ -89,7 +89,8 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
   {(loadError||error)&&<p role="alert" className="form-error referral-error">{error||loadError}</p>}
   <div className="referral-cards" data-density={density}>{items.map(x=>{
   const proposed=x.proposal??x.schedule;
-  const expired=!!proposed&&!x.convertedStudentId&&x.status!=='closed'&&!bookableSlot(proposed,today);
+  const canSchedule=!x.convertedStudentId&&x.status!=='closed'&&!x.learnerLinkedElsewhere;
+  const expired=canSchedule&&!!proposed&&!bookableSlot(proposed,today);
   return <article key={x.id}><header><strong dir="auto">{x.name}</strong><span className="badge">{x.confirmedSlot?t('کلاس ثبت شد','Class scheduled'):x.convertedStudentId?t('اضافه شده','Added'):x.status==='closed'?t('بسته‌شده','Closed'):t('تأیید مدیر','Approved')}</span>
    {density==='list'&&<button className="btn compact" type="button" aria-expanded={expanded===x.id} aria-controls={'referral-'+x.id}
     onClick={()=>setExpanded(expanded===x.id?'':x.id)}>{expanded===x.id?t('بستن جزئیات','Close details'):t('جزئیات','Details')}</button>}</header>
@@ -100,7 +101,7 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
  {!x.convertedStudentId&&!!x.conflicts?.length&&<p className="form-error" role="status">{t('تداخل با کلاس‌های جاری','Overlaps scheduled classes')} · {x.conflicts.slice(0,4).map(c=>[c.date&&date(c.date),c.time].filter(Boolean).join(' · ')).join('، ')}</p>}
  {expired&&<p className="form-error" role="status">{t('زمان شروع گذشته است. زمان تازه‌ای برای تأیید شاگرد پیشنهاد دهید.','The start has passed. Propose a new start for the learner to confirm.')}</p>}
  {x.confirmedSlot&&<p>{t('کلاس ثبت شد','Class scheduled')}: {describeBooking(x.confirmedSlot,lang)}</p>}
- {!x.convertedStudentId&&x.status!=='closed'&&(draft?.id===x.id?<form className="form-grid" onSubmit={e=>{e.preventDefault();void propose(x)}}>
+ {canSchedule&&(draft?.id===x.id?<form className="form-grid" onSubmit={e=>{e.preventDefault();void propose(x)}}>
   {draft.weekdays?<div className="wide booking-schedule">
    <BookingWeekdays lang={lang} days={draft.weekdays} onChange={weekdays=>setDraft({...draft,weekdays})}/>
    <label className="field">{t('ساعت به وقت تهران *','Time in Tehran *')}<input dir="ltr" type="text" inputMode="numeric" autoComplete="off" value={digits(draft.time)} onChange={event=>setDraft({...draft,time:formatClockInput(event.target.value,draft.time)})}/></label>
@@ -114,5 +115,5 @@ export function TeacherReferrals({lang,onImported,items,load,loadError,density,a
   <button className="btn primary" disabled={!!busy||!canPropose}>{t('ارسال پیشنهاد','Send proposal')}</button>
   <button type="button" className="btn" onClick={()=>setDraft(undefined)}>{t('انصراف','Cancel')}</button>
  </form>:<button type="button" className="btn compact" onClick={()=>{setValidProposal(false);setPreview(undefined);setDraft({id:x.id,date:expired?today:proposed!.date,time:proposed?.weekdays?proposed.time:x.proposal?.time??'',note:x.proposalNote??'',weekdays:proposed?.weekdays})}}>{expired?t('پیشنهاد شروع تازه','Propose a new start'):t('پیشنهاد زمان دیگر','Propose another time')}</button>)}
- </div>}{!x.convertedStudentId&&x.status!=='closed'&&<div className="actions"><label>{t('سطح','Level')}<SearchableNativeSelect value={levels[x.id]??'A1'} onChange={e=>setLevels({...levels,[x.id]:e.target.value})}>{['A1','A2','B1','B2','C1','C2'].map(l=><option key={l}>{l}</option>)}</SearchableNativeSelect></label><button className="btn primary" disabled={!!busy||!!x.schedule&&(expired||!!x.conflicts?.length||!!x.proposal&&!x.proposalAccepted)} onClick={()=>void add(x)} data-action="save"><UserPlus size={15}/>{existing[x.id]?t('اتصال به پروندهٔ موجود: ','Link existing record: ')+existing[x.id].name:x.schedule?t('ثبت کلاس و اتصال شاگرد','Schedule class and link learner'):t('افزودن به زبان‌آموزان','Add to students')}</button></div>}{x.convertedStudentId&&<span><Check size={14}/>{t('در فهرست زبان‌آموزان قابل ویرایش است.','You can edit this student in your roster.')}</span>}</div></article>})}</div></section>;
+ </div>}{x.learnerLinkedElsewhere&&!x.convertedStudentId&&x.status!=='closed'&&<p className="status-help">{t('این حساب به معلم دیگری متصل است. می‌توانید با اطلاعات همین درخواست هماهنگ کنید. ثبت کلاس از این پنل به اتصال حساب نیاز دارد.','This account is linked to another teacher. Use the contact details on this request to coordinate. Scheduling from this panel requires a linked account.')}</p>}{canSchedule&&<div className="actions"><label>{t('سطح','Level')}<SearchableNativeSelect value={levels[x.id]??'A1'} onChange={e=>setLevels({...levels,[x.id]:e.target.value})}>{['A1','A2','B1','B2','C1','C2'].map(l=><option key={l}>{l}</option>)}</SearchableNativeSelect></label><button className="btn primary" disabled={!!busy||!!x.schedule&&(expired||!!x.conflicts?.length||!!x.proposal&&!x.proposalAccepted)} onClick={()=>void add(x)} data-action="save"><UserPlus size={15}/>{existing[x.id]?t('اتصال به پروندهٔ موجود: ','Link existing record: ')+existing[x.id].name:x.schedule?t('ثبت کلاس و اتصال شاگرد','Schedule class and link learner'):t('افزودن به زبان‌آموزان','Add to students')}</button></div>}{x.convertedStudentId&&<span><Check size={14}/>{t('در فهرست زبان‌آموزان قابل ویرایش است.','You can edit this student in your roster.')}</span>}</div></article>})}</div></section>;
 }

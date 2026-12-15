@@ -263,7 +263,7 @@ try{
       const learner=state.accounts.find(a=>a.id==='demo-student');
       const request={kind:'class',learnerId:learner.id,name:learner.name,email:learner.email,phone:learner.phone,
        message:'Request closure regression fixture',format:'online',rate:450000,currency:'TOMAN',duration:60,
-       status:'reviewing',adminNote:'',events:[],notes:[],createdAt:at,updatedAt:at,version:1};
+       status:'reviewing',commissionPercent:25,adminNote:'',events:[],notes:[],createdAt:at,updatedAt:at,version:1};
       state.requests.push(
        {...request,id:ids[0],teacherId:learner.teacher_id,teacherName:'Sara Mehr',language:'en-US'},
        {...request,id:ids[1],teacherId:'sample-arman',teacherName:'Arman Rad',language:'de'},
@@ -292,6 +292,18 @@ try{
     assert.deepEqual([payload.id,payload.status,payload.action],[id,'closed','save']);
     await row.locator('.state-closed').waitFor();
    }
+   const reopened=page.getByRole('region',{name:'Request details'});
+   await reopened.getByRole('combobox',{name:'Follow-up status',exact:true}).click();
+   await page.getByRole('option',{name:'In progress',exact:true}).click();
+   const reopenedRow=page.locator('.request-preview').filter({hasText:secondRequest.slice(0,8).toUpperCase()});
+   await reopened.getByRole('button',{name:'Save status & add note',exact:true}).click();
+   await reopenedRow.locator('.state-reviewing').waitFor();
+   const forwarding=page.waitForResponse(r=>r.url().endsWith('/api/admin/requests')&&r.request().method()==='PUT');
+   await reopened.getByRole('button',{name:'Approve & refer request',exact:true}).click();
+   const forwarded=await forwarding;
+   assert.equal(forwarded.status(),200);
+   assert.equal(forwarded.request().postDataJSON().id,secondRequest);
+   assert.equal((await forwarded.json()).request.teacherOwnerId,'sample-arman');
    await adminView('Users & access');
    await page.getByText('Select a user',{exact:true}).waitFor();
    const accountRole=page.locator('.account-list-filters .searchable-select');

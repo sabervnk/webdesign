@@ -24,9 +24,14 @@ export async function GET(r:Request){const u=await teacherIdentity(r);if(!u)retu
   return w&&!w.data.demo?json({conflicts:bookingConflicts(w.data,slot.data,today).slice(0,4)}):json({},404);
  }
  if(date){const w=await financialWorkspace(u.id);if(!w||w.data.demo)return json({},404);const day=classroomProposalDay(w.data,tehranDay(),date);return day?json(day):json({},400);}
- const rows=await db.prepare("SELECT i.id,i.data,i.version,i.created_at,i.status FROM site_inquiries i JOIN teacher_public_profiles p ON p.id=json_extract(i.data,'$.teacherId') WHERE p.owner_id=? AND json_extract(i.data,'$.teacherOwnerId')=? AND json_extract(i.data,'$.forwardedAt') IS NOT NULL ORDER BY i.updated_at DESC LIMIT 500").bind(u.id,u.id).all<{id:string;data:string;version:number;created_at:string;status:string}>();
+ const rows=await db.prepare(`SELECT i.id,i.data,i.version,i.status,
+  coalesce(learner.teacher_id<>p.owner_id,0) AS learner_linked_elsewhere
+  FROM site_inquiries i JOIN teacher_public_profiles p ON p.id=json_extract(i.data,'$.teacherId')
+  LEFT JOIN classer_accounts learner ON learner.id=json_extract(i.data,'$.learnerId') AND learner.role='student' AND learner.active=1
+  WHERE p.owner_id=? AND json_extract(i.data,'$.teacherOwnerId')=? AND json_extract(i.data,'$.forwardedAt') IS NOT NULL
+  ORDER BY i.updated_at DESC LIMIT 500`).bind(u.id,u.id).all<{id:string;data:string;version:number;status:string;learner_linked_elsewhere:number}>();
  const w=await financialWorkspace(u.id);
- return json({requests:rows.results.map(row=>{const x=JSON.parse(row.data);const slot=x.proposalAccepted?x.proposal:x.schedule;const conflicts=w&&slot&&!x.convertedStudentId?bookingConflicts(w.data,slot,tehranDay()).slice(0,30):[];return {id:row.id,version:row.version,schedule:x.schedule,proposal:x.proposal,proposalNote:x.proposalNote,proposalAccepted:x.proposalAccepted,confirmedSlot:x.confirmedSlot,status:row.status,conflicts,name:x.name,email:x.email,phone:x.phone,message:x.message,language:x.language,format:x.format,offerTitle:x.offerTitle,rate:x.rate,currency:x.currency,duration:x.duration,forwardedAt:x.forwardedAt,commissionPercent:x.commissionPercent??0,convertedStudentId:w?.data.students.find(s=>s.sourceInquiryId===row.id)?.id??x.convertedStudentId}})});
+ return json({requests:rows.results.map(row=>{const x=JSON.parse(row.data);const slot=x.proposalAccepted?x.proposal:x.schedule;const conflicts=w&&slot&&!x.convertedStudentId?bookingConflicts(w.data,slot,tehranDay()).slice(0,30):[];return {id:row.id,version:row.version,schedule:x.schedule,proposal:x.proposal,proposalNote:x.proposalNote,proposalAccepted:x.proposalAccepted,confirmedSlot:x.confirmedSlot,status:row.status,learnerLinkedElsewhere:Boolean(row.learner_linked_elsewhere),conflicts,name:x.name,email:x.email,phone:x.phone,message:x.message,language:x.language,format:x.format,offerTitle:x.offerTitle,rate:x.rate,currency:x.currency,duration:x.duration,forwardedAt:x.forwardedAt,commissionPercent:x.commissionPercent??0,convertedStudentId:w?.data.students.find(s=>s.sourceInquiryId===row.id)?.id??x.convertedStudentId}})});
  }catch(e){if(e instanceof z.ZodError)e=new RequestError('Invalid form fields.',400);return requestFailure(e,'Could not load referred requests.')}}
 export async function PUT(r:Request){
  const u=await teacherIdentity(r);

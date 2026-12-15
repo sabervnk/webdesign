@@ -45,8 +45,9 @@ export async function PUT(r:Request){const u=await identity(r);if(!u?.isAdmin||!
   if(old.learnerId&&x.commissionPercent===undefined)return json({error:'درصد کمیسیون را وارد کنید. / Set a commission percentage.'},400);
   if(!/^\+?[\d\s()-]{8,30}$/.test(old.phone??''))return json({error:'شماره تماس درخواست کامل نیست. / The request needs a valid phone number.'},400);
   const target=await db.prepare('SELECT owner_id FROM teacher_public_profiles WHERE id=?').bind(old.teacherId).first<{owner_id:string}>();if(!target)return json({error:'معلم پیدا نشد. / Teacher not found.'},404);
+  // Referring a request does not change the learner's roster assignment.
   if(old.learnerId){
-   const eligible=await db.prepare("SELECT id FROM classer_accounts WHERE id=? AND role='student' AND active=1 AND (teacher_id IS NULL OR teacher_id=?)").bind(old.learnerId,target.owner_id).first();
+   const eligible=await db.prepare("SELECT id FROM classer_accounts WHERE id=? AND role='student' AND active=1").bind(old.learnerId).first();
    if(!eligible)return json({error:'این زبان‌آموز دیگر برای ارجاع به این مدرس در دسترس نیست. / This learner is no longer eligible for referral to this teacher.'},409);
   }
   data.teacherOwnerId=target.owner_id;data.forwardedAt=now;data.commissionPercent=x.commissionPercent??old.commissionPercent??0;

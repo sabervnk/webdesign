@@ -569,7 +569,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    if(nextStatus!==item.status)events.push({id:crypto.randomUUID(),type:'status:'+nextStatus,at,author});
    if(b.action==='forward'){
     if(item.kind!=='class'||item.convertedStudentId||b.commissionPercent===undefined||!Number.isFinite(b.commissionPercent)||b.commissionPercent<0||b.commissionPercent>100)throw new DemoError('درصد کمیسیون معتبر نیست.');
-    if(item.learnerId&&!s.accounts.some(user=>user.id===item.learnerId&&user.role==='student'&&user.active&&(!user.teacher_id||user.teacher_id===item.teacherId)))throw new DemoError('این زبان‌آموز دیگر برای ارجاع در دسترس نیست.',409);
+    if(item.learnerId&&!s.accounts.some(user=>user.id===item.learnerId&&user.role==='student'&&user.active))throw new DemoError('این زبان‌آموز دیگر برای ارجاع در دسترس نیست.',409);
     item.teacherOwnerId=item.teacherId;item.forwardedAt=at;item.commissionPercent=b.commissionPercent;
     events.push({id:crypto.randomUUID(),type:'forwarded',at,author});
    }
@@ -632,7 +632,7 @@ export async function handle(request:Request,s:DemoState,blobs:BlobStore):Promis
    doc.version++;item.convertedStudentId=student.id;item.version++;item.updatedAt=now();
    return json({studentId:student.id},201);
   }
-  return json({requests:requests.map(item=>{const slot=item.proposalAccepted?item.proposal:item.schedule;return {...item,conflicts:slot&&!item.convertedStudentId?conflicts(slot).slice(0,30):[]}})});
+  return json({requests:requests.map(item=>{const slot=item.proposalAccepted?item.proposal:item.schedule;const linked=s.accounts.find(user=>user.id===item.learnerId&&user.role==='student'&&user.active)?.teacher_id;return {...item,learnerLinkedElsewhere:!!linked&&linked!==a.id,conflicts:slot&&!item.convertedStudentId?conflicts(slot).slice(0,30):[]}})});
  }
  if(p==='/api/student'){
   if(a?.role!=='student')throw new DemoError('ورود به حساب زبان‌آموز لازم است.',403);

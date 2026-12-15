@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {shiftDay} from '../lib/class-form.ts';
+import {classOffers} from '../lib/catalogue.ts';
 import {createState,handle,today} from './.test/runtime.mjs';
 const storage=new Map(),blobs={get:async k=>storage.get(k),put:async(k,v)=>storage.set(k,v),remove:async k=>storage.delete(k)};
 function call(state,path,method='GET',body){return handle(new Request('https://demo.example'+path,{method,...body!==undefined?{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{}}),state,blobs)}
@@ -800,11 +801,16 @@ test('learner signup, admin referral and teacher scheduling preserve authenticat
  const learner=state.currentAccount;
  assert.equal((await call(state,'/api/student')).status,404);
  assert.equal((await call(state,'/api/requests','POST',booking)).status,200);
+ const secondTeacher=state.teachers[1],secondOffer=classOffers(secondTeacher)[0],secondId=crypto.randomUUID();
+ const secondBooking={...booking,id:secondId,teacherId:secondTeacher.id,teacherVersion:secondTeacher.version,
+  offerId:secondOffer.id,language:secondOffer.language,format:secondOffer.format};
+ assert.notEqual(secondBooking.language,booking.language);
+ assert.equal((await call(state,'/api/requests','POST',secondBooking)).status,200);
  state.currentAccount='demo-admin';
  const overview=await (await call(state,'/api/admin/overview')).json();
  assert.equal(overview.newLearners[0].id,learner);
  assert.ok(overview.newLearners[0].at);
- const saved=(await (await call(state,'/api/admin/requests')).json()).requests[0];
+ const saved=(await (await call(state,'/api/admin/requests')).json()).requests.find(item=>item.id===id);
  assert.equal(saved.name,'First Learner');
  assert.equal(saved.email,'first@example.com');
  assert.equal(saved.rate,offer.rate*1.5);
@@ -831,6 +837,20 @@ test('learner signup, admin referral and teacher scheduling preserve authenticat
  assert.equal(workspace.sessions.find(session=>session.studentId===studentId).commissionPercent,25);
  state.currentAccount=learner;
  assert.ok((await (await call(state,'/api/student')).json()).sessions.some(session=>session.time===slot.time));
+ state.currentAccount='demo-admin';
+ for(const [index,status] of ['reviewing','closed','reviewing'].entries()){
+  const updated=await call(state,'/api/admin/requests','PUT',{id:secondId,version:index+1,action:'save',status});
+  assert.equal(updated.status,200);
+ }
+ const forwarded=await call(state,'/api/admin/requests','PUT',{id:secondId,version:4,action:'forward',commissionPercent:25});
+ assert.equal(forwarded.status,200);
+ state.currentAccount=secondTeacher.id;
+ const otherReferral=(await (await call(state,'/api/referrals')).json()).requests.find(item=>item.id===secondId);
+ assert.equal(otherReferral?.learnerLinkedElsewhere,true);
+ assert.equal((await call(state,'/api/referrals','POST',{id:secondId,version:5})).status,409);
+ assert.equal(state.accounts.find(account=>account.id===learner).teacher_id,teacher.id);
+ state.currentAccount=learner;
+
 
  const {nextBookingDate,weekdayOf}=await import('../lib/booking-request.ts');
  const weeklyId=crypto.randomUUID(),weekdays=[6,3],time='21:45';
