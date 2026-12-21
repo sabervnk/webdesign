@@ -1,0 +1,43 @@
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, summary, .btn, .home-main-link, .home-journal-link, [role="tab"]):not(:disabled, [aria-disabled="true"], [role="switch"], [role="checkbox"], [role="radio"], .ql-toolbar *) {
+    transition: scale 260ms cubic-bezier(.25,.85,.35,1.45), color 150ms,
+      background-color 150ms, border-color 150ms, box-shadow 150ms;
+  }
+
+  :is(button, summary, .btn, .home-main-link, .home-journal-link, [role="tab"]):not(:disabled, [aria-disabled="true"], [role="switch"], [role="checkbox"], [role="radio"], .ql-toolbar *):active {
+    scale: .975;
+    transition-duration: 75ms;
+  }
+
+  :where(.teacher-tiles, .directory-cards, .blog-tiles, .home-step-list, .learner-shortcuts, .class-request-list,
+    .request-list-scroll, .admin-directory-list, .schedule-list, .memo-paper-grid, .booking-list,
+    .library-folder-grid, .classroom-file-list, .portfolio-offer-list, .studio-article-list) {
+    > :nth-child(-n+5) { animation: classer-list-entry 220ms ease-out backwards; }
+    > :nth-child(2) { animation-delay: 24ms; }
+    > :nth-child(3) { animation-delay: 48ms; }
+    > :nth-child(4) { animation-delay: 72ms; }
+    > :nth-child(5) { animation-delay: 96ms; }
+  }
+
+  :is([data-slot="tabs-content"][data-state="active"], .directory-advanced-filters):not([hidden]) {
+    animation: classer-list-entry 170ms ease-out;
+  }
+
+  .directory-filter-chevron {
+    transition: rotate 200ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(.teacher-tile, .directory-card, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button) {
+      transition: rotate 200ms ease-out, border-color 150ms, box-shadow 150ms;
+    }
+
+    :is(.teacher-tile, .directory-card, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button):hover {
+      rotate: 1 1 0 1.15deg;
+    }
+  }
+}
+
+@keyframes classer-list-entry {
+  from { opacity: .8; translate: 0 5px; }
+}

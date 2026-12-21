@@ -1,4 +1,5 @@
 import './ui.css';
+import '../../app/interface-motion.css';
 async function start(){
  if (/^\/classer-internal\/?$/.test(location.pathname)) {
   history.replaceState(history.state, '', '/' + location.search + location.hash);
