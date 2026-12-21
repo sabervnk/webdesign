@@ -9,7 +9,7 @@
     transition-duration: 75ms;
   }
 
-  :where(.teacher-tiles, .blog-tiles, .home-step-list, .learner-shortcuts, .class-request-list,
+  :where(.teacher-tiles, .directory-cards, .blog-tiles, .home-step-list, .learner-shortcuts, .class-request-list,
     .request-list-scroll, .admin-directory-list, .schedule-list, .memo-paper-grid, .booking-list,
     .library-folder-grid, .classroom-file-list, .portfolio-offer-list, .studio-article-list) {
     > :nth-child(-n+5) { animation: classer-list-entry 220ms ease-out backwards; }
@@ -28,11 +28,11 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    :where(.teacher-tile, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button) {
+    :is(.teacher-tile, .directory-card, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button) {
       transition: rotate 200ms ease-out, border-color 150ms, box-shadow 150ms;
     }
 
-    :where(.teacher-tile, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button):hover {
+    :is(.teacher-tile, .directory-card, .blog-tile, .learner-shortcuts > a, .memo-paper-grid > *, .library-folder-grid > button):hover {
       rotate: 1 1 0 1.15deg;
     }
   }
