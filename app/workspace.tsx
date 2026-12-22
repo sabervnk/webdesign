@@ -40,10 +40,11 @@ import type {PortfolioIdentity} from '@/lib/catalogue';
 import React,{useEffect,useLayoutEffect,useState,createContext,useContext,useRef} from 'react';
 import Link from 'next/link';
 import {usePathname,useRouter,useSearchParams} from 'next/navigation';
-import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ChevronLeft,ChevronRight,ArrowLeft,Sun,Moon,Clock,Video,MapPin,Check,GraduationCap,Mail,Phone,Pencil,LoaderCircle,RefreshCw,ShieldCheck,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,CalendarCheck,CalendarPlus,FolderOpen,Info,Pause,Play,X} from 'lucide-react';
+import {LayoutDashboard,Users,CalendarDays,MessageSquare,Settings,Wallet,BookOpen,Plus,ArrowUpLeft,ChevronLeft,ChevronRight,ArrowLeft,Sun,Moon,Clock,Video,MapPin,Check,GraduationCap,Mail,Phone,Pencil,LoaderCircle,RefreshCw,ShieldCheck,Upload,CheckCheck,Headphones,Mic,FileText,PenLine,CalendarCheck,CalendarPlus,FolderOpen,Ellipsis,Info,Pause,Play,X} from 'lucide-react';
 import {SidebarProvider,Sidebar,SidebarContent,SidebarFooter,SidebarGroup,SidebarGroupContent,SidebarMenu,SidebarMenuItem,SidebarMenuButton,SidebarTrigger,useSidebar} from '@/components/ui/sidebar';
 import {Dialog,DialogClose,DialogContent,DialogHeader,DialogTitle,DialogDescription} from '@/components/ui/dialog';
 import {AlertDialog,AlertDialogContent,AlertDialogHeader,AlertDialogTitle,AlertDialogDescription,AlertDialogFooter,AlertDialogCancel,AlertDialogAction} from '@/components/ui/alert-dialog';
+import {DropdownMenu,DropdownMenuContent,DropdownMenuItem,DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
 import {SearchableSelect} from '@/components/searchable-select';
 import {Tabs,TabsList,TabsTrigger,TabsContent} from '@/components/ui/tabs';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from '@/components/ui/table';
@@ -128,6 +129,7 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
  const paused=classIsPaused(s,student);
  const review=!paused&&sessionNeedsReview(s,now??0);
  const notes=sessionNotes(s);
+ const finishSelected=useRef(false);
  return <article className={'session-row session-status-'+s.status+(paused?' session-paused':review?' session-overdue':'')+(s.sourceRequestId?' session-requested':'')}>
   <div className="session-row-summary">
    <div className="session-time"><span>{n(s.time)}</span><small>{n(endTime(s))}</small></div>
@@ -160,11 +162,25 @@ function SessionRow({s,w,onEdit,onFiles}:{s:Session,w:Workspace,onEdit:(s:Sessio
     <span>{t('زمان جلسه گذشته؛ وضعیت و یادداشت را بررسی کنید.','Class ended — review status and notes.')}</span></div>}
    {s.status!=='scheduled'&&<Status session={s}/>}
    <div className="session-row-actions">
+    <button type="button" className="btn session-row-details" onClick={()=>onEdit(s)}>{t('جزئیات جلسه','Class details')}<ChevronLeft size={15} aria-hidden="true"/></button>
     {student&&!paused&&onlineClassAvailable(s)&&<OnlineClassDialog key={s.id+student.id} sessionId={s.id} studentId={student.id} studentName={student.name} lang={lang}/>}
-    {review&&!s.paid&&<button type="button" className="btn compact warning" onClick={()=>onEdit(changeSessionStatus(s,'held'))}>{t('پایان جلسه','Finish lesson')}</button>}
     {student&&s.status!=='cancelled'&&<LessonWork session={s.id} teacher lang={lang} online={s.type==='online'} triggerClassName="btn compact session-plan-action"/>}
     {onFiles&&<button type="button" className="btn compact session-row-files" onClick={onFiles}><FolderOpen size={15} aria-hidden="true"/>{t('فایل‌ها','Files')}</button>}
-    <button type="button" className="btn compact session-row-details" onClick={()=>onEdit(s)} data-action="info">{t('جزئیات','Details')}<ChevronLeft size={15} aria-hidden="true"/></button>
+    {review&&!s.paid&&<DropdownMenu dir={lang==='fa'?'rtl':'ltr'}>
+     <DropdownMenuTrigger asChild>
+      <button type="button" className="btn session-row-more" aria-label={t('گزینه‌های بیشتر جلسه','More class options')} title={t('گزینه‌های بیشتر جلسه','More class options')}><Ellipsis size={19} aria-hidden="true"/></button>
+     </DropdownMenuTrigger>
+     <DropdownMenuContent align="end" dir={lang==='fa'?'rtl':'ltr'} className="session-actions-menu" onCloseAutoFocus={()=>{
+      if(!finishSelected.current)return;
+      finishSelected.current=false;
+      onEdit(changeSessionStatus(s,'held'));
+     }}>
+      <DropdownMenuItem className="session-finish-item" onSelect={()=>{finishSelected.current=true}}>
+       <CalendarCheck aria-hidden="true"/>
+       <span><strong>{t('پایان جلسه','Finish lesson')}</strong><small>{t('وضعیت با ذخیرهٔ کلاس ثبت می‌شود.','Save the class to apply this change.')}</small></span>
+      </DropdownMenuItem>
+     </DropdownMenuContent>
+    </DropdownMenu>}
    </div>
   </footer>
  </article>;
@@ -371,12 +387,12 @@ export default function TeacherWorkspace(){
  {route==='students'&&studentId&&(student?<StudentDetail student={student} w={w} save={save} busy={busy} onEdit={()=>setModal({type:'student',student})} onSession={()=>addSession(student)} onAssessment={()=>setModal({type:'assessment',student})} editSession={editSession} onClassroomChange={load} availabilityEnabled={classroomSettings.availability}/>:<Empty text={t('این زبان‌آموز پیدا نشد.','Student not found.')} action={<Link className="btn" href="/students">{t('بازگشت به زبان‌آموزان','Back to students')}</Link>}/>)}
  {route==='schedule'&&<>
   <PageHeading title={t('برنامه کلاس‌ها','Class schedule')} subtitle={t('جلسه‌ها را در نمای هفتگی یا ماهانه ببینید.','See your classes by week or month.')}
-   action={<div className="actions">
+   action={<div className="actions schedule-page-actions">
     <div className="learner-segments" role="group" aria-label={t('نمای تقویم معلم','Teacher calendar view')}>
      <button type="button" aria-pressed={scheduleView==='week'} onClick={()=>setScheduleView('week')}>{t('هفتگی','Week')}</button>
      <button type="button" aria-pressed={scheduleView==='month'} onClick={()=>setScheduleView('month')}>{t('ماهانه','Month')}</button>
     </div>
-    <button className="btn compact classroom-quick-action" onClick={()=>addSession()} data-action="save"><Plus/>{t('کلاس جدید','New class')}</button>
+    <button type="button" className="btn primary schedule-new-class" onClick={()=>addSession()}><Plus/>{t('کلاس جدید','New class')}</button>
    </div>}/>
   {scheduleView==='month'?<TeacherMonth selected={selectedDay} today={today} calendar={calendar} sessions={w.sessions}
    onNavigate={setSelectedDay} onOpen={openScheduleDay}/>:
@@ -399,7 +415,7 @@ export default function TeacherWorkspace(){
      return <section className="agenda-day teacher-agenda-day" id={'teacher-agenda-'+day} tabIndex={-1} aria-labelledby={'teacher-agenda-heading-'+day} data-day={day} data-selected={day===selectedDay} key={day}
       ref={node=>{if(node)dayNodes.current.set(day,node);else dayNodes.current.delete(day)}}>
       <div className="teacher-agenda-day-header"><h3 id={'teacher-agenda-heading-'+day}>{date(day,{weekday:'long',day:'numeric',month:'long'})} {day===today&&<span className="badge">{t('امروز','Today')}</span>}</h3>
-       {day>=today&&<button className="btn compact classroom-quick-action" onClick={()=>{setSelectedDay(day);addSession()}} data-action="save"><Plus size={15}/>{t('کلاس جدید','Add class')}</button>}
+       {day>=today&&<button type="button" className="btn compact schedule-add-for-day" onClick={()=>{setSelectedDay(day);addSession()}}><Plus size={15}/>{t('کلاس جدید','Add class')}</button>}
       </div>
       {sessions.length?sessions.map(s=><SessionRow s={s} w={w} onEdit={editSession} onFiles={()=>setMaterialsSession(s)} key={s.id}/>):
        <p className="small muted" style={{padding:'10px 0'}}>{t('بدون کلاس برنامه‌ریزی‌شده','No classes scheduled')}</p>}
